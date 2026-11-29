@@ -8,6 +8,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import com.betting.backend.auth.dto.*;
 import com.betting.backend.user.User;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
@@ -23,6 +25,9 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
+
+  public static final String AUTH_MODE_HEADER = "X-Auth-Mode";
+  public static final String BEARER_AUTH_MODE = "bearer";
 
   private final AuthenticationManager authMgr;
   private final JwtUtil jwt;
@@ -87,6 +92,7 @@ public class AuthController {
   public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req,
                                  HttpServletRequest request) {
     rateLimiter.checkLogin(request.getRemoteAddr(), req.username());
+    boolean bearerMode = requireSupportedAuthMode(request);
 
     // Clear existing authentication before logging in new user
     SecurityContextHolder.clearContext();
@@ -111,13 +117,31 @@ public class AuthController {
       }
       rateLimiter.clearLoginFailures(req.username());
       String token = jwt.generate(user);
+      if (bearerMode) {
+        return ResponseEntity.ok()
+          .cacheControl(CacheControl.noStore())
+          .body(AuthResponse.bearer(
+              user.getUsername(), token, securityProperties.getJwtLifetime()));
+      }
       return ResponseEntity.ok()
-        .header("Set-Cookie", authCookie(token).toString())
+        .cacheControl(CacheControl.noStore())
+        .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
         .body(new AuthResponse(user.getUsername()));
     } catch (AuthenticationException ex) {
       rateLimiter.recordLoginFailure(req.username());
       throw ex;
     }
+  }
+
+  private boolean requireSupportedAuthMode(HttpServletRequest request) {
+    String mode = request.getHeader(AUTH_MODE_HEADER);
+    if (mode == null || mode.isBlank()) {
+      return false;
+    }
+    if (BEARER_AUTH_MODE.equalsIgnoreCase(mode.trim())) {
+      return true;
+    }
+    throw new IllegalArgumentException("Unsupported " + AUTH_MODE_HEADER);
   }
 
   private boolean isAdministrator(User user) {

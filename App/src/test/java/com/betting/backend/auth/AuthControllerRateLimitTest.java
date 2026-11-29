@@ -9,6 +9,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+
 import com.betting.backend.auth.dto.LoginRequest;
 import com.betting.backend.auth.dto.SignupRequest;
 import com.betting.backend.auth.ratelimit.AuthRateLimiter;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 
 import com.betting.backend.auth.dto.AuthResponse;
@@ -81,7 +84,10 @@ class AuthControllerRateLimitTest {
                 assertThat(response.getHeaders().getFirst("Set-Cookie"))
                                 .contains("betauth=token")
                                 .contains("HttpOnly");
-                assertThat(response.getBody().toString()).doesNotContain("token");
+                AuthResponse responseBody = (AuthResponse) response.getBody();
+                assertThat(responseBody.tokenType()).isNull();
+                assertThat(responseBody.accessToken()).isNull();
+                assertThat(responseBody.expiresIn()).isNull();
         }
 
     @Test
@@ -138,11 +144,46 @@ class AuthControllerRateLimitTest {
         verify(rateLimiter).clearLoginFailures("alice");
         verify(rateLimiter, never()).recordLoginFailure("alice");
         assertThat(response.getBody()).isEqualTo(new AuthResponse("alice"));
+        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getHeaders().getFirst("Set-Cookie"))
             .contains("betauth=token")
             .contains("HttpOnly")
             .contains("SameSite=Lax")
             .doesNotContain("Domain=");
+    }
+
+    @Test
+    void successfulBearerLoginReturnsTokenWithoutCookie() {
+        LoginRequest body = new LoginRequest("alice", "correct-password");
+        User user = new User();
+        user.setId(7L);
+        user.setUsername("alice");
+        user.setRoles(java.util.Set.of("ROLE_USER"));
+        when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
+        when(authManager.authenticate(any())).thenReturn(
+                new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
+        when(jwt.generate(user)).thenReturn("token");
+
+        ResponseEntity<?> response = controller.login(body, request);
+
+        assertThat(response.getBody()).isEqualTo(
+                AuthResponse.bearer("alice", "token", Duration.ofMinutes(15)));
+        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
+        verify(rateLimiter).clearLoginFailures("alice");
+        verify(rateLimiter, never()).recordLoginFailure("alice");
+    }
+
+    @Test
+    void unsupportedAuthModeDoesNotAuthenticateOrIssueToken() {
+        LoginRequest body = new LoginRequest("alice", "correct-password");
+        when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("unknown");
+
+        assertThatThrownBy(() -> controller.login(body, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Unsupported " + AuthController.AUTH_MODE_HEADER);
+
+        verifyNoInteractions(authManager, jwt);
     }
 
     @Test
@@ -205,4 +246,27 @@ class AuthControllerRateLimitTest {
         verify(rateLimiter).clearLoginFailures("admin");
         assertThat(response.getHeaders().getFirst("Set-Cookie")).contains("betauth=token");
     }
+
+        @Test
+        void administratorWithValidMfaCanReceiveBearerJwt() {
+                LoginRequest body = new LoginRequest("admin", "correct-password", "123456");
+                User admin = new User();
+                admin.setId(99L);
+                admin.setUsername("admin");
+                admin.setRoles(java.util.Set.of("ROLE_ADMIN"));
+                when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("BeArEr");
+                when(authManager.authenticate(any())).thenReturn(
+                                new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
+                when(adminMfaService.verify(admin, "123456")).thenReturn(true);
+                when(jwt.generate(admin)).thenReturn("admin-token");
+
+                ResponseEntity<?> response = controller.login(body, request);
+
+                verify(adminMfaService).requireEnabled(admin);
+                verify(adminMfaService).verify(admin, "123456");
+                verify(auditService).success(99L, "ADMIN_LOGIN", "USER", "99");
+                assertThat(response.getBody()).isEqualTo(
+                                AuthResponse.bearer("admin", "admin-token", Duration.ofMinutes(15)));
+                assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
+        }
 }

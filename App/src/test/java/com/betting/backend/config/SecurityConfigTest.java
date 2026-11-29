@@ -1,5 +1,7 @@
 package com.betting.backend.config;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -12,6 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.Map;
+import java.util.Optional;
+
+import jakarta.servlet.http.Cookie;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +34,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.betting.backend.auth.AuthController;
 import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 @WebMvcTest(SecurityTestController.class)
 @Import({SecurityConfig.class, CorsConfig.class, SecurityProperties.class})
@@ -65,6 +72,43 @@ class SecurityConfigTest {
     void validCsrfTokenPermitsPublicStateChangingRequest() throws Exception {
         mvc.perform(post("/auth/login").with(csrf()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void bearerModeLoginDoesNotRequireCsrfToken() throws Exception {
+        mvc.perform(post("/auth/login")
+                        .header(AuthController.AUTH_MODE_HEADER, AuthController.BEARER_AUTH_MODE))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void cookieAuthenticatedMutationStillRequiresCsrfToken() throws Exception {
+        stubAuthenticatedUser("cookie-token");
+
+        mvc.perform(post("/protected-mutation")
+                        .cookie(new Cookie("betauth", "cookie-token")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void bearerAuthenticatedMutationDoesNotRequireCsrfToken() throws Exception {
+        stubAuthenticatedUser("valid-token");
+
+        mvc.perform(post("/protected-mutation")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void invalidBearerDoesNotFallBackToValidCookieAfterCsrfIsSkipped() throws Exception {
+        stubAuthenticatedUser("cookie-token");
+
+        mvc.perform(post("/protected-mutation")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
+                        .cookie(new Cookie("betauth", "cookie-token")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
+                        "Bearer error=\"invalid_token\""));
     }
 
     @Test
@@ -112,12 +156,18 @@ class SecurityConfigTest {
     void approvedOriginReceivesCredentialedCorsHeaders() throws Exception {
         mvc.perform(options("/auth/login")
                         .header(HttpHeaders.ORIGIN, "http://localhost:5173")
-                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
+                    "X-Auth-Mode, Authorization"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(
                         HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"))
                 .andExpect(header().string(
-                        HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"));
+                    HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true"))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                    containsString("X-Auth-Mode")))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                    containsString("Authorization")));
     }
 
     @Test
@@ -139,6 +189,21 @@ class SecurityConfigTest {
                 .andExpect(header().string("X-Content-Type-Options", "nosniff"))
                 .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
                 .andExpect(header().exists("Strict-Transport-Security"));
+    }
+
+    private User stubAuthenticatedUser(String token) {
+        User user = new User();
+        user.setId(7L);
+        user.setUsername("alice");
+        user.setEmail("alice@example.com");
+        user.setPasswordHash("encoded-password");
+        user.setRoles(java.util.Set.of("ROLE_USER"));
+        user.setTokenVersion(2L);
+        user.setAccountEnabled(true);
+        when(jwt.parseAndValidate(token)).thenReturn(new JwtUtil.JwtClaims(
+                7L, "alice", 2L, "pryzm-api", "pryzm-web", "jwt-id", null));
+        when(users.findByIdAndAccountEnabledTrue(7L)).thenReturn(Optional.of(user));
+        return user;
     }
 }
 
@@ -163,6 +228,11 @@ class SecurityTestController {
 
     @GetMapping("/auth/private")
     Map<String, String> privateAuthRoute() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/protected-mutation")
+    Map<String, String> protectedMutation() {
         return Map.of("status", "ok");
     }
 

@@ -1,6 +1,7 @@
 // src/main/java/com/betting/backend/config/SecurityConfig.java
 package com.betting.backend.config;
 
+import com.betting.backend.auth.AuthController;
 import com.betting.backend.auth.JwtUtil;
 import com.betting.backend.user.UserRepository;
 import jakarta.servlet.FilterChain;
@@ -10,7 +11,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -26,6 +29,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -71,8 +75,18 @@ public class SecurityConfig {
         .secure(properties.isCookieSecure())
         .sameSite(properties.getCookieSameSite()));
 
+    RequestMatcher mobileLogin = request ->
+      HttpMethod.POST.matches(request.getMethod())
+        && "/auth/login".equals(request.getRequestURI())
+        && AuthController.BEARER_AUTH_MODE.equalsIgnoreCase(
+          request.getHeader(AuthController.AUTH_MODE_HEADER));
+    RequestMatcher bearerRequest = request ->
+      hasBearerScheme(request.getHeader(HttpHeaders.AUTHORIZATION));
+
     http
-      .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository))
+      .csrf(csrf -> csrf
+      .csrfTokenRepository(csrfRepository)
+      .ignoringRequestMatchers(mobileLogin, bearerRequest))
       .cors(cors -> cors.configurationSource(corsConfigurationSource))
       .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
       .authorizeHttpRequests(auth -> auth
@@ -115,50 +129,92 @@ public class SecurityConfig {
             .authenticationEntryPoint(securityErrorHandler)
             .accessDeniedHandler(securityErrorHandler))
       .formLogin(form -> form.disable())
-      .addFilterBefore(new JwtCookieFilter(
+        .addFilterBefore(new JwtAuthenticationFilter(
           jwtUtil, users, properties.getCookieName()), UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
   }
 
-  // --- Reads JWT from HTTP-only cookie and authenticates the request ---
-  static class JwtCookieFilter extends OncePerRequestFilter {
+  private static boolean hasBearerScheme(String authorization) {
+    if (authorization == null) {
+      return false;
+    }
+    String value = authorization.trim();
+    return value.equalsIgnoreCase("Bearer")
+        || (value.length() > 6
+            && value.regionMatches(true, 0, "Bearer", 0, 6)
+            && Character.isWhitespace(value.charAt(6)));
+  }
+
+  // --- Reads JWT from Authorization Bearer or HTTP-only cookie ---
+  static class JwtAuthenticationFilter extends OncePerRequestFilter {
+    enum TokenTransport { BEARER, COOKIE }
+
+    record ResolvedToken(String value, TokenTransport transport) {}
+
     private final JwtUtil jwt;
     private final UserRepository users;
     private final String authCookie;
 
-    JwtCookieFilter(JwtUtil jwt, UserRepository users, String authCookie) {
+    JwtAuthenticationFilter(JwtUtil jwt, UserRepository users, String authCookie) {
       this.jwt = jwt;
       this.users = users;
       this.authCookie = authCookie;
     }
 
-    @Override
-    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
-        throws ServletException, IOException {
+    private ResolvedToken resolveToken(HttpServletRequest request) {
+      String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
+      if (authorization != null) {
+        String value = authorization.trim();
+        if (!hasBearerScheme(value)) {
+          throw new IllegalArgumentException("Unsupported Authorization scheme");
+        }
 
-      String token = null;
-      Cookie[] cookies = req.getCookies();
+        String[] parts = value.split("\\s+");
+        if (parts.length != 2 || parts[1].isBlank()) {
+          throw new IllegalArgumentException("Invalid Bearer credential");
+        }
+        return new ResolvedToken(parts[1], TokenTransport.BEARER);
+      }
+
+      Cookie[] cookies = request.getCookies();
       if (cookies != null) {
-        for (Cookie c : cookies) {
-          if (authCookie.equals(c.getName())) {
-            token = c.getValue();
-            break;
+        for (Cookie cookie : cookies) {
+          if (authCookie.equals(cookie.getName())) {
+            return new ResolvedToken(cookie.getValue(), TokenTransport.COOKIE);
           }
         }
       }
+      return null;
+    }
 
-      if (token != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-        try {
-            JwtUtil.JwtClaims claims = jwt.parseAndValidate(token);
-            UserDetails user = users.findByIdAndAccountEnabledTrue(claims.userId())
-              .filter(candidate -> candidate.getTokenVersion() == claims.tokenVersion())
-              .orElseThrow(() -> new UsernameNotFoundException("User not found or token revoked"));
+    private UserDetails authenticate(ResolvedToken resolved) {
+      JwtUtil.JwtClaims claims = jwt.parseAndValidate(resolved.value());
+      return users.findByIdAndAccountEnabledTrue(claims.userId())
+          .filter(candidate -> candidate.getTokenVersion() == claims.tokenVersion())
+          .orElseThrow(() -> new UsernameNotFoundException("User not found or token revoked"));
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+        throws ServletException, IOException {
+      boolean authorizationPresent = req.getHeader(HttpHeaders.AUTHORIZATION) != null;
+      try {
+        ResolvedToken resolved = resolveToken(req);
+        if (resolved != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+          UserDetails user = authenticate(resolved);
           var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
           SecurityContextHolder.getContext().setAuthentication(auth);
-        } catch (Exception ignored) {
-          // invalid/expired token -> ignore; request remains unauthenticated
         }
+      } catch (Exception invalidToken) {
+        if (authorizationPresent) {
+          SecurityContextHolder.clearContext();
+          res.setStatus(HttpStatus.UNAUTHORIZED.value());
+          res.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+          res.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+          return;
+        }
+        // Invalid/expired cookie: continue anonymously for public endpoints.
       }
 
       chain.doFilter(req, res);

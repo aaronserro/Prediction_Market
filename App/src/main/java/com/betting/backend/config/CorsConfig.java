@@ -26,6 +26,7 @@ public class CorsConfig {
             "Accept",
             "X-Requested-With",
             "X-XSRF-TOKEN",
+            "X-Auth-Mode",
             "Idempotency-Key",
             "X-Request-ID"));
 

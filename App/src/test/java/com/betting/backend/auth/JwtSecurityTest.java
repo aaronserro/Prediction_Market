@@ -116,6 +116,91 @@ class JwtSecurityTest {
     }
 
     @Test
+    void currentEnabledUserAuthenticatesWithBearerToken() throws Exception {
+        User user = user(41L, 2L, true);
+        String token = jwt.generate(user);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
+
+        mvc.perform(get("/protected")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void bearerSchemeIsCaseInsensitive() throws Exception {
+        User user = user(41L, 2L, true);
+        String token = jwt.generate(user);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
+
+        mvc.perform(get("/protected")
+                        .header(HttpHeaders.AUTHORIZATION, "bEaReR " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void bearerAuthenticationUsesCurrentDatabaseAuthorities() throws Exception {
+        User tokenUser = user(41L, 2L, true);
+        String token = jwt.generate(tokenUser);
+        User currentUser = user(41L, 2L, true);
+        currentUser.setRoles(Set.of("ROLE_ADMIN"));
+        currentUser.setTokenVersion(2L);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(currentUser));
+
+        mvc.perform(get("/api/v1/admin/test")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void malformedOrBlankBearerCredentialIsRejected() throws Exception {
+        assertBearerUnauthorized("Basic credentials");
+        assertBearerUnauthorized("Bearer ");
+        assertBearerUnauthorized("Bearer token extra");
+        assertBearerUnauthorized("Bearer not-a-valid-jwt");
+    }
+
+    @Test
+    void expiredBearerTokenIsRejected() throws Exception {
+        properties.setJwtLifetime(Duration.ofSeconds(-1));
+        String token = jwt.generate(user(41L, 0L, true));
+        properties.setJwtLifetime(Duration.ofMinutes(15));
+
+        assertBearerUnauthorized("Bearer " + token);
+    }
+
+    @Test
+    void bearerTokenVersionChangeInvalidatesExistingToken() throws Exception {
+        User original = user(41L, 2L, true);
+        String token = jwt.generate(original);
+        User changed = user(41L, 3L, true);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(changed));
+
+        assertBearerUnauthorized("Bearer " + token);
+    }
+
+    @Test
+    void disabledUserCannotAuthenticateWithBearerToken() throws Exception {
+        String token = jwt.generate(user(41L, 0L, true));
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.empty());
+
+        assertBearerUnauthorized("Bearer " + token);
+    }
+
+    @Test
+    void invalidBearerDoesNotFallBackToValidCookie() throws Exception {
+        User user = user(41L, 2L, true);
+        String cookieToken = jwt.generate(user);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
+
+        mvc.perform(get("/protected")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-valid-jwt")
+                        .cookie(new Cookie("betauth", cookieToken)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
+                        "Bearer error=\"invalid_token\""));
+    }
+
+    @Test
     void tokenVersionChangeInvalidatesExistingToken() throws Exception {
         User original = user(41L, 2L, true);
         String token = jwt.generate(original);
@@ -190,6 +275,14 @@ class JwtSecurityTest {
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
+    private void assertBearerUnauthorized(String authorization) throws Exception {
+        mvc.perform(get("/protected").header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
+                        "Bearer error=\"invalid_token\""));
+    }
+
     private User user(Long id, long tokenVersion, boolean enabled) {
         User user = new User();
         user.setId(id);
@@ -208,6 +301,11 @@ class JwtTestController {
 
     @GetMapping("/protected")
     String protectedRoute() {
+        return "ok";
+    }
+
+    @GetMapping("/api/v1/admin/test")
+    String administratorRoute() {
         return "ok";
     }
 }
