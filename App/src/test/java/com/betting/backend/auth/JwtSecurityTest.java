@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
@@ -18,6 +21,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
@@ -118,7 +123,25 @@ class JwtSecurityTest {
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(changed));
 
         mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
-                .andExpect(status().isUnauthorized());
+            .andExpect(status().isUnauthorized())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+            .andExpect(jsonPath("$.status").value(401))
+            .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void expiredTokenReturnsStructuredUnauthorizedResponse() throws Exception {
+        properties.setJwtLifetime(Duration.ofSeconds(-1));
+        String token = jwt.generate(user(41L, 0L, true));
+        properties.setJwtLifetime(Duration.ofMinutes(15));
+
+        assertStructuredUnauthorized(token);
+    }
+
+    @Test
+    void malformedTokenReturnsStructuredUnauthorizedResponse() throws Exception {
+        assertStructuredUnauthorized("not-a-valid-jwt");
     }
 
     @Test
@@ -153,6 +176,18 @@ class JwtSecurityTest {
 
         mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    private void assertStructuredUnauthorized(String token) throws Exception {
+        mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andExpect(jsonPath("$.message").value("Authentication is required"))
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
 
     private User user(Long id, long tokenVersion, boolean enabled) {

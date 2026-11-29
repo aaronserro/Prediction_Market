@@ -45,6 +45,13 @@ public class AuditService {
         append(actorId, action, targetType, targetId, "REJECTED", correlationId);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void successInTransaction(
+            Long actorId, String action, String targetType, String targetId) {
+        append(actorId, action, targetType, targetId, "SUCCESS",
+                RequestCorrelationFilter.currentCorrelationId());
+    }
+
     private void append(Long actorId, String action, String targetType,
                         String targetId, String outcome, String correlationId) {
         requireSafe(action, SAFE_ACTION, "audit action");

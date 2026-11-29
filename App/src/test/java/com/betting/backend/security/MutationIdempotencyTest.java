@@ -2,13 +2,14 @@ package com.betting.backend.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.security.Principal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.Set;
@@ -16,6 +17,8 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import com.betting.backend.auth.ratelimit.FinancialRateLimiter;
 import com.betting.backend.auth.ratelimit.PublicReadRateLimiter;
@@ -33,10 +36,10 @@ import com.betting.backend.trades.TradeRepo;
 import com.betting.backend.trades.TradeService;
 import com.betting.backend.trades.TradeServiceImpl;
 import com.betting.backend.trades.TradeSide;
+import com.betting.backend.trades.TradeMutationExecutor;
 import com.betting.backend.trades.dto.CreateTradeRequest;
 import com.betting.backend.trades.dto.TradeResponse;
 import com.betting.backend.user.User;
-import com.betting.backend.user.UserRepository;
 import com.betting.backend.wallet.Controller.FundRequestController;
 import com.betting.backend.wallet.Controller.WalletController;
 import com.betting.backend.wallet.Exceptions.DuplicateOperationException;
@@ -80,15 +83,11 @@ class MutationIdempotencyTest {
         FundRequestServiceImpl fundRequests = mock(FundRequestServiceImpl.class);
         FundRequestController fundController = new FundRequestController(
                 fundRequests, limiter, keys, mock(AuditService.class));
-        UserRepository users = mock(UserRepository.class);
         TradeService trades = mock(TradeService.class);
         TradeController tradeController = new TradeController(
-                trades, users, limiter, keys, mock(AuditService.class),
-                mock(PublicReadRateLimiter.class));
+                trades, limiter, keys, mock(PublicReadRateLimiter.class));
         User user = user(10L);
         User admin = user(99L);
-        when(users.findByUsername("alice")).thenReturn(Optional.of(user));
-        Principal principal = () -> "alice";
         CreateTradeRequest trade = tradeRequest(UUID.randomUUID(), UUID.randomUUID(), 2);
         FundRequestCreateRequest fund = new FundRequestCreateRequest();
         fund.setAmountCents(100L);
@@ -105,9 +104,9 @@ class MutationIdempotencyTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> fundController.createFundRequest(10L, fund, null, 10L))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> tradeController.createBuyTrade(trade, null, principal))
+        assertThatThrownBy(() -> tradeController.createBuyTrade(trade, null, user))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> tradeController.createSellTrade(trade, " ", principal))
+        assertThatThrownBy(() -> tradeController.createSellTrade(trade, " ", user))
                 .isInstanceOf(IllegalArgumentException.class);
 
         verifyNoInteractions(wallet, fundRequests, trades);
@@ -124,6 +123,7 @@ class MutationIdempotencyTest {
 
         assertThat(response.getId()).isEqualTo(existing.getId());
         verifyNoInteractions(fixture.wallet, fixture.positions);
+        verifyNoInteractions(fixture.audit);
         verify(fixture.trades, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
     }
 
@@ -160,6 +160,81 @@ class MutationIdempotencyTest {
     }
 
     @Test
+    void uniqueKeyRaceReturnsMatchingBuyWinnerAfterExecutorRollback() {
+        TradeFixture fixture = new TradeFixture();
+        TradeMutationExecutor executor = mock(TradeMutationExecutor.class);
+        TradeServiceImpl service = new TradeServiceImpl(fixture.trades, executor);
+        CreateTradeRequest request = fixture.request(2);
+        Trade winner = fixture.trade(TradeSide.BUY, 2, "trade-key");
+        when(fixture.trades.findByIdempotencyKey("trade-key"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(winner));
+        when(executor.executeBuy(request, fixture.user, "trade-key"))
+                .thenThrow(new DataIntegrityViolationException("unique-key race"));
+
+        TradeResponse response = service.createBuyTrade(
+                request, fixture.user, "trade-key");
+
+        assertThat(response.getId()).isEqualTo(winner.getId());
+    }
+
+    @Test
+    void uniqueKeyRaceReturnsMatchingSellWinnerAfterExecutorRollback() {
+        TradeFixture fixture = new TradeFixture();
+        TradeMutationExecutor executor = mock(TradeMutationExecutor.class);
+        TradeServiceImpl service = new TradeServiceImpl(fixture.trades, executor);
+        CreateTradeRequest request = fixture.request(2);
+        Trade winner = fixture.trade(TradeSide.SELL, 2, "trade-key");
+        when(fixture.trades.findByIdempotencyKey("trade-key"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(winner));
+        when(executor.executeSell(request, fixture.user, "trade-key"))
+                .thenThrow(new DataIntegrityViolationException("unique-key race"));
+
+        TradeResponse response = service.createSellTrade(
+                request, fixture.user, "trade-key");
+
+        assertThat(response.getId()).isEqualTo(winner.getId());
+    }
+
+    @Test
+    void uniqueKeyRaceWithDifferentWinningIntentIsRejected() {
+        TradeFixture fixture = new TradeFixture();
+        TradeMutationExecutor executor = mock(TradeMutationExecutor.class);
+        TradeServiceImpl service = new TradeServiceImpl(fixture.trades, executor);
+        CreateTradeRequest request = fixture.request(3);
+        Trade winner = fixture.trade(TradeSide.BUY, 2, "trade-key");
+        when(fixture.trades.findByIdempotencyKey("trade-key"))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(winner));
+        when(executor.executeBuy(request, fixture.user, "trade-key"))
+                .thenThrow(new DataIntegrityViolationException("unique-key race"));
+
+        assertThatThrownBy(() -> service.createBuyTrade(
+                request, fixture.user, "trade-key"))
+                .isInstanceOf(DuplicateOperationException.class)
+                .hasMessageContaining("different trade");
+    }
+
+    @Test
+    void unrelatedIntegrityViolationIsRethrownWhenNoWinnerExists() {
+        TradeFixture fixture = new TradeFixture();
+        TradeMutationExecutor executor = mock(TradeMutationExecutor.class);
+        TradeServiceImpl service = new TradeServiceImpl(fixture.trades, executor);
+        CreateTradeRequest request = fixture.request(2);
+        DataIntegrityViolationException conflict =
+                new DataIntegrityViolationException("unrelated constraint");
+        when(fixture.trades.findByIdempotencyKey("trade-key"))
+                .thenReturn(Optional.empty());
+        when(executor.executeBuy(request, fixture.user, "trade-key"))
+                .thenThrow(conflict);
+
+        assertThatThrownBy(() -> service.createBuyTrade(
+                request, fixture.user, "trade-key"))
+                .isSameAs(conflict);
+    }
+
+    @Test
     void newTradePersistsKeyAndUsesDerivedWalletKey() {
         TradeFixture fixture = new TradeFixture();
         when(fixture.trades.findByIdempotencyKey("trade-key")).thenReturn(Optional.empty());
@@ -189,6 +264,101 @@ class MutationIdempotencyTest {
                 "BUY:market=" + fixture.market.getId()
                         + ",outcome=" + fixture.outcome.getId() + ",qty=2");
         verify(fixture.positions).applyBuy(fixture.user, fixture.outcome.getId(), 2, 50L);
+        verify(fixture.audit).successInTransaction(10L, "TRADE_BUY", "TRADE", "51");
+    }
+
+    @Test
+    void buyMutationOrdersLockDebitPersistencePositionAndAudit() {
+        TradeFixture fixture = new TradeFixture();
+        when(fixture.trades.findByIdempotencyKey("trade-key")).thenReturn(Optional.empty());
+        when(fixture.markets.findByIdForUpdate(fixture.market.getId()))
+                .thenReturn(Optional.of(fixture.market));
+        when(fixture.outcomes.findById(fixture.outcome.getId()))
+                .thenReturn(Optional.of(fixture.outcome));
+        when(fixture.pricing.quoteBuyCost(
+                fixture.market.getId(), fixture.outcome.getId(), 2)).thenReturn(50L);
+        when(fixture.trades.saveAndFlush(org.mockito.ArgumentMatchers.any(Trade.class)))
+                .thenAnswer(invocation -> {
+                    Trade trade = invocation.getArgument(0);
+                    trade.setId(51L);
+                    trade.setCreatedAt(LocalDateTime.now());
+                    return trade;
+                });
+
+        fixture.service.createBuyTrade(fixture.request(2), fixture.user, "trade-key");
+
+        InOrder order = inOrder(
+                fixture.markets, fixture.wallet, fixture.outcomes,
+                fixture.trades, fixture.positions, fixture.audit);
+        order.verify(fixture.trades).findByIdempotencyKey("trade-key");
+        order.verify(fixture.markets).findByIdForUpdate(fixture.market.getId());
+        order.verify(fixture.trades).findByIdempotencyKey("trade-key");
+        order.verify(fixture.wallet).debit(
+                50L, 10L, "trade-key:wallet",
+                "BUY:market=" + fixture.market.getId()
+                        + ",outcome=" + fixture.outcome.getId() + ",qty=2");
+        order.verify(fixture.outcomes).saveAndFlush(fixture.outcome);
+        order.verify(fixture.trades).saveAndFlush(org.mockito.ArgumentMatchers.any(Trade.class));
+        order.verify(fixture.positions).applyBuy(
+                fixture.user, fixture.outcome.getId(), 2, 50L);
+        order.verify(fixture.audit).successInTransaction(
+                10L, "TRADE_BUY", "TRADE", "51");
+    }
+
+    @Test
+    void sellMutationCreditsWalletAndAuditsSavedTrade() {
+        TradeFixture fixture = new TradeFixture();
+        when(fixture.trades.findByIdempotencyKey("trade-key")).thenReturn(Optional.empty());
+        when(fixture.markets.findByIdForUpdate(fixture.market.getId()))
+                .thenReturn(Optional.of(fixture.market));
+        when(fixture.outcomes.findById(fixture.outcome.getId()))
+                .thenReturn(Optional.of(fixture.outcome));
+        fixture.outcome.incremementOutstanding(2);
+        when(fixture.pricing.quoteSellPayout(
+                fixture.market.getId(), fixture.outcome.getId(), 2)).thenReturn(40L);
+        when(fixture.trades.saveAndFlush(org.mockito.ArgumentMatchers.any(Trade.class)))
+                .thenAnswer(invocation -> {
+                    Trade trade = invocation.getArgument(0);
+                    trade.setId(52L);
+                    trade.setCreatedAt(LocalDateTime.now());
+                    return trade;
+                });
+
+        TradeResponse response = fixture.service.createSellTrade(
+                fixture.request(2), fixture.user, "trade-key");
+
+        assertThat(response.getId()).isEqualTo(52L);
+        verify(fixture.positions).applySell(fixture.user, fixture.outcome.getId(), 2, 40L);
+        verify(fixture.wallet).credit(
+                40L, 10L, "trade-key:wallet",
+                "SELL:market=" + fixture.market.getId()
+                        + ",outcome=" + fixture.outcome.getId() + ",qty=2");
+        verify(fixture.audit).successInTransaction(10L, "TRADE_SELL", "TRADE", "52");
+    }
+
+    @Test
+    void auditFailureEscapesExecutorSoTransactionCanRollBack() {
+        TradeFixture fixture = new TradeFixture();
+        when(fixture.trades.findByIdempotencyKey("trade-key")).thenReturn(Optional.empty());
+        when(fixture.markets.findByIdForUpdate(fixture.market.getId()))
+                .thenReturn(Optional.of(fixture.market));
+        when(fixture.outcomes.findById(fixture.outcome.getId()))
+                .thenReturn(Optional.of(fixture.outcome));
+        when(fixture.pricing.quoteBuyCost(
+                fixture.market.getId(), fixture.outcome.getId(), 2)).thenReturn(50L);
+        when(fixture.trades.saveAndFlush(org.mockito.ArgumentMatchers.any(Trade.class)))
+                .thenAnswer(invocation -> {
+                    Trade trade = invocation.getArgument(0);
+                    trade.setId(51L);
+                    return trade;
+                });
+        IllegalStateException failure = new IllegalStateException("audit unavailable");
+        doThrow(failure).when(fixture.audit).successInTransaction(
+                10L, "TRADE_BUY", "TRADE", "51");
+
+        assertThatThrownBy(() -> fixture.service.createBuyTrade(
+                fixture.request(2), fixture.user, "trade-key"))
+                .isSameAs(failure);
     }
 
     private static User user(Long id) {
@@ -215,8 +385,11 @@ class MutationIdempotencyTest {
         private final PositionService positions = mock(PositionService.class);
         private final PricingService pricing = mock(PricingService.class);
         private final WalletService wallet = mock(WalletService.class);
+        private final AuditService audit = mock(AuditService.class);
+        private final TradeMutationExecutor executor = new TradeMutationExecutor(
+                trades, outcomes, markets, positions, pricing, wallet, audit);
         private final TradeServiceImpl service = new TradeServiceImpl(
-                trades, outcomes, markets, positions, pricing, wallet);
+                trades, executor);
         private final User user = user(10L);
         private final Market market = market();
         private final Outcome outcome = outcome(market);

@@ -1,42 +1,24 @@
 package com.betting.backend.trades;
 
 import java.util.*;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.betting.backend.trades.dto.CreateTradeRequest;
 import com.betting.backend.trades.dto.TradeResponse;
 import com.betting.backend.user.User;
-import com.betting.backend.markets.Market;
-import com.betting.backend.markets.MarketRepository;
-import com.betting.backend.markets.Outcome;
-import com.betting.backend.markets.OutcomeRepository;
-import com.betting.backend.markets.PricingService;
-import com.betting.backend.positions.PositionService;
-import com.betting.backend.wallet.Service.WalletService;
-import com.betting.backend.wallet.Exceptions.DuplicateOperationException;
 
 @Service
 public class TradeServiceImpl implements TradeService {
 
     private final TradeRepo tradeRepo;
-    private final OutcomeRepository outcomerepo;
-    private final MarketRepository marketRepo;
-    private final PositionService positionService;
-    private final PricingService pricingService;
-    private final WalletService walletService;
+    private final TradeMutationExecutor mutationExecutor;
 
-    public TradeServiceImpl(TradeRepo tradeRepo,
-                            OutcomeRepository outcomeRepository,
-                            MarketRepository marketRepository,
-                            PositionService positionService,
-                            PricingService pricingService,
-                            WalletService walletService) {
+    public TradeServiceImpl(
+            TradeRepo tradeRepo,
+            TradeMutationExecutor mutationExecutor) {
         this.tradeRepo = tradeRepo;
-        this.outcomerepo = outcomeRepository;
-        this.marketRepo = marketRepository;
-        this.positionService = positionService;
-        this.pricingService = pricingService;
-        this.walletService = walletService;
+        this.mutationExecutor = mutationExecutor;
     }
 
 
@@ -108,8 +90,6 @@ public class TradeServiceImpl implements TradeService {
                 .toList();
     }
 
-    // ---- Command method (create buy trade) ----
-    @Transactional
     public TradeResponse createSellTrade(
             CreateTradeRequest request, User currentUser, String idempotencyKey){
         validateCommand(request, currentUser, idempotencyKey);
@@ -117,59 +97,15 @@ public class TradeServiceImpl implements TradeService {
         if (replay != null) {
             return toResponse(replay);
         }
-        Market market = marketRepo.findByIdForUpdate(request.getMarketId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Market not found with id: " + request.getMarketId()));
-        if (!market.isActive()) {
-            throw new IllegalStateException("Market is not active for trading");
+        try {
+            return toResponse(mutationExecutor.executeSell(
+                    request, currentUser, idempotencyKey));
+        } catch (DataIntegrityViolationException conflict) {
+            return toResponse(recoverRace(
+                    request, currentUser, TradeSide.SELL, idempotencyKey, conflict));
         }
-        replay = findReplay(request, currentUser, TradeSide.SELL, idempotencyKey);
-        if (replay != null) {
-            return toResponse(replay);
-        }
-        Outcome outcome = outcomerepo.findById(request.getOutcomeId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Outcome not found with id: " + request.getOutcomeId()));
-
-        if (!outcome.getMarket().getId().equals(market.getId())) {
-            throw new IllegalArgumentException("Outcome does not belong to the specified market");
-        }
-
-        int quantity = request.getQuantity();
-        long totalAmount = pricingService.quoteSellPayout(market.getId(), outcome.getId(), quantity);
-        int pricePerShare = (int) Math.round((double) totalAmount / (double) quantity);
-        // Update position first to validate user has enough shares
-        positionService.applySell(currentUser, outcome.getId(), quantity, totalAmount);
-
-        // Update outstanding shares
-        outcome.incremementOutstanding(-quantity);
-        outcomerepo.save(outcome);
-        outcomerepo.flush(); // Force immediate database update
-
-        // Credit wallet using WalletService
-        String refId = "SELL:market=" + market.getId() + ",outcome=" + outcome.getId() + ",qty=" + quantity;
-        walletService.credit(
-            totalAmount, currentUser.getId(), idempotencyKey + ":wallet", refId);
-
-        // Create trade record
-        Trade trade = new Trade();
-        trade.setUser(currentUser);
-        trade.setMarket(market);
-        trade.setOutcome(outcome);
-        trade.setQuantity(quantity);
-        trade.setPricePerShare(pricePerShare);
-        trade.setTotalAmount(totalAmount);
-        trade.setside(TradeSide.SELL);  // enum side
-        trade.setIdempotencyKey(idempotencyKey);
-        Trade savedTrade = tradeRepo.saveAndFlush(trade);
-
-        // Use the common mapper
-        return toResponse(savedTrade);
-
-
     }
 
-    @Transactional
     public TradeResponse createBuyTrade(
             CreateTradeRequest request, User currentUser, String idempotencyKey) {
         validateCommand(request, currentUser, idempotencyKey);
@@ -177,63 +113,27 @@ public class TradeServiceImpl implements TradeService {
         if (replay != null) {
             return toResponse(replay);
         }
-
-        // 2) Load Market
-        Market market = marketRepo.findByIdForUpdate(request.getMarketId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Market not found with id: " + request.getMarketId()));
-
-        // 2b) Ensure market is ACTIVE
-        if (!market.isActive()) {
-            throw new IllegalStateException("Market is not active for trading");
+        try {
+            return toResponse(mutationExecutor.executeBuy(
+                    request, currentUser, idempotencyKey));
+        } catch (DataIntegrityViolationException conflict) {
+            return toResponse(recoverRace(
+                    request, currentUser, TradeSide.BUY, idempotencyKey, conflict));
         }
-        replay = findReplay(request, currentUser, TradeSide.BUY, idempotencyKey);
-        if (replay != null) {
-            return toResponse(replay);
+    }
+
+    private Trade recoverRace(
+            CreateTradeRequest request,
+            User currentUser,
+            TradeSide side,
+            String idempotencyKey,
+            DataIntegrityViolationException conflict) {
+        Trade winner = tradeRepo.findByIdempotencyKey(idempotencyKey).orElse(null);
+        if (winner == null) {
+            throw conflict;
         }
-
-        // 3) Load Outcome and ensure it belongs to the same market
-        Outcome outcome = outcomerepo.findById(request.getOutcomeId())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Outcome not found with id: " + request.getOutcomeId()));
-
-        if (!outcome.getMarket().getId().equals(market.getId())) {
-            throw new IllegalArgumentException("Outcome does not belong to the specified market");
-        }
-
-        int quantity = request.getQuantity();
-
-        // 4) Get price and compute total amount
-        long totalAmount = pricingService.quoteBuyCost(market.getId(), outcome.getId(), quantity);
-        int pricePerShare = (int) Math.round((double) totalAmount / (double) quantity);
-
-        // 5) Debit wallet using WalletService (this will validate sufficient funds)
-        String refId = "BUY:market=" + market.getId() + ",outcome=" + outcome.getId() + ",qty=" + quantity;
-        walletService.debit(
-            totalAmount, currentUser.getId(), idempotencyKey + ":wallet", refId);
-
-        // 6) Update outstanding shares AFTER wallet is debited
-        outcome.incremementOutstanding(quantity);
-        outcomerepo.save(outcome);
-        outcomerepo.flush(); // Force immediate database update
-
-        // 7) Create Trade entity
-        Trade trade = new Trade();
-        trade.setUser(currentUser);
-        trade.setMarket(market);
-        trade.setOutcome(outcome);
-        trade.setQuantity(quantity);
-        trade.setPricePerShare(pricePerShare);
-        trade.setTotalAmount(totalAmount);
-        trade.setside(TradeSide.BUY);  // enum side
-        trade.setIdempotencyKey(idempotencyKey);
-        Trade savedTrade = tradeRepo.saveAndFlush(trade);
-
-        // 8) Update user's position
-        positionService.applyBuy(currentUser, outcome.getId(), quantity, totalAmount);
-
-        // 9) Use the common mapper
-        return toResponse(savedTrade);
+        return TradeMutationExecutor.requireMatchingIntent(
+                winner, request, currentUser, side, idempotencyKey);
     }
 
     private void validateCommand(
@@ -265,18 +165,7 @@ public class TradeServiceImpl implements TradeService {
         if (existing == null) {
             return null;
         }
-
-        boolean matches = existing.getUser().getId().equals(currentUser.getId())
-                && existing.getside() == side
-                && existing.getMarket().getId().equals(request.getMarketId())
-                && existing.getOutcome().getId().equals(request.getOutcomeId())
-                && existing.getQuantity() == request.getQuantity();
-        if (matches) {
-            return existing;
-        }
-        throw new DuplicateOperationException(
-                idempotencyKey,
-                "TRADE_" + side,
-                "Idempotency key already used for a different trade");
+        return TradeMutationExecutor.requireMatchingIntent(
+            existing, request, currentUser, side, idempotencyKey);
     }
 }

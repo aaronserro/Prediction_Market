@@ -1,7 +1,5 @@
 package com.betting.backend.config;
 
-import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
@@ -34,7 +32,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
             .header("Retry-After", Long.toString(ex.getRetryAfterSeconds()))
             .header("Cache-Control", "no-store")
-            .body(bodyMap(HttpStatus.TOO_MANY_REQUESTS,
+            .body(ApiErrorBodyFactory.create(HttpStatus.TOO_MANY_REQUESTS,
                 "Too many requests; try again later", "RATE_LIMIT_EXCEEDED"));
     }
 
@@ -43,7 +41,7 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
             .header("Retry-After", "30")
             .header("Cache-Control", "no-store")
-            .body(bodyMap(HttpStatus.SERVICE_UNAVAILABLE,
+            .body(ApiErrorBodyFactory.create(HttpStatus.SERVICE_UNAVAILABLE,
                 "This operation is temporarily unavailable; try again later", "RATE_LIMIT_UNAVAILABLE"));
     }
 
@@ -51,7 +49,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> authenticationFailed(AuthenticationException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
             .header("Cache-Control", "no-store")
-            .body(bodyMap(HttpStatus.UNAUTHORIZED,
+            .body(ApiErrorBodyFactory.create(HttpStatus.UNAUTHORIZED,
                 "Invalid username or password", "AUTHENTICATION_FAILED"));
     }
 
@@ -112,19 +110,6 @@ public class GlobalExceptionHandler {
     }
 
     private static ResponseEntity<Map<String, Object>> body(HttpStatusCode status, String message, String code) {
-        return ResponseEntity.status(status).body(bodyMap(status, message, code));
-    }
-
-    private static Map<String, Object> bodyMap(HttpStatusCode status, String message, String code) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("timestamp", Instant.now());
-        body.put("status", status.value());
-        HttpStatus resolved = HttpStatus.resolve(status.value());
-        body.put("error", resolved != null ? resolved.getReasonPhrase() : "Error");
-        body.put("message", message != null ? message : "Request failed");
-        if (code != null) {
-            body.put("code", code);
-        }
-        return body;
+        return ResponseEntity.status(status).body(ApiErrorBodyFactory.create(status, message, code));
     }
 }

@@ -11,8 +11,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.security.Principal;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,45 +23,34 @@ import org.springframework.data.domain.Pageable;
 import com.betting.backend.auth.ratelimit.FinancialRateLimiter;
 import com.betting.backend.auth.ratelimit.PublicReadRateLimiter;
 import com.betting.backend.auth.ratelimit.RateLimitExceededException;
-import com.betting.backend.audit.AuditService;
 import com.betting.backend.security.IdempotencyKeyFactory;
 import com.betting.backend.trades.dto.CreateTradeRequest;
 import com.betting.backend.trades.dto.TradeResponse;
 import com.betting.backend.user.User;
-import com.betting.backend.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 
 class TradeControllerRateLimitTest {
 
     private TradeService tradeService;
-    private UserRepository userRepository;
     private FinancialRateLimiter rateLimiter;
     private TradeController controller;
     private CreateTradeRequest request;
     private User user;
-    private Principal principal;
     private IdempotencyKeyFactory idempotencyKeys;
-    private AuditService auditService;
     private PublicReadRateLimiter publicRateLimiter;
 
     @BeforeEach
     void setUp() {
         tradeService = mock(TradeService.class);
-        userRepository = mock(UserRepository.class);
         rateLimiter = mock(FinancialRateLimiter.class);
         idempotencyKeys = mock(IdempotencyKeyFactory.class);
-        auditService = mock(AuditService.class);
         publicRateLimiter = mock(PublicReadRateLimiter.class);
         controller = new TradeController(
-            tradeService, userRepository, rateLimiter, idempotencyKeys,
-            auditService, publicRateLimiter);
+            tradeService, rateLimiter, idempotencyKeys, publicRateLimiter);
 
         user = new User();
         user.setId(42L);
         user.setUsername("trader");
-        when(userRepository.findByUsername("trader")).thenReturn(Optional.of(user));
-
-        principal = () -> "trader";
         request = new CreateTradeRequest();
         request.setMarketId(UUID.randomUUID());
         request.setOutcomeId(UUID.randomUUID());
@@ -78,7 +65,7 @@ class TradeControllerRateLimitTest {
     void blockedSellDoesNotCreateTrade() {
         doThrow(exceeded()).when(rateLimiter).checkTrade(42L);
 
-        assertThatThrownBy(() -> controller.createSellTrade(request, "client-key", principal))
+        assertThatThrownBy(() -> controller.createSellTrade(request, "client-key", user))
                 .isInstanceOf(RateLimitExceededException.class);
 
         verify(rateLimiter).checkTrade(42L);
@@ -89,7 +76,7 @@ class TradeControllerRateLimitTest {
     void blockedBuyDoesNotCreateTrade() {
         doThrow(exceeded()).when(rateLimiter).checkTrade(42L);
 
-        assertThatThrownBy(() -> controller.createBuyTrade(request, "client-key", principal))
+        assertThatThrownBy(() -> controller.createBuyTrade(request, "client-key", user))
                 .isInstanceOf(RateLimitExceededException.class);
 
         verify(rateLimiter).checkTrade(42L);
@@ -101,12 +88,12 @@ class TradeControllerRateLimitTest {
         when(tradeService.createSellTrade(request, user, "sell-scoped-key"))
             .thenReturn(new TradeResponse());
 
-        controller.createSellTrade(request, "client-key", principal);
+        controller.createSellTrade(request, "client-key", user);
 
-        InOrder order = inOrder(rateLimiter, tradeService);
+        InOrder order = inOrder(rateLimiter, idempotencyKeys, tradeService);
         order.verify(rateLimiter).checkTrade(42L);
+        order.verify(idempotencyKeys).requireAndScope("trade-sell", 42L, "client-key");
         order.verify(tradeService).createSellTrade(request, user, "sell-scoped-key");
-        verify(auditService).success(42L, "TRADE_SELL", "TRADE", null);
     }
 
     @Test
@@ -114,12 +101,12 @@ class TradeControllerRateLimitTest {
         when(tradeService.createBuyTrade(request, user, "buy-scoped-key"))
             .thenReturn(new TradeResponse());
 
-        controller.createBuyTrade(request, "client-key", principal);
+        controller.createBuyTrade(request, "client-key", user);
 
-        InOrder order = inOrder(rateLimiter, tradeService);
+        InOrder order = inOrder(rateLimiter, idempotencyKeys, tradeService);
         order.verify(rateLimiter).checkTrade(42L);
+        order.verify(idempotencyKeys).requireAndScope("trade-buy", 42L, "client-key");
         order.verify(tradeService).createBuyTrade(request, user, "buy-scoped-key");
-        verify(auditService).success(42L, "TRADE_BUY", "TRADE", null);
     }
 
     @Test

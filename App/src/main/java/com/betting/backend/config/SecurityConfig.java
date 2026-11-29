@@ -11,7 +11,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -24,7 +23,6 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -32,6 +30,8 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Configuration
 public class SecurityConfig {
@@ -54,11 +54,17 @@ public class SecurityConfig {
   }
 
   @Bean
+  JsonSecurityErrorHandler jsonSecurityErrorHandler(ObjectMapper objectMapper) {
+    return new JsonSecurityErrorHandler(objectMapper);
+  }
+
+  @Bean
   SecurityFilterChain filterChain(HttpSecurity http,
                                   JwtUtil jwtUtil,
                                   UserRepository users,
                                   SecurityProperties properties,
-                                  CorsConfigurationSource corsConfigurationSource) throws Exception {
+                                  CorsConfigurationSource corsConfigurationSource,
+                                  JsonSecurityErrorHandler securityErrorHandler) throws Exception {
     CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
     csrfRepository.setCookiePath("/");
     csrfRepository.setCookieCustomizer(cookie -> cookie
@@ -106,7 +112,8 @@ public class SecurityConfig {
             .preload(true)
             .maxAgeInSeconds(31536000)))
           .exceptionHandling(exceptions -> exceptions
-            .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+            .authenticationEntryPoint(securityErrorHandler)
+            .accessDeniedHandler(securityErrorHandler))
       .formLogin(form -> form.disable())
       .addFilterBefore(new JwtCookieFilter(
           jwtUtil, users, properties.getCookieName()), UsernamePasswordAuthenticationFilter.class);

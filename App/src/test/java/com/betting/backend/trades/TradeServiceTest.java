@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.betting.backend.audit.AuditService;
 import com.betting.backend.markets.Market;
 import com.betting.backend.markets.MarketRepository;
 import com.betting.backend.markets.MarketStatus;
@@ -45,7 +46,10 @@ class TradeServiceTest {
         positions = mock(PositionService.class);
         pricing = mock(PricingService.class);
         wallets = mock(WalletService.class);
-        service = new TradeServiceImpl(trades, outcomes, markets, positions, pricing, wallets);
+        TradeMutationExecutor executor = new TradeMutationExecutor(
+            trades, outcomes, markets, positions, pricing, wallets,
+            mock(AuditService.class));
+        service = new TradeServiceImpl(trades, executor);
     }
 
     @Test
