@@ -16,17 +16,18 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
    npx expo start
    ```
 
-## Fixture data mode
+## Production API and fixture mode
 
-Copy `.env.example` to `.env` and set `EXPO_PUBLIC_FIXTURE_DATA`:
+The checked-in local environment targets the production API:
 
 ```dotenv
-EXPO_PUBLIC_FIXTURE_DATA=true
+EXPO_PUBLIC_API_URL=https://api.pryzm.ca
+EXPO_PUBLIC_FIXTURE_DATA=false
 ```
 
-- `true` enables the complete local fixture experience, including the fake profile, markets, portfolio, news, wallet history, session-only trading, and synthetic live ticker.
-- `false` disables every fixture-backed dataset and synthetic mutation. Login uses the live `https://api.pryzm.ca/auth/login` endpoint, while screens whose real endpoints are not configured show an explicit unavailable state.
-- If the variable is missing or invalid, fixture mode is enabled to preserve the local development experience.
+- `false` uses production Bearer authentication plus the existing market, news, trade, position, wallet, transaction, withdrawal, transfer, and fund-request routes.
+- `true` explicitly enables the isolated visual fixture experience, including synthetic data and session-only mutations.
+- If the fixture variable is missing or invalid, production API mode remains enabled.
 
 Expo inlines `EXPO_PUBLIC_*` values into the client bundle. Restart Metro after changing the value:
 
@@ -34,7 +35,7 @@ Expo inlines `EXPO_PUBLIC_*` values into the client bundle. Restart Metro after 
 npx expo start --clear
 ```
 
-Do not store secrets in `EXPO_PUBLIC_*` variables. Real market, portfolio, activity, wallet, news, notification, profile, and leaderboard endpoint contracts still need to be implemented before those screens can display live data.
+Do not store secrets in `EXPO_PUBLIC_*` variables. Redis is backend-only and must never be configured in Expo. Watchlist persistence, comments, a global activity feed, rankings, notifications, and extended profile fields remain deferred because the ordinary-user API does not expose those contracts.
 
 In the output, you'll find options to open the app in a
 

@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ComponentProps, ReactNode, useEffect, useRef } from "react";
+import { ComponentProps, ReactNode, useEffect, useState } from "react";
 import {
-    Animated, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
+  ActivityIndicator, Animated, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "../store/AppStore";
@@ -144,7 +144,7 @@ export function Toggle({ on, onPress }: { on: boolean; onPress: () => void }) {
 }
 
 export function PulseDot({ size = 6, color }: { size?: number; color: string }) {
-  const op = useRef(new Animated.Value(1)).current;
+  const [op] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
@@ -257,6 +257,38 @@ export function DataUnavailable({ title = "Real data unavailable", message = "Th
       <Icon name="cloud-offline-outline" size={28} color={c.mu} />
       <Txt s={16} w={650} center>{title}</Txt>
       <Txt s={13.5} lh={1.5} c={c.mu} center>{message}</Txt>
+    </View>
+  );
+}
+
+export function LoadingState({ label = "Loading…" }: { label?: string }) {
+  const c = useColors();
+  return (
+    <View style={{ paddingVertical: 36, paddingHorizontal: 20, alignItems: "center", gap: 10 }}>
+      <ActivityIndicator color={c.pr} />
+      <Txt s={13.5} c={c.mu} center>{label}</Txt>
+    </View>
+  );
+}
+
+export function EmptyState({ title, message }: { title: string; message?: string }) {
+  const c = useColors();
+  return (
+    <View style={{ margin: 16, paddingVertical: 32, paddingHorizontal: 20, borderWidth: 1, borderColor: c.bd, borderRadius: 16, alignItems: "center", gap: 8 }}>
+      <Icon name="file-tray-outline" size={27} color={c.mu} />
+      <Txt s={16} w={650} center>{title}</Txt>
+      {message ? <Txt s={13.5} lh={1.5} c={c.mu} center>{message}</Txt> : null}
+    </View>
+  );
+}
+
+export function ApiFailure({ message, retry }: { message: string; retry?: () => void }) {
+  const c = useColors();
+  return (
+    <View style={{ margin: 16, paddingVertical: 30, paddingHorizontal: 20, borderWidth: 1, borderColor: c.bd, borderRadius: 16, alignItems: "center", gap: 10 }}>
+      <Icon name="warning-outline" size={27} color={c.no} />
+      <Txt s={14} lh={1.5} c={c.tx2} center>{message}</Txt>
+      {retry ? <Button label="Retry" onPress={retry} bg={c.pr} color="#fff" h={40} s={14} style={{ paddingHorizontal: 20 }} /> : null}
     </View>
   );
 }

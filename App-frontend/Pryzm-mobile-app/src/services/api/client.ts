@@ -34,6 +34,29 @@ export class ApiError extends Error {
   }
 }
 
+export function apiErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return error instanceof Error ? error.message : "An unexpected error occurred.";
+  }
+
+  switch (error.status) {
+    case 0:
+      return error.message;
+    case 401:
+      return "Your session has expired. Sign in again.";
+    case 403:
+      return error.message || "You do not have permission to perform this action.";
+    case 409:
+      return error.message || "This request conflicts with the current server state.";
+    case 429:
+      return "Too many requests. Wait a moment and retry the same action.";
+    case 503:
+      return "The service is temporarily unavailable. Retry the same action shortly.";
+    default:
+      return error.message;
+  }
+}
+
 function isApiErrorBody(value: unknown): value is ApiErrorBody {
   if (!value || typeof value !== "object") return false;
   const body = value as Partial<ApiErrorBody>;
@@ -81,10 +104,20 @@ export async function request<T>(
   }
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...fetchOptions,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...fetchOptions,
+      headers,
+    });
+  } catch (cause) {
+    throw new ApiError(
+      0,
+      `Cannot connect to ${API_BASE_URL}`,
+      "NETWORK_ERROR",
+      cause,
+    );
+  }
 
   const data = await parseBody(response);
 

@@ -28,6 +28,11 @@ export type AuthResponse = {
   expiresIn?: number;
 };
 
+export type LoginRequest = {
+  username: string;
+  password: string;
+};
+
 export type MarketCategory =
   | "SPORTS"
   | "POLITICS"
@@ -52,8 +57,15 @@ export type MarketResponse = {
   endDate: string;
   resolutionSource: string;
   status: MarketStatus;
-  createdAt: string;
+  createdAt: string | null;
   winningOutcomeId: string | null;
+};
+
+export type MarketQuery = {
+  page?: number;
+  size?: number;
+  status?: MarketStatus;
+  category?: MarketCategory;
 };
 
 export type MarketCreateRequest = {
@@ -144,6 +156,12 @@ export type WithdrawRequest = {
   refId?: string;
 };
 
+export type WalletMutationRequest = WithdrawRequest;
+
+export type TransferMutationRequest = WalletMutationRequest & {
+  toUserId: number;
+};
+
 export type DepositRequest = WithdrawRequest;
 
 export type TransferRequest = {
@@ -225,3 +243,5 @@ export type NewsResponse = {
   totalResults: number;
   articles: NewsArticle[];
 };
+
+export type PageLoadState = "idle" | "loading" | "ready" | "error";
