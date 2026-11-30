@@ -4,7 +4,13 @@ Connect the Expo application to all 21 existing non-administrator production API
 
 ## Files to Create in Webapp
 
-None.
+### App/src/main/java/com/betting/backend/news/NewsUpstreamUnavailableException.java
+
+Represent retryable NewsAPI configuration, HTTP, and network failures without carrying provider responses or credentials into the public error contract.
+
+### App/src/test/java/com/betting/backend/news/NewsUpstreamTest.java
+
+Verify header-based authentication, missing configuration, sanitized upstream failures, successful-response-only caching, and retryable `503` mapping.
 
 ## Files to Create in Mobile App
 
@@ -66,6 +72,18 @@ Implement `Serializable` for the nested source object, completing the cached obj
 ### App/src/test/java/com/betting/backend/news/NewsControllerTest.java
 
 Round-trip a populated news response through `JdkSerializationRedisSerializer` to prevent uncached responses from succeeding while cache writes or reads fail.
+
+### App/src/main/java/com/betting/backend/news/NewsClient.java
+
+Send `X-Api-Key` instead of placing the NewsAPI credential in the URL, validate successful response bodies, and reduce provider failures to sanitized diagnostics.
+
+### App/src/main/java/com/betting/backend/news/NewsService.java
+
+Propagate upstream failures and cache only successful `status=ok` responses instead of caching empty error fallbacks.
+
+### App/src/main/java/com/betting/backend/config/GlobalExceptionHandler.java
+
+Map unavailable news upstreams to the standard retryable `503 NEWS_UPSTREAM_UNAVAILABLE` body with `Cache-Control: no-store`.
 
 ## Files to Edit in Mobile App
 
@@ -523,6 +541,19 @@ Production contract verification found every category-news request returning `40
 5. After deployment, request one news category twice to verify both cache population and cache retrieval return `200` without changing the JSON contract.
 
 Verification record (2026-11-30): before the correction, all five production categories returned `400 BAD_REQUEST` with `DefaultSerializer` rejecting `NewsResponseDTO`. The focused serializer/controller tests pass, and two consecutive local `FINANCE` requests return `200` with a Redis string cache entry. Production re-verification remains deployment-dependent.
+
+### Corrective Backend News Upstream Failure Semantics
+
+After deploying the cache compatibility correction, all five production categories returned `200` but contained `status=error` and no articles. The service was swallowing every provider/configuration failure and caching the empty fallback, making an unavailable upstream look like successful empty data.
+
+1. Send the NewsAPI credential in `X-Api-Key`, never in the request URL.
+2. Validate configuration and successful provider response bodies without exposing credential values or provider bodies in logs or exceptions.
+3. Raise `NewsUpstreamUnavailableException` for configuration, provider HTTP, invalid payload, and network failures.
+4. Map the exception to `503 NEWS_UPSTREAM_UNAVAILABLE` with retry and no-store headers.
+5. Restrict `newsCache` to successful `status=ok` responses.
+6. Cover header authentication, sanitized failures, cache exclusion, and HTTP mapping with focused tests before deployment.
+
+Verification record (2026-11-30): all seven focused news tests pass. After clearing the local `FINANCE` cache, consecutive requests return `200`, `status=ok`, and 19 articles, with Redis populated only by the successful response. The backend suite passes 212 tests; the existing `FundRequestFlowIT` application-context failure remains unrelated. Production deployment and provider-result re-verification remain pending.
 
 ### Mobile Contract Verification
 

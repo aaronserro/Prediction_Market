@@ -19,6 +19,7 @@ import com.betting.backend.wallet.Exceptions.OptimisticRetryExceededException;
 import com.betting.backend.wallet.Exceptions.WalletNotFoundException;
 import com.betting.backend.auth.ratelimit.RateLimitExceededException;
 import com.betting.backend.auth.ratelimit.RateLimitUnavailableException;
+import com.betting.backend.news.NewsUpstreamUnavailableException;
 
 /**
  * Returns a consistent JSON error body: {timestamp, status, error, message, code}.
@@ -43,6 +44,16 @@ public class GlobalExceptionHandler {
             .header("Cache-Control", "no-store")
             .body(ApiErrorBodyFactory.create(HttpStatus.SERVICE_UNAVAILABLE,
                 "This operation is temporarily unavailable; try again later", "RATE_LIMIT_UNAVAILABLE"));
+    }
+
+    @ExceptionHandler(NewsUpstreamUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> newsUpstreamUnavailable(
+            NewsUpstreamUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+            .header("Retry-After", "60")
+            .header("Cache-Control", "no-store")
+            .body(ApiErrorBodyFactory.create(HttpStatus.SERVICE_UNAVAILABLE,
+                ex.getMessage(), "NEWS_UPSTREAM_UNAVAILABLE"));
     }
 
     @ExceptionHandler(AuthenticationException.class)
