@@ -1,32 +1,103 @@
 import { FIXTURE_DATA_ENABLED } from "../../constants/config";
 import { apiClient } from "../../services/api/client";
-import { saveToken } from "../../services/storage/authStorage";
+import { clearToken, saveToken } from "../../services/storage/authStorage";
+import type { AuthResponse, MeResponse } from "../../types/api";
 
 type LoginRequest = {
   username: string;
   password: string;
 };
 
+type SignupRequest = LoginRequest & {
+  email: string;
+};
+
+function requireBearerResponse(data: AuthResponse): asserts data is AuthResponse & {
+  tokenType: "Bearer";
+  accessToken: string;
+  expiresIn: number;
+} {
+  if (
+    data.tokenType !== "Bearer"
+    || !data.accessToken
+    || typeof data.expiresIn !== "number"
+    || data.expiresIn <= 0
+  ) {
+    throw new Error("Invalid Bearer authentication response");
+  }
+}
+
+async function persistBearerResponse(data: AuthResponse) {
+  requireBearerResponse(data);
+  await saveToken(data.accessToken);
+  return data;
+}
+
 export async function login({ username, password }: LoginRequest) {
   if (FIXTURE_DATA_ENABLED) {
     if (!username.trim() || !password) throw new Error("Enter your username and password.");
-    const data = { token: "fixture-session-token" };
-    await saveToken(data.token);
-    return data;
+    const data: AuthResponse = {
+      username: username.trim(),
+      tokenType: "Bearer",
+      accessToken: "fixture-session-token",
+      expiresIn: 900,
+    };
+    return persistBearerResponse(data);
   }
 
-  const data = await apiClient.post("/auth/login", {
-    username,
+  const data = await apiClient.post<AuthResponse>("/auth/login", {
+    username: username.trim(),
     password,
+  }, {
+    auth: "none",
+    headers: { "X-Auth-Mode": "bearer" },
   });
 
-  const token = data.token;
+  return persistBearerResponse(data);
+}
 
-  if (!token) {
-    throw new Error("No token returned from login response");
+export async function signup({ username, password, email }: SignupRequest) {
+  if (FIXTURE_DATA_ENABLED) {
+    if (!username.trim() || !password || !email.trim()) {
+      throw new Error("Enter your username, email, and password.");
+    }
+    const data: AuthResponse = {
+      username: username.trim(),
+      tokenType: "Bearer",
+      accessToken: "fixture-session-token",
+      expiresIn: 900,
+    };
+    return persistBearerResponse(data);
   }
 
-  await saveToken(token);
+  const data = await apiClient.post<AuthResponse>("/auth/signup", {
+    username: username.trim(),
+    password,
+    email: email.trim(),
+  }, {
+    auth: "none",
+    headers: { "X-Auth-Mode": "bearer" },
+  });
 
-  return data;
+  return persistBearerResponse(data);
+}
+
+export async function getCurrentUser(): Promise<MeResponse> {
+  if (FIXTURE_DATA_ENABLED) {
+    return { userId: null, username: "fixture-user", roles: ["ROLE_USER"] };
+  }
+
+  return apiClient.get<MeResponse>("/auth/me", { auth: "required" });
+}
+
+export async function logout(): Promise<void> {
+  try {
+    if (!FIXTURE_DATA_ENABLED) {
+      await apiClient.post<void>("/auth/logout", undefined, { auth: "required" });
+    }
+  } finally {
+    // Bearer tokens remain server-valid until their 15-minute expiry unless the
+    // account token version changes; logout always removes the local credential.
+    await clearToken();
+  }
 }

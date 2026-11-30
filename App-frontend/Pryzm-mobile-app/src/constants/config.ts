@@ -1,4 +1,6 @@
-export const API_BASE_URL = "https://api.pryzm.ca";
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+
+export const API_BASE_URL = (configuredApiUrl || "https://api.pryzm.ca").replace(/\/$/, "");
 
 const fixtureDataValue = process.env.EXPO_PUBLIC_FIXTURE_DATA?.trim().toLowerCase();
 

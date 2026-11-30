@@ -80,11 +80,19 @@ public class AuthController {
     public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest req,
                                     HttpServletRequest request) {
       rateLimiter.checkSignup(request.getRemoteAddr());
+      boolean bearerMode = requireSupportedAuthMode(request);
 
     User u = signupService.signup(req);
     String token = jwt.generate(u);
+    if (bearerMode) {
+      return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .body(AuthResponse.bearer(
+            u.getUsername(), token, securityProperties.getJwtLifetime()));
+    }
     return ResponseEntity.ok()
-      .header("Set-Cookie", authCookie(token).toString())
+      .cacheControl(CacheControl.noStore())
+      .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
       .body(new AuthResponse(u.getUsername()));
   }
 

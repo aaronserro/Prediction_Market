@@ -1,0 +1,227 @@
+export type ApiPage<T> = {
+  items: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  hasNext: boolean;
+};
+
+export type ApiErrorBody = {
+  timestamp: string;
+  status: number;
+  error: string;
+  message: string;
+  code: string;
+};
+
+export type MeResponse = {
+  userId: number | null;
+  username: string | null;
+  roles: string[];
+};
+
+export type AuthResponse = {
+  username: string;
+  tokenType?: "Bearer";
+  accessToken?: string;
+  expiresIn?: number;
+};
+
+export type MarketCategory =
+  | "SPORTS"
+  | "POLITICS"
+  | "FINANCE"
+  | "ENTERTAINMENT"
+  | "TECHNOLOGY";
+
+export type MarketStatus = "UPCOMING" | "ACTIVE" | "CLOSED" | "RESOLVED";
+
+export type OutcomeResponse = {
+  id: string;
+  label: string;
+};
+
+export type MarketResponse = {
+  id: string;
+  title: string;
+  description: string | null;
+  category: MarketCategory;
+  outcomes: OutcomeResponse[];
+  startDate: string;
+  endDate: string;
+  resolutionSource: string;
+  status: MarketStatus;
+  createdAt: string;
+  winningOutcomeId: string | null;
+};
+
+export type MarketCreateRequest = {
+  title: string;
+  description?: string;
+  category: MarketCategory;
+  outcomes: string[];
+  startDate: string;
+  endDate: string;
+  resolutionSource: string;
+};
+
+export type UpdateMarketRequest = {
+  title?: string;
+  description?: string;
+  category?: MarketCategory;
+  status?: MarketStatus;
+  endDate?: string;
+  resolutionSource?: string;
+};
+
+export type TradeSide = "BUY" | "SELL";
+
+export type TradeRequest = {
+  marketId: string;
+  outcomeId: string;
+  quantity: number;
+  side: TradeSide;
+};
+
+export type TradeResponse = {
+  id: number;
+  marketId: string;
+  marketTitle: string;
+  outcomeId: string;
+  outcomeName: string;
+  user: string;
+  quantity: number;
+  pricePerShare: number;
+  totalAmount: number;
+  side: TradeSide;
+  createdAt: string;
+  walletBalanceAfterTrade: number;
+};
+
+export type PositionResponse = {
+  marketId: string;
+  outcomeId: string;
+  outcomeName: string;
+  marketTitle: string;
+  quantity: number;
+  costBasisCents: number;
+  avgBuyPriceCents: number;
+  currentPriceCents: number;
+  marketValueCents: number;
+  unrealizedPnlCents: number;
+  realizedPnlCents: number;
+};
+
+export type WalletResponse = {
+  walletId: number;
+  balanceCents: number;
+  updatedAt: string;
+};
+
+export type TransactionResponse = {
+  transactionId: number;
+  walletId: number;
+  type: string;
+  amountCents: number;
+  status: string;
+  idempotencyKey: string;
+  refId: string | null;
+  balanceAfterCents: number;
+  createdAt: string;
+};
+
+export type TransactionPage = {
+  items: TransactionResponse[];
+  page: number;
+  size: number;
+  totalElements: number;
+  hasNext: boolean;
+};
+
+export type WithdrawRequest = {
+  amountCents: number;
+  refId?: string;
+};
+
+export type DepositRequest = WithdrawRequest;
+
+export type TransferRequest = {
+  fromWalletId?: number;
+  toWalletId?: number;
+  amountCents: number;
+  refId?: string;
+};
+
+export type TransferPartyResponse = {
+  userId: number;
+  transactionId: string;
+  balanceAfterCents: number;
+};
+
+export type TransferResponse = {
+  transferId: string;
+  from: TransferPartyResponse;
+  to: TransferPartyResponse;
+  amountCents: number;
+  idempotencyKey: string;
+  refId: string | null;
+  createdAt: string;
+};
+
+export type FundRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export type FundRequestCreateRequest = {
+  amountCents: number;
+  reason: string;
+};
+
+export type FundRequestResponse = {
+  id: number;
+  walletId: number;
+  userId: number;
+  username: string;
+  amountCents: number;
+  reason: string;
+  status: FundRequestStatus;
+  createdAt: string;
+  processedAt: string | null;
+};
+
+export type UserRole = "ROLE_USER" | "ROLE_ADMIN";
+
+export type UserCreateRequest = {
+  username: string;
+  password: string;
+  email: string;
+  roles?: UserRole[];
+  mfaCode?: string;
+};
+
+export type UserResponse = {
+  id: number;
+  username: string;
+  email: string;
+  roles: UserRole[];
+  accountEnabled: boolean;
+  deactivatedAt: string | null;
+};
+
+export type NewsSource = {
+  name: string;
+};
+
+export type NewsArticle = {
+  title: string;
+  description: string | null;
+  url: string;
+  urlToImage: string | null;
+  publishedAt: string;
+  source: NewsSource;
+};
+
+export type NewsResponse = {
+  status: string;
+  totalResults: number;
+  articles: NewsArticle[];
+};

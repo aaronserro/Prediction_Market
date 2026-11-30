@@ -34,6 +34,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -75,9 +76,9 @@ public class SecurityConfig {
         .secure(properties.isCookieSecure())
         .sameSite(properties.getCookieSameSite()));
 
-    RequestMatcher mobileLogin = request ->
+    RequestMatcher mobileAuth = request ->
       HttpMethod.POST.matches(request.getMethod())
-        && "/auth/login".equals(request.getRequestURI())
+        && Set.of("/auth/login", "/auth/signup").contains(request.getRequestURI())
         && AuthController.BEARER_AUTH_MODE.equalsIgnoreCase(
           request.getHeader(AuthController.AUTH_MODE_HEADER));
     RequestMatcher bearerRequest = request ->
@@ -86,7 +87,7 @@ public class SecurityConfig {
     http
       .csrf(csrf -> csrf
       .csrfTokenRepository(csrfRepository)
-      .ignoringRequestMatchers(mobileLogin, bearerRequest))
+      .ignoringRequestMatchers(mobileAuth, bearerRequest))
       .cors(cors -> cors.configurationSource(corsConfigurationSource))
       .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
       .authorizeHttpRequests(auth -> auth

@@ -3,7 +3,10 @@ package com.betting.backend.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,7 +31,10 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.betting.backend.config.CorsConfig;
@@ -150,6 +156,40 @@ class JwtSecurityTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
     }
+
+            @Test
+            void bearerAuthenticationUsesCurrentDatabaseRoleRemoval() throws Exception {
+            User tokenUser = user(41L, 2L, true);
+            tokenUser.setRoles(Set.of("ROLE_ADMIN"));
+            String token = jwt.generate(tokenUser);
+            User currentUser = user(41L, tokenUser.getTokenVersion(), true);
+            when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(currentUser));
+
+            mvc.perform(get("/api/v1/admin/test")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden());
+            }
+
+            @Test
+            void bearerAuthenticationWorksAcrossStateChangingHttpMethods() throws Exception {
+            User tokenUser = user(41L, 2L, true);
+            String token = jwt.generate(tokenUser);
+            User currentUser = user(41L, 2L, true);
+            currentUser.setRoles(Set.of("ROLE_ADMIN"));
+            currentUser.setTokenVersion(2L);
+            when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(currentUser));
+            String authorization = "Bearer " + token;
+
+            mvc.perform(post("/protected")
+                    .header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk());
+            mvc.perform(put("/api/v1/admin/test")
+                    .header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk());
+            mvc.perform(delete("/api/v1/users/41")
+                    .header(HttpHeaders.AUTHORIZATION, authorization))
+                .andExpect(status().isOk());
+            }
 
     @Test
     void malformedOrBlankBearerCredentialIsRejected() throws Exception {
@@ -304,8 +344,23 @@ class JwtTestController {
         return "ok";
     }
 
+    @PostMapping("/protected")
+    String protectedMutation() {
+        return "ok";
+    }
+
     @GetMapping("/api/v1/admin/test")
     String administratorRoute() {
+        return "ok";
+    }
+
+    @PutMapping("/api/v1/admin/test")
+    String administratorMutation() {
+        return "ok";
+    }
+
+    @DeleteMapping("/api/v1/users/41")
+    String deactivateUser() {
         return "ok";
     }
 }

@@ -81,6 +81,7 @@ class AuthControllerRateLimitTest {
                 ResponseEntity<?> response = controller.signup(body, request);
 
                 assertThat(response.getBody()).isEqualTo(new AuthResponse("alice"));
+                assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
                 assertThat(response.getHeaders().getFirst("Set-Cookie"))
                                 .contains("betauth=token")
                                 .contains("HttpOnly");
@@ -88,6 +89,25 @@ class AuthControllerRateLimitTest {
                 assertThat(responseBody.tokenType()).isNull();
                 assertThat(responseBody.accessToken()).isNull();
                 assertThat(responseBody.expiresIn()).isNull();
+        }
+
+        @Test
+        void successfulBearerSignupReturnsTokenWithoutCookie() {
+                SignupRequest body = new SignupRequest("alice", "long-password", "alice@example.com");
+                User user = new User();
+                user.setId(7L);
+                user.setUsername("alice");
+                when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
+                when(signupService.signup(body)).thenReturn(user);
+                when(jwt.generate(user)).thenReturn("token");
+
+                ResponseEntity<?> response = controller.signup(body, request);
+
+                assertThat(response.getBody()).isEqualTo(
+                                AuthResponse.bearer("alice", "token", Duration.ofMinutes(15)));
+                assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+                assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
+                verify(rateLimiter).checkSignup("203.0.113.10");
         }
 
     @Test

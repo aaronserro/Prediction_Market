@@ -4,9 +4,11 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -15,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import jakarta.servlet.http.Cookie;
 
@@ -29,8 +32,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -82,6 +87,13 @@ class SecurityConfigTest {
     }
 
     @Test
+    void bearerModeSignupDoesNotRequireCsrfToken() throws Exception {
+        mvc.perform(post("/auth/signup")
+                        .header(AuthController.AUTH_MODE_HEADER, AuthController.BEARER_AUTH_MODE))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void cookieAuthenticatedMutationStillRequiresCsrfToken() throws Exception {
         stubAuthenticatedUser("cookie-token");
 
@@ -98,6 +110,73 @@ class SecurityConfigTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token"))
                 .andExpect(status().isOk());
     }
+
+            @Test
+            void userBearerAuthenticatesRepresentativeGetAndPostRoutes() throws Exception {
+            stubAuthenticatedUser("user-token");
+
+            mvc.perform(get("/api/v1/positions/me")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/users/7/wallet")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isOk());
+            mvc.perform(post("/api/v1/trades/buy")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isOk());
+            }
+
+            @Test
+            void administratorBearerAuthenticatesRepresentativePutAndDeleteRoutes() throws Exception {
+            stubAuthenticatedUser("admin-token", Set.of("ROLE_ADMIN"));
+
+            mvc.perform(put("/api/v1/admin/markets/market-id")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isOk());
+            mvc.perform(delete("/api/v1/users/7")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isOk());
+            }
+
+            @Test
+            void protectedEndpointFamiliesRejectMissingAuthentication() throws Exception {
+            mvc.perform(post("/api/v1/trades/buy").with(csrf()))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/positions/me"))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/users/7/wallet"))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/users/7/wallet/fund-requests"))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/users"))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/admin/fund-requests"))
+                .andExpect(status().isUnauthorized());
+            }
+
+            @Test
+            void ordinaryBearerCannotAccessAdministratorRoutes() throws Exception {
+            stubAuthenticatedUser("user-token");
+
+            mvc.perform(get("/api/v1/admin/test")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/users")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isForbidden());
+            }
+
+            @Test
+            void administratorBearerCanAccessAdministratorRoutes() throws Exception {
+            stubAuthenticatedUser("admin-token", Set.of("ROLE_ADMIN"));
+
+            mvc.perform(get("/api/v1/admin/test")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/users")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer admin-token"))
+                .andExpect(status().isOk());
+            }
 
     @Test
     void invalidBearerDoesNotFallBackToValidCookieAfterCsrfIsSkipped() throws Exception {
@@ -158,7 +237,7 @@ class SecurityConfigTest {
                         .header(HttpHeaders.ORIGIN, "http://localhost:5173")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS,
-                    "X-Auth-Mode, Authorization"))
+                    "X-Auth-Mode, Authorization, Idempotency-Key"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(
                         HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:5173"))
@@ -167,7 +246,9 @@ class SecurityConfigTest {
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
                     containsString("X-Auth-Mode")))
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
-                    containsString("Authorization")));
+                    containsString("Authorization")))
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS,
+                    containsString("Idempotency-Key")));
     }
 
     @Test
@@ -192,12 +273,16 @@ class SecurityConfigTest {
     }
 
     private User stubAuthenticatedUser(String token) {
+        return stubAuthenticatedUser(token, Set.of("ROLE_USER"));
+    }
+
+    private User stubAuthenticatedUser(String token, Set<String> roles) {
         User user = new User();
         user.setId(7L);
         user.setUsername("alice");
         user.setEmail("alice@example.com");
         user.setPasswordHash("encoded-password");
-        user.setRoles(java.util.Set.of("ROLE_USER"));
+        user.setRoles(roles);
         user.setTokenVersion(2L);
         user.setAccountEnabled(true);
         when(jwt.parseAndValidate(token)).thenReturn(new JwtUtil.JwtClaims(
@@ -213,6 +298,11 @@ class SecurityTestController {
 
     @PostMapping("/auth/login")
     Map<String, String> login() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/auth/signup")
+    Map<String, String> signup() {
         return Map.of("status", "ok");
     }
 
@@ -238,6 +328,46 @@ class SecurityTestController {
 
     @GetMapping("/api/v1/admin/test")
     Map<String, String> admin() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/positions/me")
+    Map<String, String> positions() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/users/7/wallet")
+    Map<String, String> wallet() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/users/7/wallet/fund-requests")
+    Map<String, String> fundRequests() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/api/v1/trades/buy")
+    Map<String, String> buy() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/users")
+    Map<String, String> users() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/admin/fund-requests")
+    Map<String, String> adminFundRequests() {
+        return Map.of("status", "ok");
+    }
+
+    @PutMapping("/api/v1/admin/markets/market-id")
+    Map<String, String> updateMarket() {
+        return Map.of("status", "ok");
+    }
+
+    @DeleteMapping("/api/v1/users/7")
+    Map<String, String> deactivateUser() {
         return Map.of("status", "ok");
     }
 }
