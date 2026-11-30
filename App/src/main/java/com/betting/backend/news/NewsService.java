@@ -12,7 +12,7 @@ public class NewsService {
         this.newsClient = newsClient;
     }
 
-    @Cacheable(value = "newsCache", key = "#category",
+    @Cacheable(value = "newsCacheV2", key = "#category",
             unless = "#result == null || #result.status() != 'ok'")
     public NewsResponseDTO getTopHeadlines(NewsCategory category) {
         String apiCategory = mapCategory(category);

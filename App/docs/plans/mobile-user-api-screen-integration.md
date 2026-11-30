@@ -555,6 +555,18 @@ After deploying the cache compatibility correction, all five production categori
 
 Verification record (2026-11-30): all seven focused news tests pass. After clearing the local `FINANCE` cache, consecutive requests return `200`, `status=ok`, and 19 articles, with Redis populated only by the successful response. The backend suite passes 212 tests; the existing `FundRequestFlowIT` application-context failure remains unrelated. Production deployment and provider-result re-verification remain pending.
 
+### Corrective Backend News Cache Namespace Version
+
+The upstream-failure correction deployed successfully, but production continued returning the old `status=error` payload because Redis already contained legacy `newsCache::{CATEGORY}` values. The new success-only cache condition applies only when invoking the service and cannot reject values written by an earlier deployment.
+
+1. Change the cache namespace to `newsCacheV2` so existing legacy entries are bypassed without requiring production Redis credentials or destructive cache-wide deletion.
+2. Retain the success-only cache condition in the versioned namespace.
+3. Assert the exact versioned namespace and cache condition in focused tests.
+4. Seed a legacy local key, call the endpoint twice, and confirm the legacy key is ignored while `newsCacheV2` is populated with the successful response.
+5. Deploy and verify production returns either real `status=ok` articles or the structured retryable `503`, never the legacy empty-success payload.
+
+Verification record (2026-11-30): all seven focused news tests pass with the `newsCacheV2` assertion. With an invalid legacy `newsCache::FINANCE` value seeded and the V2 key empty, two local requests return `200`, `status=ok`, and 19 articles; the legacy value remains untouched and the new V2 key is populated. Production deployment and re-verification remain pending.
+
 ### Mobile Contract Verification
 
 Prove every non-administrator route is reachable through the production-connected UI without broadening scope to administrator or unsupported features.

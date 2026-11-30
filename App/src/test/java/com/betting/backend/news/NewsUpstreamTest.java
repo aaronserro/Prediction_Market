@@ -70,6 +70,7 @@ class NewsUpstreamTest {
         Cacheable cacheable = method.getAnnotation(Cacheable.class);
 
         assertThat(cacheable).isNotNull();
+        assertThat(cacheable.value()).containsExactly("newsCacheV2");
         assertThat(cacheable.unless()).isEqualTo("#result == null || #result.status() != 'ok'");
     }
 
