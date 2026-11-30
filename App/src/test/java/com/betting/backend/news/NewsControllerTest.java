@@ -8,12 +8,32 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
 
 import com.betting.backend.auth.ratelimit.PublicReadRateLimiter;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 class NewsControllerTest {
+
+    @Test
+    void newsResponseRoundTripsThroughRedisValueSerializer() {
+        NewsResponseDTO news = new NewsResponseDTO(
+                "ok",
+                1,
+                List.of(new ArticleDTO(
+                        "Title",
+                        "Description",
+                        "https://example.com/article",
+                        "https://example.com/image.jpg",
+                        "2026-11-30T12:00:00Z",
+                        new SourceDTO("Example News"))));
+        JdkSerializationRedisSerializer serializer = new JdkSerializationRedisSerializer();
+
+        byte[] serialized = serializer.serialize(news);
+
+        assertThat(serializer.deserialize(serialized)).isEqualTo(news);
+    }
 
     @Test
     void publicNewsIsLimitedAndPubliclyCached() {

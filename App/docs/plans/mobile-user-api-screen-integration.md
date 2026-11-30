@@ -1,6 +1,6 @@
 ## Purpose
 
-Connect the Expo application to all 21 existing non-administrator production API routes: four authentication routes, seven market/news reads, three trade routes, one portfolio route, and six wallet/fund-request routes. The Spring API and administrator surface remain unchanged; mobile uses `https://api.pryzm.ca`, Bearer tokens from SecureStore, current-user IDs from `/auth/me`, cent-denominated financial values, and stable idempotency keys for retries. Because the backend has no ordinary-user endpoints for watchlist persistence, comments, global activity, rankings, notifications, or extended profile fields, those widgets will be hidden or explicitly scoped instead of being populated with fixture data.
+Connect the Expo application to all 21 existing non-administrator production API routes: four authentication routes, seven market/news reads, three trade routes, one portfolio route, and six wallet/fund-request routes. The Spring endpoint contracts and administrator surface remain unchanged; a verification-discovered Redis compatibility correction makes the existing news DTO graph serializable by the backend cache. Mobile uses `https://api.pryzm.ca`, Bearer tokens from SecureStore, current-user IDs from `/auth/me`, cent-denominated financial values, and stable idempotency keys for retries. Because the backend has no ordinary-user endpoints for watchlist persistence, comments, global activity, rankings, notifications, or extended profile fields, those widgets will be hidden or explicitly scoped instead of being populated with fixture data.
 
 ## Files to Create in Webapp
 
@@ -51,7 +51,21 @@ export function marketView(market: MarketResponse, prices: OutcomePriceMap | und
 
 ## Files to Edit in Webapp
 
-None.
+### App/src/main/java/com/betting/backend/news/NewsResponseDTO.java
+
+Implement `Serializable` with an explicit serial version so Spring Redis' default JDK value serializer can cache the top-level news response.
+
+### App/src/main/java/com/betting/backend/news/ArticleDTO.java
+
+Implement `Serializable` for each article nested in the cached response.
+
+### App/src/main/java/com/betting/backend/news/SourceDTO.java
+
+Implement `Serializable` for the nested source object, completing the cached object graph.
+
+### App/src/test/java/com/betting/backend/news/NewsControllerTest.java
+
+Round-trip a populated news response through `JdkSerializationRedisSerializer` to prevent uncached responses from succeeding while cache writes or reads fail.
 
 ## Files to Edit in Mobile App
 
@@ -497,6 +511,18 @@ Expose all six ordinary-user wallet/fund routes with server-authoritative values
 5. Add a transfer form that calls `walletService.transfer()` with a numeric recipient user ID, self-transfer prevention, positive cent validation, and its own retained key.
 6. Add transaction and fund-request load-more/retry controls using `hasNext`; refresh all wallet reads after each successful mutation.
 7. Ensure timeout, `409`, `429`, and `503` leave the form and idempotency key intact, while success clears the intent and displays the server response.
+
+### Corrective Backend News Cache Compatibility
+
+Production contract verification found every category-news request returning `400 BAD_REQUEST` because Spring Redis' default JDK value serializer could not serialize `NewsResponseDTO`. Preserve the endpoint and mobile contracts while correcting the backend cache payload.
+
+1. Make `NewsResponseDTO`, `ArticleDTO`, and `SourceDTO` implement `Serializable` so the entire nested response graph is compatible with the configured Redis serializer.
+2. Give each cache payload record an explicit serial version for stable JDK serialization.
+3. Add a focused regression test that round-trips a populated response through `JdkSerializationRedisSerializer`.
+4. Run the focused news test and backend test suite before deployment.
+5. After deployment, request one news category twice to verify both cache population and cache retrieval return `200` without changing the JSON contract.
+
+Verification record (2026-11-30): before the correction, all five production categories returned `400 BAD_REQUEST` with `DefaultSerializer` rejecting `NewsResponseDTO`. The focused serializer/controller tests pass, and two consecutive local `FINANCE` requests return `200` with a Redis string cache entry. Production re-verification remains deployment-dependent.
 
 ### Mobile Contract Verification
 
