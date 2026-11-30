@@ -1,15 +1,42 @@
-import React from "react";
 import { Pressable, View } from "react-native";
-import { series, hash } from "../data/pryzm";
-import { CardData, openMarket } from "../lib/market";
+import { CardData, openMarket, OutcomeRow } from "../lib/market";
 import { useStore } from "../store/AppStore";
-import { cardShadow } from "../theme";
-import { LineChart } from "./graphics";
-import { Badge, Card, Icon, LiveTag, Txt } from "./ui";
+import { Badge, Card, Icon, Txt } from "./ui";
 
-/** Market card in the Home "Live markets" list. */
+function priceText(price: number | null): string {
+  return price === null ? "Loading…" : `${price}¢`;
+}
+
+function useMarketActions(d: CardData) {
+  const { fixtureDataEnabled, openSheet, setApiSheet } = useStore();
+  return (outcome: OutcomeRow, side: "BUY" | "SELL") => {
+    if (outcome.pct === null) return;
+    if (fixtureDataEnabled) openSheet(d.id, outcome.index, side);
+    else setApiSheet({ marketId: d.id, outcomeId: outcome.id, side });
+  };
+}
+
+function PriceButton({ label, outcome, bg, color, onPress }: { label: string; outcome: OutcomeRow; bg: string; color: string; onPress: () => void }) {
+  const disabled = outcome.pct === null;
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({ flex: 1, minHeight: 40, borderRadius: 9, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: disabled ? 0.55 : pressed ? 0.8 : 1 })}
+    >
+      <Txt s={14} w={600} c={color}>{label}</Txt>
+      <Txt s={14} w={600} mono c={color}>{priceText(outcome.pct)}</Txt>
+    </Pressable>
+  );
+}
+
+/** Market card used by production and isolated fixture views. */
 export function MarketCard({ d }: { d: CardData }) {
-  const { c, openSheet, toggleWatch } = useStore();
+  const { c, toggleWatch } = useStore();
+  const trade = useMarketActions(d);
+  const yes = d.rows.find((row) => row.index === 0) ?? d.top;
+  const no = d.rows.find((row) => row.index === 1) ?? d.top;
+
   return (
     <Card onPress={() => openMarket(d.id)} style={{ padding: 15, gap: 13, borderRadius: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
@@ -17,26 +44,21 @@ export function MarketCard({ d }: { d: CardData }) {
           <Txt s={12} w={500} c={c.mu} style={{ marginBottom: 4 }}>{d.cat}</Txt>
           <Txt s={15} w={600} lh={1.35} ls={-0.01}>{d.title}</Txt>
         </View>
-        {d.bin && (
-          <View style={{ alignItems: "flex-end" }}>
-            <Txt s={22} w={600} mono ls={-0.04}>{d.yes}%</Txt>
-            <Txt s={11} c={c.mu}>chance</Txt>
-          </View>
-        )}
+        <Badge label={d.status} bg={d.upcoming ? c.ams : c.prs} color={d.upcoming ? c.amt : c.prt} s={10.5} />
       </View>
 
       {d.bin ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <YesNoButton label="Yes" price={d.yes} bg={c.yess} color={c.yes} onPress={() => openSheet(d.id, 0, "BUY")} />
-          <YesNoButton label="No" price={d.no} bg={c.nos} color={c.no} onPress={() => openSheet(d.id, 1, "BUY")} />
+          <PriceButton label={yes.label} outcome={yes} bg={c.yess} color={c.yes} onPress={() => trade(yes, "BUY")} />
+          <PriceButton label={no.label} outcome={no} bg={c.nos} color={c.no} onPress={() => trade(no, "BUY")} />
         </View>
       ) : (
         <View style={{ gap: 7 }}>
-          {d.rows.slice(0, 3).map((o) => (
-            <View key={o.label} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Txt s={13.5} c={c.tx2} numberOfLines={1} style={{ flex: 1 }}>{o.label}</Txt>
-              <Txt s={13.5} w={600} mono style={{ width: 40, textAlign: "right" }}>{o.pct}%</Txt>
-              <Pressable onPress={() => openSheet(d.id, o.oi, "BUY")} style={{ height: 28, paddingHorizontal: 11, borderRadius: 7, backgroundColor: c.yess, justifyContent: "center" }}>
+          {d.rows.slice(0, 3).map((outcome) => (
+            <View key={outcome.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <Txt s={13.5} c={c.tx2} numberOfLines={1} style={{ flex: 1 }}>{outcome.label}</Txt>
+              <Txt s={13.5} w={600} mono style={{ minWidth: 58, textAlign: "right" }}>{priceText(outcome.pct)}</Txt>
+              <Pressable disabled={outcome.pct === null} onPress={() => trade(outcome, "BUY")} style={{ height: 28, paddingHorizontal: 11, borderRadius: 7, backgroundColor: c.yess, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
                 <Txt s={12} w={600} c={c.yes}>Buy</Txt>
               </Pressable>
             </View>
@@ -45,17 +67,9 @@ export function MarketCard({ d }: { d: CardData }) {
       )}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 11, borderTopWidth: 1, borderTopColor: c.bd }}>
-        {d.upcoming ? (
-          <>
-            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.am }} />
-            <Badge label="UPCOMING" bg={c.ams} color={c.amt} s={10.5} style={{ paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5 }} />
-          </>
-        ) : (
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.yes }} />
-        )}
-        <Txt s={12} c={c.mu}><Txt s={12} mono c={c.tx2}>{d.vol}</Txt> PZC vol</Txt>
-        <Txt s={12} c={c.mu} style={{ marginLeft: "auto" }}>Closes {d.close}</Txt>
-        <Pressable onPress={() => toggleWatch(d.id)} hitSlop={8} style={{ width: 28, height: 28, margin: -6, marginLeft: 0, alignItems: "center", justifyContent: "center" }}>
+        <Txt s={12} c={c.mu}>Closes {d.close}</Txt>
+        <View style={{ flex: 1 }} />
+        <Pressable accessibilityLabel="Local watchlist toggle" onPress={() => toggleWatch(d.id)} hitSlop={8} style={{ width: 28, height: 28, margin: -6, alignItems: "center", justifyContent: "center" }}>
           <Icon name={d.watchIcon} size={16} color={d.watchColor} />
         </Pressable>
       </View>
@@ -63,16 +77,7 @@ export function MarketCard({ d }: { d: CardData }) {
   );
 }
 
-function YesNoButton({ label, price, bg, color, onPress }: { label: string; price: number; bg: string; color: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ flex: 1, height: 40, borderRadius: 9, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, opacity: pressed ? 0.8 : 1 })}>
-      <Txt s={14} w={600} c={color}>{label}</Txt>
-      <Txt s={14} w={600} mono c={color}>{price}</Txt>
-    </Pressable>
-  );
-}
-
-/** Horizontal watchlist tile. */
+/** Horizontal local-watchlist tile retained for fixture mode. */
 export function WatchCard({ d }: { d: CardData }) {
   const { c } = useStore();
   return (
@@ -80,9 +85,9 @@ export function WatchCard({ d }: { d: CardData }) {
       <Txt s={13.5} w={600} lh={1.35} numberOfLines={2} style={{ height: 36 }}>{d.title}</Txt>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 6 }}>
         <Txt s={12} c={c.mu} numberOfLines={1} style={{ flexShrink: 1 }}>{d.top.label}</Txt>
-        <Txt s={18} w={600} mono ls={-0.04}>{d.top.pct}%</Txt>
+        <Txt s={16} w={600} mono>{priceText(d.top.pct)}</Txt>
       </View>
-      <Txt s={11.5} w={500} mono c={d.changeColor}>{d.change}</Txt>
+      <Txt s={11.5} c={c.mu}>Local fixture watchlist</Txt>
     </Card>
   );
 }
@@ -93,91 +98,50 @@ export function MarketRow({ d }: { d: CardData }) {
   return (
     <Pressable onPress={() => openMarket(d.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 }}>
-          <Txt s={12} c={c.mu}>{d.cat} · Closes {d.close}</Txt>
-          {d.upcoming && <Badge label="UPCOMING" bg={c.ams} color={c.amt} s={10.5} style={{ paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5 }} />}
-        </View>
+        <Txt s={12} c={c.mu} style={{ marginBottom: 4 }}>{d.cat} · {d.status}</Txt>
         <Txt s={14.5} w={600} lh={1.35} ls={-0.01}>{d.title}</Txt>
-        <Txt s={12} c={c.mu} style={{ marginTop: 4 }}>
-          <Txt s={12} mono c={c.tx2}>{d.vol}</Txt> PZC vol · <Txt s={12} mono c={d.changeColor}>{d.change}</Txt>
-        </Txt>
+        <Txt s={12} c={c.mu} style={{ marginTop: 4 }}>Closes {d.close}</Txt>
       </View>
-      <View style={{ alignItems: "flex-end", maxWidth: 96 }}>
-        <Txt s={19} w={600} mono ls={-0.04}>{d.top.pct}%</Txt>
+      <View style={{ alignItems: "flex-end", maxWidth: 110 }}>
+        <Txt s={15} w={600} mono>{priceText(d.top.pct)}</Txt>
         <Txt s={11.5} c={c.mu} numberOfLines={1}>{d.top.label}</Txt>
       </View>
     </Pressable>
   );
 }
 
-/** Full-height swipeable card used in the Home "Feed" mode. */
+/** Full-height market card without synthetic charts or activity metrics. */
 export function FeedCard({ d, idx, total, first }: { d: CardData; idx: number; total: number; first: boolean }) {
-  const { c, openSheet, toggleWatch } = useStore();
-  const spark = series(hash(d.id), d.yes, 48, 5);
+  const { c, toggleWatch } = useStore();
+  const trade = useMarketActions(d);
   return (
-    <Pressable
-      onPress={() => openMarket(d.id)}
-      style={{ flex: 1, borderRadius: 22, backgroundColor: c.sf, borderWidth: 1, borderColor: c.bd, padding: 20, gap: 14, overflow: "hidden", ...(c.shadow ? { ...cardShadow, shadowColor: "#3c1e8c", shadowOpacity: 0.14, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } } : null) }}
-    >
+    <Pressable onPress={() => openMarket(d.id)} style={{ flex: 1, borderRadius: 22, backgroundColor: c.sf, borderWidth: 1, borderColor: c.bd, padding: 20, gap: 16, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Badge label={d.cat} bg={c.prs} color={c.prt} s={12.5} />
-        <LiveTag />
+        <Badge label={d.status} bg={d.upcoming ? c.ams : c.yess} color={d.upcoming ? c.amt : c.yes} s={11.5} />
         <Txt s={12} w={500} mono c={c.mu} style={{ marginLeft: "auto" }}>{idx} / {total}</Txt>
       </View>
       <Txt s={25} w={650} ls={-0.035} lh={1.18}>{d.title}</Txt>
-      {d.bin ? (
-        <>
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 9 }}>
-            <Txt s={52} w={600} mono ls={-0.06} c={c.pr} style={{ lineHeight: 56 }}>{d.yes}%</Txt>
-            <Txt s={14} c={c.mu}>chance</Txt>
+      <View style={{ gap: 9 }}>
+        {d.rows.slice(0, 5).map((outcome) => (
+          <View key={outcome.id} style={{ minHeight: 48, borderRadius: 11, backgroundColor: c.sf2, flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 10 }}>
+            <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: outcome.color }} />
+            <Txt s={14.5} w={550} style={{ flex: 1 }}>{outcome.label}</Txt>
+            <Txt s={15} w={600} mono>{priceText(outcome.pct)}</Txt>
+            <Pressable disabled={outcome.pct === null} onPress={() => trade(outcome, "BUY")} style={{ height: 30, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.sf, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
+              <Txt s={12.5} w={600} c={c.yes}>Buy</Txt>
+            </Pressable>
           </View>
-          <Txt s={13} w={500} mono c={d.changeColor} style={{ marginTop: -6 }}>{d.change}</Txt>
-          <LineChart height={110} lines={[{ pts: spark, color: c.pr }]} area={{ color: c.prs, opacity: 0.8 }} />
-        </>
-      ) : (
-        <View style={{ gap: 9 }}>
-          {d.rows.slice(0, 4).map((o) => (
-            <View key={o.label} style={{ height: 46, borderRadius: 11, backgroundColor: c.sf2, overflow: "hidden", flexDirection: "row", alignItems: "center", paddingHorizontal: 12, gap: 10 }}>
-              <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${Math.max(2, o.pct)}%`, backgroundColor: o.color, opacity: 0.16 }} />
-              <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: o.color }} />
-              <Txt s={14.5} w={550} style={{ flex: 1 }}>{o.label}</Txt>
-              <Txt s={16} w={600} mono ls={-0.03}>{o.pct}%</Txt>
-              <Pressable onPress={() => openSheet(d.id, o.oi, "BUY")} style={{ height: 30, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.sf, justifyContent: "center", ...(c.shadow ? cardShadow : null) }}>
-                <Txt s={12.5} w={600} c={c.yes}>Buy</Txt>
-              </Pressable>
-            </View>
-          ))}
-          {d.m.o.length > 4 && <Txt s={12.5} c={c.mu}>+{d.m.o.length - 4} more outcomes</Txt>}
-        </View>
-      )}
+        ))}
+      </View>
       <View style={{ flex: 1 }} />
-      {d.bin && (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Pressable onPress={() => openSheet(d.id, 0, "BUY")} style={{ flex: 1, height: 54, borderRadius: 13, backgroundColor: c.yes, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 }}>
-            <Txt s={16} w={650} c="#fff">Buy Yes</Txt><Txt s={16} w={600} mono c="rgba(255,255,255,0.85)">{d.yes}</Txt>
-          </Pressable>
-          <Pressable onPress={() => openSheet(d.id, 1, "BUY")} style={{ flex: 1, height: 54, borderRadius: 13, backgroundColor: c.no, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7 }}>
-            <Txt s={16} w={650} c="#fff">Buy No</Txt><Txt s={16} w={600} mono c="rgba(255,255,255,0.85)">{d.no}</Txt>
-          </Pressable>
-        </View>
-      )}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <Txt s={12.5} c={c.mu}><Txt s={12.5} mono c={c.tx2}>{d.vol}</Txt> vol</Txt>
         <Txt s={12.5} c={c.mu}>Closes {d.close}</Txt>
-        <View style={{ marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Icon name="chatbubble-outline" size={15} color={c.mu} />
-          <Txt s={12.5} mono c={c.mu}>{d.comments}</Txt>
-        </View>
-        <Pressable onPress={() => toggleWatch(d.id)} hitSlop={8} style={{ width: 30, height: 30, margin: -6, alignItems: "center", justifyContent: "center" }}>
+        <Pressable accessibilityLabel="Local watchlist toggle" onPress={() => toggleWatch(d.id)} hitSlop={8} style={{ marginLeft: "auto", width: 30, height: 30, alignItems: "center", justifyContent: "center" }}>
           <Icon name={d.watchIcon} size={18} color={d.watchColor} />
         </Pressable>
       </View>
-      {first && (
-        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, marginVertical: -4 }}>
-          <Icon name="chevron-up" size={14} color={c.mu} />
-          <Txt s={12} c={c.mu}>Swipe up for the next market</Txt>
-        </View>
-      )}
+      {first && <Txt s={12} c={c.mu} center>Swipe up for the next market</Txt>}
     </Pressable>
   );
 }

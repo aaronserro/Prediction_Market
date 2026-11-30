@@ -1,16 +1,54 @@
 import { router } from "expo-router";
 import { ScrollView, View } from "react-native";
 import { RankBadge, XpBar } from "../src/components/graphics";
-import { Avatar, Card, DataUnavailable, HeaderIconButton, PageScreen, Txt } from "../src/components/ui";
+import { ApiFailure, Avatar, Card, DataUnavailable, HeaderIconButton, LoadingState, PageScreen, Txt } from "../src/components/ui";
 import { rankLabel, rankProgress } from "../src/data/pryzm";
 import { myRank } from "../src/lib/market";
 import { useStore } from "../src/store/AppStore";
 
 export default function Profile() {
-  const { c, user, ranks, realDataUnavailable } = useStore();
+  const { c, user, ranks, fixtureDataEnabled, session, sessionState, loadError, restoreSession } = useStore();
 
-  if (realDataUnavailable || !user) {
-    return <PageScreen title="Profile"><DataUnavailable title="Real profile data is not configured" /></PageScreen>;
+  if (!fixtureDataEnabled) {
+    if (sessionState === "loading") {
+      return <PageScreen title="Profile"><LoadingState label="Loading account…" /></PageScreen>;
+    }
+    if (!session) {
+      return (
+        <PageScreen title="Profile">
+          <ApiFailure
+            message={loadError ?? "No authenticated account is available."}
+            retry={() => { restoreSession().catch(() => {}); }}
+          />
+        </PageScreen>
+      );
+    }
+    return (
+      <PageScreen title="Profile" right={<HeaderIconButton name="settings-outline" onPress={() => router.push("/settings")} />}>
+        <ScrollView contentContainerStyle={{ paddingTop: 24, paddingHorizontal: 16, paddingBottom: 28, gap: 14 }}>
+          <View style={{ alignItems: "center", gap: 7 }}>
+            <Avatar name={session.username ?? "Account"} size={76} s={30} bg={c.prs} color={c.prt} />
+            <Txt s={22} w={650} ls={-0.03}>{session.username ?? "Account"}</Txt>
+            <Txt s={13} c={c.mu}>Production account</Txt>
+          </View>
+          <Card style={{ overflow: "hidden" }}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+              <Txt s={14} c={c.mu}>User ID</Txt>
+              <Txt s={14} mono>{session.userId ?? "Unavailable"}</Txt>
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 16, padding: 14 }}>
+              <Txt s={14} c={c.mu}>Roles</Txt>
+              <Txt s={14} style={{ flex: 1, textAlign: "right" }}>{session.roles.join(", ") || "Unavailable"}</Txt>
+            </View>
+          </Card>
+          <DataUnavailable title="Rank details are not available" message="The current user API does not provide rankings, statistics, email, or membership dates." />
+        </ScrollView>
+      </PageScreen>
+    );
+  }
+
+  if (!user) {
+    return <PageScreen title="Profile"><DataUnavailable title="Fixture profile is unavailable" /></PageScreen>;
   }
 
   const rank = myRank(user), ri = rank.rp.i;

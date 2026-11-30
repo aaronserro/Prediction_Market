@@ -1,15 +1,18 @@
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LineChart } from "../../src/components/graphics";
-import { Avatar, Badge, Button, Card, DataUnavailable, HeaderIconButton, LiveTag, PageScreen, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
+import { ApiFailure, Avatar, Badge, Button, Card, EmptyState, HeaderIconButton, LiveTag, LoadingState, PageScreen, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
 import { ago, cpt, dstr, fmt, hash, isBin, rng, series } from "../../src/data/pryzm";
 import { openMarket, posRow } from "../../src/lib/market";
+import { apiErrorMessage } from "../../src/services/api/client";
+import { categoryLabel, formatApiDate, formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
 import { fontFamily, seriesColors } from "../../src/theme";
 
 type Range = "1D" | "1W" | "1M" | "ALL";
+const FIXTURE_ACTIVITY_EPOCH = 1_800_000_000_000;
 
 export default function MarketDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -33,7 +36,7 @@ export default function MarketDetail() {
   }, [fixtureDataEnabled]);
 
   const m = marketById(id);
-  if (!fixtureDataEnabled) return <PageScreen title="Market"><DataUnavailable title="Real market details are not configured" /></PageScreen>;
+  if (!fixtureDataEnabled) return <ProductionMarketDetail id={id} />;
   if (!m || !user) return <PageScreen title="Market"><Txt center style={{ marginTop: 40 }}>Market not found.</Txt></PageScreen>;
 
   const p = px[m.id], bin = isBin(m), colors = seriesColors(c);
@@ -64,7 +67,7 @@ export default function MarketDetail() {
   ];
   const act = feed
     .filter((t) => t.mid === m.id)
-    .concat(leaderboardUsers.slice(0, 6).map((u, k) => ({ id: "s" + k, user: u, mid: m.id, oi: k % Math.min(outs.length, 2), side: (k % 3 === 1 ? "SELL" : "BUY") as "BUY" | "SELL", qty: [50, 120, 10, 300, 25, 80][k], price: 0, at: Date.now() - [4, 9, 15, 22, 38, 61][k] * 60000 })))
+    .concat(leaderboardUsers.slice(0, 6).map((u, k) => ({ id: "s" + k, user: u, mid: m.id, oi: k % Math.min(outs.length, 2), side: (k % 3 === 1 ? "SELL" : "BUY") as "BUY" | "SELL", qty: [50, 120, 10, 300, 25, 80][k], price: 0, at: FIXTURE_ACTIVITY_EPOCH - [4, 9, 15, 22, 38, 61][k] * 60000 })))
     .slice(0, 10);
   const related = markets.filter((x) => x.cat === m.cat && x.id !== m.id).slice(0, 3);
 
@@ -304,6 +307,124 @@ export default function MarketDetail() {
             </Pressable>
           ))}
         </Card>
+      </ScrollView>
+    </PageScreen>
+  );
+}
+
+function ProductionMarketDetail({ id }: { id: string }) {
+  const {
+    c, apiMarkets, apiPrices, marketPriceStates, tradesByMarket, tradePages,
+    loadMarket, loadMarketPrices, loadMarketTrades, setApiSheet,
+  } = useStore();
+  const [detailState, setDetailState] = useState<"loading" | "ready" | "error">("loading");
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const market = apiMarkets.find((item) => item.id === id);
+  const prices = apiPrices[id] ?? {};
+  const priceState = marketPriceStates[id];
+  const trades = tradesByMarket[id] ?? [];
+  const tradePage = tradePages[id];
+
+  const loadDetail = useCallback(async () => {
+    if (!id) return;
+    setDetailState("loading");
+    setDetailError(null);
+    try {
+      const loaded = await loadMarket(id);
+      setDetailState("ready");
+      await Promise.allSettled([loadMarketPrices(loaded), loadMarketTrades(id, 0)]);
+    } catch (error) {
+      setDetailError(apiErrorMessage(error));
+      setDetailState("error");
+    }
+  }, [id, loadMarket, loadMarketPrices, loadMarketTrades]);
+
+  useEffect(() => {
+    if (!id) return;
+    void loadMarket(id)
+      .then(async (loaded) => {
+        setDetailState("ready");
+        await Promise.allSettled([loadMarketPrices(loaded), loadMarketTrades(id, 0)]);
+      })
+      .catch((error: unknown) => {
+        setDetailError(apiErrorMessage(error));
+        setDetailState("error");
+      });
+  }, [id, loadMarket, loadMarketPrices, loadMarketTrades]);
+
+  if (detailState === "loading" && !market) return <PageScreen title="Market"><LoadingState label="Loading market…" /></PageScreen>;
+  if (detailState === "error" && !market) return <PageScreen title="Market"><ApiFailure message={detailError ?? "Unable to load market."} retry={() => { void loadDetail(); }} /></PageScreen>;
+  if (!market) return <PageScreen title="Market"><EmptyState title="Market not found" /></PageScreen>;
+
+  return (
+    <PageScreen title={<Txt s={13} c={c.mu}>Markets / <Txt s={13} c={c.tx2}>{categoryLabel(market.category)}</Txt></Txt>}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }}>
+        <View style={{ gap: 9 }}>
+          <Txt s={23} w={650} ls={-0.035} lh={1.22}>{market.title}</Txt>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <Badge label={market.status} bg={market.status === "ACTIVE" ? c.yess : c.ams} color={market.status === "ACTIVE" ? c.yes : c.amt} />
+            <Badge label={categoryLabel(market.category)} bg={c.prs} color={c.prt} />
+          </View>
+        </View>
+
+        {detailError ? <ApiFailure message={detailError} retry={() => { void loadDetail(); }} /> : null}
+        {priceState?.state === "error" ? <ApiFailure message={priceState.error ?? "Unable to load prices."} retry={() => { void loadMarketPrices(market); }} /> : null}
+
+        <Card style={{ overflow: "hidden" }}>
+          <Txt s={14} w={600} style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>Outcomes and spot prices</Txt>
+          {market.outcomes.map((outcome) => {
+            const price = prices[outcome.id];
+            const winner = market.winningOutcomeId === outcome.id;
+            return (
+              <View key={outcome.id} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+                <View style={{ flex: 1 }}>
+                  <Txt s={14.5} w={600}>{outcome.label}</Txt>
+                  {winner ? <Txt s={12} c={c.yes}>Winning outcome</Txt> : null}
+                </View>
+                <Txt s={15} w={600} mono>{price === undefined ? "Loading…" : `${price}¢`}</Txt>
+                <Button
+                  label="Buy"
+                  disabled={price === undefined || market.status !== "ACTIVE"}
+                  onPress={() => setApiSheet({ marketId: market.id, outcomeId: outcome.id, side: "BUY" })}
+                  bg={c.yess} color={c.yes} h={34} s={13} radius={8} style={{ paddingHorizontal: 13 }}
+                />
+              </View>
+            );
+          })}
+        </Card>
+
+        <Card style={{ padding: 16, gap: 12 }}>
+          <Txt s={15} w={620}>Market contract</Txt>
+          {market.description ? <Txt s={14} lh={1.55} c={c.tx2}>{market.description}</Txt> : null}
+          {[
+            ["Starts", formatApiDate(market.startDate)],
+            ["Closes", formatApiDate(market.endDate)],
+            ["Created", formatApiDate(market.createdAt)],
+            ["Resolution source", market.resolutionSource],
+          ].map(([label, value]) => (
+            <View key={label} style={{ flexDirection: "row", justifyContent: "space-between", gap: 16 }}>
+              <Txt s={13} c={c.mu}>{label}</Txt><Txt s={13} style={{ flex: 1, textAlign: "right" }}>{value}</Txt>
+            </View>
+          ))}
+        </Card>
+
+        <View style={{ gap: 8 }}>
+          <Txt s={17} w={650}>Recent trades</Txt>
+          {tradePage?.state === "error" ? <ApiFailure message={tradePage.error ?? "Unable to load trade history."} retry={() => { void loadMarketTrades(id, tradePage.page); }} /> : null}
+          {tradePage?.state === "loading" && !trades.length ? <LoadingState label="Loading trade history…" /> : null}
+          {trades.map((trade) => (
+            <Card key={trade.id} style={{ padding: 13, gap: 5 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+                <Txt s={14} w={600}>{trade.user}</Txt>
+                <Txt s={13} w={600} c={trade.side === "BUY" ? c.yes : c.no}>{trade.side}</Txt>
+              </View>
+              <Txt s={13} c={c.tx2}>{trade.quantity} {trade.outcomeName} at {formatPzc(trade.pricePerShare)} PZC</Txt>
+              <Txt s={12} c={c.mu}>{formatApiDate(trade.createdAt)} · Total {formatPzc(trade.totalAmount)} PZC</Txt>
+            </Card>
+          ))}
+          {tradePage?.state === "ready" && !trades.length ? <EmptyState title="No trades for this market" /> : null}
+          {tradePage?.hasNext ? <Button label="Load more trades" onPress={() => { void loadMarketTrades(id, tradePage.page + 1); }} bg={c.sf} color={c.tx} border={c.bd2} /> : null}
+        </View>
       </ScrollView>
     </PageScreen>
   );

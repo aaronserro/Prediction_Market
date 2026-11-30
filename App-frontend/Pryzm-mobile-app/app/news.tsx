@@ -1,14 +1,18 @@
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { Card, Chips, DataUnavailable, PageScreen, Txt } from "../src/components/ui";
+import { useEffect, useState } from "react";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
+import { ApiFailure, Card, Chips, DataUnavailable, EmptyState, LoadingState, PageScreen, Txt } from "../src/components/ui";
 import { cardData, openMarket } from "../src/lib/market";
+import { apiErrorMessage } from "../src/services/api/client";
+import { newsArticleView } from "../src/services/api/mobileData";
 import { useStore } from "../src/store/AppStore";
+import type { MarketCategory } from "../src/types/api";
 
 const CATS = ["Finance", "Technology", "Sports", "Politics"] as const;
 
 export default function News() {
-  const { c, px, watch, markets, news, realDataUnavailable } = useStore();
+  const { c, px, watch, markets, news, realDataUnavailable, fixtureDataEnabled } = useStore();
   const [cat, setCat] = useState<(typeof CATS)[number]>("Finance");
+  if (!fixtureDataEnabled) return <ProductionNews />;
   const list = news.filter((n) => n.cat === cat);
   const lead = list[0];
   // Placeholder hatch for article.urlToImage until the news API is wired up.
@@ -57,6 +61,56 @@ export default function News() {
       </ScrollView>
       </>
       )}
+    </PageScreen>
+  );
+}
+
+const API_NEWS_CATEGORIES: { label: string; value: MarketCategory }[] = [
+  { label: "Finance", value: "FINANCE" },
+  { label: "Technology", value: "TECHNOLOGY" },
+  { label: "Sports", value: "SPORTS" },
+  { label: "Politics", value: "POLITICS" },
+  { label: "Entertainment", value: "ENTERTAINMENT" },
+];
+
+function ProductionNews() {
+  const { c, newsByCategory, newsStates, loadNews } = useStore();
+  const [label, setLabel] = useState("Finance");
+  const [error, setError] = useState<string | null>(null);
+  const category = API_NEWS_CATEGORIES.find((item) => item.label === label)?.value ?? "FINANCE";
+  const articles = newsByCategory[category] ?? [];
+  const state = newsStates[category] ?? "idle";
+
+  useEffect(() => {
+    void loadNews(category).catch((reason: unknown) => setError(apiErrorMessage(reason)));
+  }, [category, loadNews]);
+
+  const openArticle = (url: string | null) => {
+    if (url) void Linking.openURL(url);
+  };
+
+  return (
+    <PageScreen title="Market News">
+      <View style={{ paddingVertical: 12 }}><Chips items={API_NEWS_CATEGORIES.map((item) => item.label)} value={label} onChange={setLabel} /></View>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
+        {state === "loading" && !articles.length ? <LoadingState label={`Loading ${label.toLowerCase()} news…`} /> : null}
+        {state === "error" ? <ApiFailure message={error ?? "Unable to load news."} retry={() => { setError(null); void loadNews(category).catch((reason: unknown) => setError(apiErrorMessage(reason))); }} /> : null}
+        {state === "ready" && !articles.length ? <EmptyState title="No articles found" message={`No ${label.toLowerCase()} news is currently available.`} /> : null}
+        {articles.map((article) => {
+          const view = newsArticleView(article);
+          return (
+            <Card key={`${article.url}:${article.publishedAt}`} onPress={view.url ? () => openArticle(view.url) : undefined} style={{ overflow: "hidden" }}>
+              {view.imageUrl ? <Image source={{ uri: view.imageUrl }} style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: c.sf2 }} resizeMode="cover" /> : null}
+              <View style={{ padding: 15, gap: 7 }}>
+                <Txt s={12}><Txt s={12} w={600} c={c.amt}>{view.source}</Txt><Txt s={12} c={c.mu}> · {view.publishedAt}</Txt></Txt>
+                <Txt s={18} w={650} lh={1.3}>{view.title}</Txt>
+                {view.description ? <Txt s={13.5} lh={1.5} c={c.tx2}>{view.description}</Txt> : null}
+                <Txt s={12.5} w={600} c={view.url ? c.pr : c.mu}>{view.url ? "Open article" : "Article link unavailable"}</Txt>
+              </View>
+            </Card>
+          );
+        })}
+      </ScrollView>
     </PageScreen>
   );
 }

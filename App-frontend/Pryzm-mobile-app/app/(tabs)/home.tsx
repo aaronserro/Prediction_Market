@@ -1,21 +1,25 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { FlatList, Pressable, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PryzmLogo, RankBadge, XpBar } from "../../src/components/graphics";
 import { FeedCard, MarketCard, WatchCard } from "../../src/components/MarketCards";
-import { Card, Chips, CoinDot, DataUnavailable, Icon, PulseDot, Segmented, Txt } from "../../src/components/ui";
+import { ApiFailure, Card, Chips, CoinDot, DataUnavailable, EmptyState, Icon, LoadingState, PulseDot, Segmented, Txt } from "../../src/components/ui";
 import { fmt, sgn } from "../../src/data/pryzm";
 import { cardData, myRank } from "../../src/lib/market";
+import { apiErrorMessage } from "../../src/services/api/client";
+import { formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
 
 export default function Home() {
-  const { c, bal, unread, total, pl, watch, px, markets, categories, user, marketById, realDataUnavailable } = useStore();
+  const { c, bal, unread, total, pl, watch, px, markets, categories, user, marketById, realDataUnavailable, fixtureDataEnabled } = useStore();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<"Markets" | "Feed">("Markets");
   const [cat, setCat] = useState("All");
   const [feedH, setFeedH] = useState(0);
   const cats = ["All", ...categories];
+
+  if (!fixtureDataEnabled) return <ProductionHome />;
 
   if (realDataUnavailable || !user) {
     return (
@@ -132,6 +136,93 @@ export default function Home() {
           )}
         </View>
       )}
+    </View>
+  );
+}
+
+function ProductionHome() {
+  const {
+    c, session, wallet, apiPositions, apiPrices, marketQueries, watch,
+    loadMarketsByStatus, loadMarketPrices, refreshAccountData,
+  } = useStore();
+  const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+
+  const activeQuery = marketQueries["status:ACTIVE"];
+  const upcomingQuery = marketQueries["status:UPCOMING"];
+  const markets = [...(activeQuery?.items ?? []), ...(upcomingQuery?.items ?? [])]
+    .filter((market, index, all) => all.findIndex((item) => item.id === market.id) === index);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setAccountError(null);
+    const [active, upcoming, account] = await Promise.allSettled([
+      loadMarketsByStatus("ACTIVE"),
+      loadMarketsByStatus("UPCOMING"),
+      refreshAccountData(),
+    ]);
+    const loaded = [active, upcoming]
+      .flatMap((result) => result.status === "fulfilled" ? result.value : []);
+    await Promise.allSettled(loaded.map(loadMarketPrices));
+    if (account.status === "rejected") setAccountError(apiErrorMessage(account.reason));
+    setRefreshing(false);
+  }, [loadMarketPrices, loadMarketsByStatus, refreshAccountData]);
+
+  useEffect(() => {
+    void Promise.allSettled([
+      loadMarketsByStatus("ACTIVE"),
+      loadMarketsByStatus("UPCOMING"),
+      refreshAccountData(),
+    ]).then(async ([active, upcoming, account]) => {
+      const loaded = [active, upcoming].flatMap((result) => result.status === "fulfilled" ? result.value : []);
+      await Promise.allSettled(loaded.map(loadMarketPrices));
+      if (account.status === "rejected") setAccountError(apiErrorMessage(account.reason));
+    });
+  }, [loadMarketPrices, loadMarketsByStatus, refreshAccountData]);
+
+  const marketValue = apiPositions.reduce((sum, position) => sum + position.marketValueCents, 0);
+  const openPnl = apiPositions.reduce((sum, position) => sum + position.unrealizedPnlCents, 0);
+  const cards = markets.map((market) => cardData(market, apiPrices, watch, c));
+  const loading = !markets.length && (activeQuery?.state === "loading" || upcomingQuery?.state === "loading" || refreshing);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 4, paddingHorizontal: 16, paddingBottom: 10 }}>
+        <PryzmLogo size={28} />
+        <Txt s={17} w={650}>Pryzm</Txt>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={() => router.push("/wallet")} style={{ minHeight: 34, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: c.bd, backgroundColor: c.sf, flexDirection: "row", alignItems: "center", gap: 7 }}>
+          <CoinDot />
+          <Txt s={13.5} w={600} mono>{formatPzc(wallet?.balanceCents ?? 0)}</Txt>
+        </Pressable>
+      </View>
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}
+      >
+        <Card onPress={() => router.navigate("/(tabs)/portfolio")} style={{ padding: 16, gap: 8 }}>
+          <Txt s={13} c={c.mu}>Welcome back, {session?.username ?? "trader"}</Txt>
+          <Txt s={29} w={600} mono>{formatPzc((wallet?.balanceCents ?? 0) + marketValue)} <Txt s={13} c={c.mu}>PZC</Txt></Txt>
+          <Txt s={13} mono c={openPnl >= 0 ? c.yes : c.no}>{openPnl >= 0 ? "+" : "−"}{formatPzc(Math.abs(openPnl))} <Txt s={13} c={c.mu}>open P/L</Txt></Txt>
+        </Card>
+
+        {accountError && <ApiFailure message={accountError} retry={() => { void refreshAccountData().catch((error: unknown) => setAccountError(apiErrorMessage(error))); }} />}
+        {activeQuery?.state === "error" && <ApiFailure message={`Active markets: ${activeQuery.error}`} retry={() => { void loadMarketsByStatus("ACTIVE"); }} />}
+        {upcomingQuery?.state === "error" && <ApiFailure message={`Upcoming markets: ${upcomingQuery.error}`} retry={() => { void loadMarketsByStatus("UPCOMING"); }} />}
+
+        <View>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+            <Txt s={17} w={650}>Active and upcoming markets</Txt>
+            <Pressable onPress={() => router.navigate("/(tabs)/search")}><Txt s={13.5} w={550} c={c.pr}>See all</Txt></Pressable>
+          </View>
+          {loading ? <LoadingState label="Loading markets…" /> : cards.length ? (
+            <View style={{ gap: 10 }}>{cards.map((data) => <MarketCard key={data.id} d={data} />)}</View>
+          ) : (
+            <EmptyState title="No active or upcoming markets" message="Pull down to check again." />
+          )}
+        </View>
+      </ScrollView>
     </View>
   );
 }

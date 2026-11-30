@@ -1,20 +1,40 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Linking, Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ErrorBox, Field, inputStyle } from "../src/components/forms";
 import { PryzmLogo } from "../src/components/graphics";
 import { Button, Txt } from "../src/components/ui";
 import { login } from "../src/features/auth/authService";
+import { apiErrorMessage } from "../src/services/api/client";
 import { useStore } from "../src/store/AppStore";
 
 export default function Login() {
-  const { c, fixtureDataEnabled } = useStore();
+  const {
+    c,
+    fixtureDataEnabled,
+    session,
+    sessionState,
+    restoreSession,
+    refreshAccountData,
+  } = useStore();
   const insets = useSafeAreaInsets();
   const [lu, setLu] = useState(fixtureDataEnabled ? "aaron" : "");
   const [lp, setLp] = useState(fixtureDataEnabled ? "password" : "");
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    restoreSession().catch((error: unknown) => setErr(apiErrorMessage(error)));
+  }, [restoreSession]);
+
+  useEffect(() => {
+    if (!submitting && sessionState === "ready" && session?.userId) {
+      refreshAccountData()
+        .catch((error: unknown) => setErr(apiErrorMessage(error)))
+        .finally(() => router.replace("/(tabs)/home"));
+    }
+  }, [refreshAccountData, session, sessionState, submitting]);
 
   const doLogin = async () => {
     if (!lu.trim() || !lp) { setErr("Enter your username and password."); return; }
@@ -22,14 +42,14 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login({ username: lu.trim(), password: lp });
+      const current = await restoreSession();
+      if (!fixtureDataEnabled && !current?.userId) {
+        throw new Error("The server did not return an authenticated session.");
+      }
+      await refreshAccountData();
       router.replace("/(tabs)/home");
     } catch (error) {
-      const message = error instanceof Error
-        ? error.message
-        : typeof error === "object" && error && "message" in error && typeof error.message === "string"
-          ? error.message
-          : "Unable to sign in. Check your credentials and connection.";
-      setErr(message);
+      setErr(apiErrorMessage(error));
     } finally {
       setSubmitting(false);
     }
@@ -53,7 +73,7 @@ export default function Login() {
             <TextInput value={lp} onChangeText={setLp} placeholder="Enter your password" placeholderTextColor={c.mu} secureTextEntry onSubmitEditing={doLogin} style={inputStyle(c)} />
           </Field>
           {!!err && <ErrorBox msg={err} />}
-          <Button label={submitting ? "Signing In…" : "Sign In"} onPress={doLogin} disabled={submitting} bg={c.pr} color="#fff" style={{ marginTop: 6 }} />
+          <Button label={submitting ? "Signing In…" : sessionState === "loading" ? "Checking session…" : "Sign In"} onPress={doLogin} disabled={submitting || sessionState === "loading"} bg={c.pr} color="#fff" style={{ marginTop: 6 }} />
           <Button label="Create an account" onPress={() => router.push("/signup")} bg={c.sf} color={c.tx} border={c.bd2} h={48} s={15} />
         </View>
 

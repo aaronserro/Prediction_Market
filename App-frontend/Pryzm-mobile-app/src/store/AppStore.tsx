@@ -50,6 +50,12 @@ type PageState = {
   error: string | null;
 };
 
+export type MarketQueryKey = "all" | `status:${MarketStatus}` | `category:${MarketCategory}`;
+
+type MarketQueryState = PageState & {
+  items: MarketResponse[];
+};
+
 const EMPTY_PAGE: PageState = {
   page: 0,
   size: 20,
@@ -57,6 +63,11 @@ const EMPTY_PAGE: PageState = {
   hasNext: false,
   state: "idle",
   error: null,
+};
+
+const EMPTY_MARKET_QUERY: MarketQueryState = {
+  ...EMPTY_PAGE,
+  items: [],
 };
 
 export type Prefs = Record<"email" | "push" | "alerts" | "tourn" | "winloss" | "twofa" | "pub" | "stats" | "confirm", boolean>;
@@ -123,6 +134,8 @@ function useStoreValue() {
   const [fundRequests, setFundRequests] = useState<FundRequestResponse[]>([]);
   const [tradesByMarket, setTradesByMarket] = useState<Record<string, TradeResponse[]>>({});
   const [newsByCategory, setNewsByCategory] = useState<Partial<Record<MarketCategory, NewsArticle[]>>>({});
+  const [marketQueries, setMarketQueries] = useState<Partial<Record<MarketQueryKey, MarketQueryState>>>({});
+  const [marketPriceStates, setMarketPriceStates] = useState<Record<string, { state: PageLoadState; error: string | null }>>({});
   const [marketsPage, setMarketsPage] = useState<PageState>(EMPTY_PAGE);
   const [positionsPage, setPositionsPage] = useState<PageState>(EMPTY_PAGE);
   const [transactionsPage, setTransactionsPage] = useState<PageState>(EMPTY_PAGE);
@@ -238,35 +251,76 @@ function useStoreValue() {
   }, [fixtureDataEnabled, requireUserId]);
 
   const loadMarketPage = useCallback(async (
+    key: MarketQueryKey,
+    pageNumber: number,
     loader: () => ReturnType<typeof marketService.list>,
   ): Promise<MarketResponse[]> => {
     setMarketsPage((current) => ({ ...current, state: "loading", error: null }));
+    setMarketQueries((current) => ({
+      ...current,
+      [key]: { ...(current[key] ?? EMPTY_MARKET_QUERY), state: "loading", error: null },
+    }));
     try {
       const page = await loader();
-      setApiMarkets(page.items);
+      setApiMarkets((current) => {
+        const byId = new Map(current.map((market) => [market.id, market]));
+        page.items.forEach((market) => byId.set(market.id, market));
+        return [...byId.values()];
+      });
+      setMarketQueries((current) => ({
+        ...current,
+        [key]: {
+          page: page.page,
+          size: page.size,
+          totalElements: page.totalElements,
+          hasNext: page.hasNext,
+          state: "ready",
+          error: null,
+          items: pageNumber === 0
+            ? page.items
+            : mergePage(current[key]?.items ?? [], page),
+        },
+      }));
       setMarketsPage({ page: page.page, size: page.size, totalElements: page.totalElements, hasNext: page.hasNext, state: "ready", error: null });
       return page.items;
     } catch (error) {
       const message = apiErrorMessage(error);
       setMarketsPage((current) => ({ ...current, state: "error", error: message }));
+      setMarketQueries((current) => ({
+        ...current,
+        [key]: { ...(current[key] ?? EMPTY_MARKET_QUERY), state: "error", error: message },
+      }));
       throw error;
     }
   }, []);
 
   const loadAllMarkets = useCallback(
-    () => loadMarketPage(() => marketService.list({ page: 0, size: 20 })),
+    (page = 0) => loadMarketPage("all", page, () => marketService.list({ page, size: 20 })),
     [loadMarketPage],
   );
 
   const loadMarketsByStatus = useCallback(
-    (status: MarketStatus) => loadMarketPage(() => marketService.byStatus(status, 0, 20)),
+    (status: MarketStatus, page = 0) => loadMarketPage(`status:${status}`, page, () => marketService.byStatus(status, page, 20)),
     [loadMarketPage],
   );
 
   const loadMarketsByCategory = useCallback(
-    (category: MarketCategory) => loadMarketPage(() => marketService.byCategory(category, 0, 20)),
+    (category: MarketCategory, page = 0) => loadMarketPage(`category:${category}`, page, () => marketService.byCategory(category, page, 20)),
     [loadMarketPage],
   );
+
+  const loadNextMarketQuery = useCallback(async (key: MarketQueryKey): Promise<void> => {
+    const query = marketQueries[key];
+    if (!query?.hasNext || query.state === "loading") return;
+    const nextPage = query.page + 1;
+    if (key === "all") {
+      await loadAllMarkets(nextPage);
+    } else if (key.startsWith("status:")) {
+      await loadMarketsByStatus(key.slice("status:".length) as MarketStatus, nextPage);
+    } else {
+      await loadMarketsByCategory(key.slice("category:".length) as MarketCategory, nextPage);
+    }
+  }, [loadAllMarkets, loadMarketsByCategory, loadMarketsByStatus, marketQueries]);
 
   const loadMarket = useCallback(async (marketId: string): Promise<MarketResponse> => {
     const market = await marketService.get(marketId);
@@ -278,19 +332,27 @@ function useStoreValue() {
     const missing = market.outcomes.filter((outcome) => apiPrices[market.id]?.[outcome.id] === undefined);
     if (missing.length === 0) return;
 
+    setMarketPriceStates((current) => ({ ...current, [market.id]: { state: "loading", error: null } }));
     const loaded: Record<string, number> = {};
-    for (let index = 0; index < missing.length; index += 4) {
-      const chunk = missing.slice(index, index + 4);
-      const values = await Promise.all(chunk.map(async (outcome) => ({
-        outcomeId: outcome.id,
-        price: await marketService.price(market.id, outcome.id),
-      })));
-      values.forEach(({ outcomeId, price }) => { loaded[outcomeId] = price; });
+    try {
+      for (let index = 0; index < missing.length; index += 4) {
+        const chunk = missing.slice(index, index + 4);
+        const values = await Promise.all(chunk.map(async (outcome) => ({
+          outcomeId: outcome.id,
+          price: await marketService.price(market.id, outcome.id),
+        })));
+        values.forEach(({ outcomeId, price }) => { loaded[outcomeId] = price; });
+      }
+      setApiPrices((current) => ({
+        ...current,
+        [market.id]: { ...current[market.id], ...loaded },
+      }));
+      setMarketPriceStates((current) => ({ ...current, [market.id]: { state: "ready", error: null } }));
+    } catch (error) {
+      const message = apiErrorMessage(error);
+      setMarketPriceStates((current) => ({ ...current, [market.id]: { state: "error", error: message } }));
+      throw error;
     }
-    setApiPrices((current) => ({
-      ...current,
-      [market.id]: { ...current[market.id], ...loaded },
-    }));
   }, [apiPrices]);
 
   const loadQuote = useCallback(
@@ -398,11 +460,10 @@ function useStoreValue() {
   }, [fixtureDataEnabled, flash, marketById]);
 
   const toggleWatch = useCallback((id: string) => {
-    if (!fixtureDataEnabled) return;
     const on = watch.includes(id);
     setWatch(on ? watch.filter((x) => x !== id) : [...watch, id]);
-    flash(on ? "Removed from watchlist" : "Added to watchlist");
-  }, [fixtureDataEnabled, watch, flash]);
+    flash(on ? "Removed from session watchlist" : "Saved to session watchlist");
+  }, [watch, flash]);
 
   const confirmTrade = useCallback((sh: Sheet, calc: Fill) => {
     if (!fixtureDataEnabled || !user) return;
@@ -442,6 +503,8 @@ function useStoreValue() {
       setFundRequests([]);
       setTradesByMarket({});
       setNewsByCategory({});
+      setMarketQueries({});
+      setMarketPriceStates({});
       setLoadError(null);
       setSheet(null);
       setApiSheet(null);
@@ -459,9 +522,10 @@ function useStoreValue() {
     openSheet, toggleWatch, confirmTrade, submitRequest, signOut,
     session, sessionState, restoreSession, refreshAccountData,
     apiMarkets, apiPrices, apiPositions, wallet, apiTransactions, fundRequests,
+    marketQueries, marketPriceStates,
     tradesByMarket, newsByCategory, marketsPage, positionsPage, transactionsPage,
     fundRequestsPage, tradePages, newsStates, loadError,
-    loadAllMarkets, loadMarketsByStatus, loadMarketsByCategory, loadMarket,
+    loadAllMarkets, loadMarketsByStatus, loadMarketsByCategory, loadNextMarketQuery, loadMarket,
     loadMarketPrices, loadQuote, loadMarketTrades, loadNews,
     loadNextPositions, loadNextTransactions, loadNextFundRequests,
     submitTrade, submitWithdrawal, submitTransfer, submitFundRequest,

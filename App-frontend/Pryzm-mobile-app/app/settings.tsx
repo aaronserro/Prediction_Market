@@ -3,6 +3,7 @@ import { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Button, PageScreen, Segmented, Toggle, Txt } from "../src/components/ui";
 import { Prefs, useStore } from "../src/store/AppStore";
+import { Palette } from "../src/theme";
 
 const LIMITS = ["No limit", "500 PZC / day", "1,000 PZC / day", "2,500 PZC / day", "5,000 PZC / day"];
 
@@ -20,15 +21,17 @@ const PRIVACY: [keyof Prefs, string, string][] = [
 ];
 const TRADING: [keyof Prefs, string, string][] = [["confirm", "Trade Confirmation", "Require confirmation before placing trades"]];
 
-export default function Settings() {
-  const { c, theme, setTheme, prefs, setPrefs, limit, setLimit, signOut, user } = useStore();
-
-  const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+function SettingsSection({ c, title, children }: { c: Palette; title: string; children: ReactNode }) {
+  return (
     <>
       <Txt s={12.5} w={600} c={c.mu} style={{ paddingHorizontal: 4 }}>{title}</Txt>
       <View style={{ backgroundColor: c.sf, borderWidth: 1, borderColor: c.bd, borderRadius: 14, overflow: "hidden", marginBottom: 10 }}>{children}</View>
     </>
   );
+}
+
+export default function Settings() {
+  const { c, theme, setTheme, prefs, setPrefs, limit, setLimit, signOut, session } = useStore();
 
   const toggles = (list: [keyof Prefs, string, string][]) =>
     list.map(([k, label, desc]) => (
@@ -51,22 +54,22 @@ export default function Settings() {
   return (
     <PageScreen title="Settings">
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 8 }}>
-        <Section title="Account">
-          {kv("Username", user?.name ?? "Unavailable")}
-          {kv("Email", user?.email ?? "Unavailable")}
-          {kv("Member Since", user?.joined ?? "Unavailable", true)}
-        </Section>
+        <SettingsSection c={c} title="Account">
+          {kv("Username", session?.username ?? "Unavailable")}
+          {kv("User ID", session?.userId === null || session?.userId === undefined ? "Unavailable" : String(session.userId))}
+          {kv("Roles", session?.roles.join(", ") || "Unavailable", true)}
+        </SettingsSection>
 
-        <Section title="Appearance">
+        <SettingsSection c={c} title="Appearance">
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, paddingHorizontal: 14 }}>
             <Txt s={14.5} w={550}>Theme</Txt>
             <Segmented items={["Light", "Dark"] as const} value={theme === "dark" ? "Dark" : "Light"} onChange={(l) => setTheme(l === "Dark" ? "dark" : "light")} h={28} s={13} stretch={false} />
           </View>
-        </Section>
+        </SettingsSection>
 
-        <Section title="Notifications">{toggles(NOTIF)}</Section>
-        <Section title="Privacy & security">{toggles(PRIVACY)}</Section>
-        <Section title="Trading">
+        <SettingsSection c={c} title="Notifications">{toggles(NOTIF)}</SettingsSection>
+        <SettingsSection c={c} title="Privacy & security">{toggles(PRIVACY)}</SettingsSection>
+        <SettingsSection c={c} title="Trading">
           {toggles(TRADING)}
           <View style={{ paddingVertical: 12, paddingHorizontal: 14 }}>
             <Txt s={14.5} w={550} style={{ marginBottom: 8 }}>Daily Trading Limit</Txt>
@@ -81,9 +84,9 @@ export default function Settings() {
               })}
             </View>
           </View>
-        </Section>
+        </SettingsSection>
 
-        <Button label="Sign out" onPress={() => { signOut(); router.dismissAll(); router.replace("/"); }} bg={c.sf} color={c.no} border={c.bd} h={48} s={15} />
+        <Button label="Sign out" onPress={async () => { await signOut(); router.dismissAll(); router.replace("/"); }} bg={c.sf} color={c.no} border={c.bd} h={48} s={15} />
       </ScrollView>
     </PageScreen>
   );

@@ -9,7 +9,7 @@ import { ApiError } from "../src/services/api/client";
 import { useStore } from "../src/store/AppStore";
 
 export default function Signup() {
-  const { c } = useStore();
+  const { c, fixtureDataEnabled, restoreSession, refreshAccountData } = useStore();
   const insets = useSafeAreaInsets();
   const [su, setSu] = useState("");
   const [se, setSe] = useState("");
@@ -29,6 +29,11 @@ export default function Signup() {
     setSubmitting(true);
     try {
       await signup({ username: su.trim(), email: se.trim(), password: sp });
+      const current = await restoreSession();
+      if (!fixtureDataEnabled && !current?.userId) {
+        throw new Error("The server did not return an authenticated session.");
+      }
+      await refreshAccountData();
       router.replace("/onboarding");
     } catch (error) {
       setErr(

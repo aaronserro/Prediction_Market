@@ -1,18 +1,21 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Avatar, Chips, DataUnavailable, PulseDot, Txt } from "../../src/components/ui";
+import { ApiFailure, Avatar, Button, Chips, DataUnavailable, EmptyState, LoadingState, PulseDot, Txt } from "../../src/components/ui";
 import { ago, cpt, fmt, Trade } from "../../src/data/pryzm";
 import { openMarket } from "../../src/lib/market";
+import { formatApiDate, formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
 
 const FILTERS = ["All", "Buys", "Sells", "Whales"] as const;
 const isWhale = (t: Trade) => t.qty * t.price >= 10000;
 
 export default function Activity() {
-  const { c, feed, marketById, realDataUnavailable } = useStore();
+  const { c, feed, marketById, realDataUnavailable, fixtureDataEnabled } = useStore();
   const insets = useSafeAreaInsets();
   const [f, setF] = useState<(typeof FILTERS)[number]>("All");
+
+  if (!fixtureDataEnabled) return <ProductionActivity />;
 
   const rows = feed.filter((t) => f === "All" || (f === "Buys" && t.side === "BUY") || (f === "Sells" && t.side === "SELL") || (f === "Whales" && isWhale(t)));
   const volToday = cpt(feed.reduce((a, t) => a + t.qty * t.price, 0) * 40);
@@ -41,9 +44,9 @@ export default function Activity() {
         renderItem={({ item: t }) => {
           const m = marketById(t.mid);
           if (!m) return null;
-          const buy = t.side === "BUY", fresh = Date.now() - t.at < 3200, me = t.user.indexOf("(you)") > 0;
+          const buy = t.side === "BUY", me = t.user.indexOf("(you)") > 0;
           return (
-            <Pressable onPress={() => openMarket(t.mid)} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: fresh ? c.prs : "transparent" }}>
+            <Pressable onPress={() => openMarket(t.mid)} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd }}>
               <Avatar name={t.user} size={34} s={13} bg={me ? c.pr : c.sf2} color={me ? "#fff" : c.tx2} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt s={14} lh={1.4}>
@@ -67,6 +70,70 @@ export default function Activity() {
             </Pressable>
           );
         }}
+      />
+    </View>
+  );
+}
+
+const API_FILTERS = ["All", "Buys", "Sells"] as const;
+
+function ProductionActivity() {
+  const { c, apiMarkets, tradesByMarket, tradePages, loadMarketTrades } = useStore();
+  const insets = useSafeAreaInsets();
+  const [filter, setFilter] = useState<(typeof API_FILTERS)[number]>("All");
+  const [marketId, setMarketId] = useState("");
+
+  const selectedMarketId = marketId || apiMarkets[0]?.id || "";
+
+  const trades = useMemo(() => {
+    const unique = new Map<number, (typeof tradesByMarket)[string][number]>();
+    Object.values(tradesByMarket).flat().forEach((trade) => unique.set(trade.id, trade));
+    return [...unique.values()]
+      .filter((trade) => filter === "All" || (filter === "Buys" && trade.side === "BUY") || (filter === "Sells" && trade.side === "SELL"))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [filter, tradesByMarket]);
+  const selectedPage = selectedMarketId ? tradePages[selectedMarketId] : undefined;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <View style={{ paddingTop: 4, paddingHorizontal: 16, gap: 5 }}>
+        <Txt s={28} w={650} ls={-0.04}>Activity</Txt>
+        <Txt s={14} c={c.mu}>Recent trades in markets loaded on this device.</Txt>
+      </View>
+      <View style={{ paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+        <Chips items={API_FILTERS} value={filter} onChange={setFilter} h={32} s={13} />
+        {apiMarkets.length ? (
+          <Chips items={apiMarkets.map((market) => market.id)} value={selectedMarketId} onChange={(selected) => { setMarketId(selected); void loadMarketTrades(selected, 0); }} h={30} s={11.5} />
+        ) : null}
+      </View>
+      <FlatList
+        data={trades}
+        keyExtractor={(trade) => String(trade.id)}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        ListHeaderComponent={
+          <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
+            {!apiMarkets.length ? <EmptyState title="Load a market first" message="Open Home, Search, or a market detail page to make market history available here." /> : null}
+            {selectedMarketId && !tradesByMarket[selectedMarketId] && selectedPage?.state !== "loading" ? <Button label="Load selected market history" onPress={() => { void loadMarketTrades(selectedMarketId, 0); }} bg={c.sf} color={c.tx} border={c.bd2} /> : null}
+            {selectedPage?.state === "loading" && !trades.length ? <LoadingState label="Loading trade history…" /> : null}
+            {selectedPage?.state === "error" ? <ApiFailure message={selectedPage.error ?? "Unable to load trade history."} retry={() => { void loadMarketTrades(selectedMarketId, selectedPage.page); }} /> : null}
+          </View>
+        }
+        ListEmptyComponent={apiMarkets.length && selectedPage?.state !== "loading" ? <EmptyState title="No cached trades" message="Select a market to load its authenticated trade history." /> : undefined}
+        ListFooterComponent={selectedPage?.hasNext ? <View style={{ padding: 16 }}><Button label="Load more for selected market" onPress={() => { void loadMarketTrades(selectedMarketId, selectedPage.page + 1); }} bg={c.sf} color={c.tx} border={c.bd2} /></View> : undefined}
+        renderItem={({ item: trade }) => (
+          <Pressable onPress={() => openMarket(trade.marketId)} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+            <Avatar name={trade.user} size={34} s={13} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Txt s={14} lh={1.4}><Txt s={14} w={600}>{trade.user}</Txt> <Txt s={14} w={550} c={trade.side === "BUY" ? c.yes : c.no}>{trade.side === "BUY" ? "bought" : "sold"}</Txt> <Txt s={14} mono>{trade.quantity}</Txt> {trade.outcomeName}</Txt>
+              <Txt s={12.5} c={c.mu} numberOfLines={1}>{trade.marketTitle}</Txt>
+              <Txt s={11.5} c={c.mu}>{formatApiDate(trade.createdAt)}</Txt>
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 2 }}>
+              <Txt s={13} mono>{formatPzc(trade.totalAmount)} PZC</Txt>
+              <Txt s={11.5} c={c.mu}>{formatPzc(trade.pricePerShare)} each</Txt>
+            </View>
+          </Pressable>
+        )}
       />
     </View>
   );

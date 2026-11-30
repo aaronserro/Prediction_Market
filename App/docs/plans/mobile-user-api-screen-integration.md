@@ -96,7 +96,7 @@ Make fixtures opt-in and preserve the normalized production URL fallback.
 ```diff
  const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
  export const API_BASE_URL = (configuredApiUrl || "https://api.pryzm.ca").replace(/\/$/, "");
- 
+
  const fixtureDataValue = process.env.EXPO_PUBLIC_FIXTURE_DATA?.trim().toLowerCase();
 -export const FIXTURE_DATA_ENABLED = fixtureDataValue !== "false";
 +export const FIXTURE_DATA_ENABLED = fixtureDataValue === "true";
@@ -176,6 +176,10 @@ Replace the real-mode empty placeholders with the existing Context-based product
 +async function loadAllMarkets(): call marketService.list({ page: 0, size: 20 })
 +async function loadMarketsByStatus(status): call marketService.byStatus(status, 0, 20)
 +async function loadMarketsByCategory(category): call marketService.byCategory(category, 0, 20)
+store all/status/category results in independent keyed query states so concurrent Home
+and Search reads do not overwrite one another
+async function loadNextMarketQuery(key): preserve the original filter, request page + 1,
+  merge by market UUID, and retain query-specific loading/error/hasNext state
 +async function loadMarket(marketId): call marketService.get(marketId), merge by UUID
 +async function loadMarketPrices(market):
 +  fetch missing outcome prices with marketService.price using a bounded worker count and cache by outcome UUID
@@ -460,14 +464,15 @@ Make login, signup, session restoration, identity display, and logout consistent
 
 Wire all seven public market/news routes plus authenticated per-market history into honest production views.
 
-1. Edit `App-frontend/Pryzm-mobile-app/src/lib/market.ts` to derive cards and position rows from API DTOs, UUID outcomes, ISO dates, and cent fields.
-2. Edit `App-frontend/Pryzm-mobile-app/src/components/MarketCards.tsx` to tolerate unloaded prices and remove unsupported fixture metrics.
-3. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/home.tsx` to call status routes for active/upcoming markets and refresh account summaries.
-4. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/search.tsx` to call the all-market route initially, category routes on chip changes, and price routes only for returned/visible markets.
-5. Edit `App-frontend/Pryzm-mobile-app/app/market/[id].tsx` to call market detail, all outcome spot prices, and paginated market trade history while removing simulated backend data.
-6. Edit `App-frontend/Pryzm-mobile-app/app/news.tsx` to call category news and render/link actual article contracts.
-7. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/activity.tsx` to display cached/selected per-market histories without claiming a nonexistent global feed.
-8. Confirm list, status, category, detail, price, quote-read availability, news, and market-history failures each render independently rather than blanking the whole app.
+1. Correct `App-frontend/Pryzm-mobile-app/src/store/AppStore.tsx` with keyed all/status/category market query results, filter-preserving pagination, UUID page merging, and independent price/query failures; this amendment prevents Home and Search requests from overwriting one another.
+2. Edit `App-frontend/Pryzm-mobile-app/src/lib/market.ts` to derive cards and position rows from API DTOs, UUID outcomes, ISO dates, and cent fields.
+3. Edit `App-frontend/Pryzm-mobile-app/src/components/MarketCards.tsx` to tolerate unloaded prices and remove unsupported fixture metrics.
+4. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/home.tsx` to call status routes for active/upcoming markets and refresh account summaries.
+5. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/search.tsx` to call the all-market route initially, category routes on chip changes, and price routes only for returned/visible markets.
+6. Edit `App-frontend/Pryzm-mobile-app/app/market/[id].tsx` to call market detail, all outcome spot prices, and paginated market trade history while removing simulated backend data.
+7. Edit `App-frontend/Pryzm-mobile-app/app/news.tsx` to call category news and render/link actual article contracts.
+8. Edit `App-frontend/Pryzm-mobile-app/app/(tabs)/activity.tsx` to display cached/selected per-market histories without claiming a nonexistent global feed.
+9. Confirm list, status, category, detail, price, quote-read availability, news, and market-history failures each render independently rather than blanking the whole app.
 
 ### Mobile Trading and Portfolio
 

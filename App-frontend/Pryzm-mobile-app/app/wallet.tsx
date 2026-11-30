@@ -1,19 +1,24 @@
-import { useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { Button, Card, Chips, CoinDot, DataUnavailable, Icon, IconName, KV, PageScreen, Txt } from "../src/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, TextInput, View } from "react-native";
+import { ApiFailure, Button, Card, Chips, CoinDot, DataUnavailable, EmptyState, Icon, IconName, KV, LoadingState, PageScreen, Segmented, Txt } from "../src/components/ui";
 import { fmt, sgn } from "../src/data/pryzm";
+import { apiErrorMessage } from "../src/services/api/client";
+import { createIdempotencyKey } from "../src/services/api/idempotency";
+import { formatApiDate, formatPzc, fundRequestLabel, pzcInputToCents, transactionLabel } from "../src/services/api/mobileData";
 import { useStore } from "../src/store/AppStore";
 import { fontFamily } from "../src/theme";
 
 const TX_TABS = ["All", "Trades", "Payouts", "Funding"] as const;
 
 export default function Wallet() {
-  const { c, bal, posValue, reqs, submitRequest, fundingReasons, transactions, realDataUnavailable } = useStore();
+  const { c, bal, posValue, reqs, submitRequest, fundingReasons, transactions, realDataUnavailable, fixtureDataEnabled } = useStore();
   const [amt, setAmt] = useState("");
   const [reason, setReason] = useState(fundingReasons[0] ?? "");
   const [txTab, setTxTab] = useState<(typeof TX_TABS)[number]>("All");
   const [done, setDone] = useState(false);
   const n = +amt || 0;
+
+  if (!fixtureDataEnabled) return <ProductionWallet />;
 
   if (realDataUnavailable) {
     return <PageScreen title="Wallet"><DataUnavailable title="Real wallet data is not configured" message="Balances, funding requests, and transaction history require backend endpoint contracts." /></PageScreen>;
@@ -156,6 +161,193 @@ export default function Wallet() {
               </View>
             );
           })}
+        </Card>
+      </ScrollView>
+    </PageScreen>
+  );
+}
+
+type MutationIntent = { value: string; key: string };
+const ACTIONS = ["Request funds", "Withdraw", "Transfer"] as const;
+
+function intentKey(ref: { current: MutationIntent | null }, value: string, scope: string): string {
+  if (ref.current?.value !== value) ref.current = { value, key: createIdempotencyKey(scope) };
+  return ref.current.key;
+}
+
+function ProductionWallet() {
+  const {
+    c, session, wallet, apiPositions, apiTransactions, fundRequests,
+    transactionsPage, fundRequestsPage, refreshAccountData,
+    loadNextTransactions, loadNextFundRequests,
+    submitWithdrawal, submitTransfer, submitFundRequest,
+  } = useStore();
+  const [action, setAction] = useState<(typeof ACTIONS)[number]>("Request funds");
+  const [amount, setAmount] = useState("");
+  const [reason, setReason] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const requestIntent = useRef<MutationIntent | null>(null);
+  const withdrawalIntent = useRef<MutationIntent | null>(null);
+  const transferIntent = useRef<MutationIntent | null>(null);
+
+  useEffect(() => {
+    void refreshAccountData().catch((reasonValue: unknown) => setError(apiErrorMessage(reasonValue)));
+  }, [refreshAccountData]);
+
+  const amountCents = pzcInputToCents(amount);
+  const recipientId = /^\d+$/.test(recipient) ? Number(recipient) : null;
+  const pendingCents = fundRequests.filter((request) => request.status === "PENDING").reduce((sum, request) => sum + request.amountCents, 0);
+  const positionCents = apiPositions.reduce((sum, position) => sum + position.marketValueCents, 0);
+  const mutationError = amountCents === null
+    ? "Enter a positive PZC amount with no more than two decimal places."
+    : action === "Request funds" && !reason.trim()
+      ? "Enter a reason for the fund request."
+      : action === "Transfer" && (recipientId === null || !Number.isSafeInteger(recipientId) || recipientId <= 0)
+        ? "Enter a positive numeric recipient user ID."
+        : action === "Transfer" && recipientId === session?.userId
+          ? "You cannot transfer funds to your own user ID."
+          : null;
+
+  const changeAmount = (value: string) => {
+    setAmount(value.replace(/[^0-9.]/g, "").slice(0, 12));
+    requestIntent.current = null;
+    withdrawalIntent.current = null;
+    transferIntent.current = null;
+    setError(null);
+    setSuccess(null);
+  };
+  const changeReason = (value: string) => {
+    setReason(value);
+    requestIntent.current = null;
+    setError(null);
+    setSuccess(null);
+  };
+  const changeRecipient = (value: string) => {
+    setRecipient(value.replace(/\D/g, "").slice(0, 12));
+    transferIntent.current = null;
+    setError(null);
+    setSuccess(null);
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setError(null);
+    try {
+      await refreshAccountData();
+    } catch (reasonValue) {
+      setError(apiErrorMessage(reasonValue));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const submit = async () => {
+    if (mutationError || amountCents === null) return;
+    setSubmitting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      if (action === "Request funds") {
+        const intent = `${amountCents}:${reason.trim()}`;
+        const response = await submitFundRequest({ amountCents, reason: reason.trim() }, intentKey(requestIntent, intent, "fund-request"));
+        requestIntent.current = null;
+        setSuccess(`Fund request #${response.id} submitted with status ${response.status}.`);
+        setReason("");
+      } else if (action === "Withdraw") {
+        const intent = String(amountCents);
+        const response = await submitWithdrawal({ amountCents }, intentKey(withdrawalIntent, intent, "withdraw"));
+        withdrawalIntent.current = null;
+        setSuccess(`Withdrawal transaction #${response.transactionId} completed with status ${response.status}.`);
+      } else if (recipientId !== null) {
+        const intent = `${recipientId}:${amountCents}`;
+        const response = await submitTransfer(recipientId, { amountCents }, intentKey(transferIntent, intent, "transfer"));
+        transferIntent.current = null;
+        setSuccess(`Transfer ${response.transferId} completed.`);
+        setRecipient("");
+      }
+      requestIntent.current = null;
+      withdrawalIntent.current = null;
+      transferIntent.current = null;
+      setAmount("");
+    } catch (reasonValue) {
+      setError(apiErrorMessage(reasonValue));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <PageScreen title="Wallet">
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
+        contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Card style={{ padding: 18 }}>
+          <Txt s={13} c={c.mu}>Available balance</Txt>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 }}><CoinDot size={30} /><Txt s={38} w={600} mono>{formatPzc(wallet?.balanceCents ?? 0)}</Txt><Txt s={14} c={c.mu}>PZC</Txt></View>
+          <View style={{ gap: 9, marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.bd }}>
+            <KV k="In open positions" v={`${formatPzc(positionCents)} PZC`} />
+            <KV k="Pending requests" v={`${formatPzc(pendingCents)} PZC`} />
+            <KV k="Wallet + positions" v={`${formatPzc((wallet?.balanceCents ?? 0) + positionCents)} PZC`} bold />
+          </View>
+          <Txt s={11.5} c={c.mu} style={{ marginTop: 12 }}>Updated {formatApiDate(wallet?.updatedAt ?? null)}</Txt>
+        </Card>
+
+        {error ? <ApiFailure message={error} retry={() => { void refresh(); }} /> : null}
+        {success ? <View style={{ padding: 13, borderRadius: 12, backgroundColor: c.yess }}><Txt s={13.5} w={550} c={c.yes}>{success}</Txt></View> : null}
+
+        <Card style={{ padding: 18, gap: 12 }}>
+          <Txt s={16} w={620}>Wallet action</Txt>
+          <Segmented items={ACTIONS} value={action} onChange={(next) => { setAction(next); setError(null); setSuccess(null); }} h={30} s={12.5} />
+          <View style={{ flexDirection: "row", alignItems: "center", height: 50, borderRadius: 12, borderWidth: 1, borderColor: c.bd2, paddingHorizontal: 14 }}>
+            <TextInput value={amount} onChangeText={changeAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={c.mu} style={{ flex: 1, color: c.tx, fontSize: 20, fontFamily: fontFamily(600, true) }} />
+            <Txt s={14} c={c.mu}>PZC</Txt>
+          </View>
+          {action === "Request funds" ? <TextInput value={reason} onChangeText={changeReason} placeholder="Reason" placeholderTextColor={c.mu} multiline style={{ minHeight: 46, borderRadius: 10, borderWidth: 1, borderColor: c.bd2, color: c.tx, padding: 12, fontFamily: fontFamily(400) }} /> : null}
+          {action === "Transfer" ? <TextInput value={recipient} onChangeText={changeRecipient} keyboardType="number-pad" placeholder="Recipient user ID" placeholderTextColor={c.mu} style={{ height: 46, borderRadius: 10, borderWidth: 1, borderColor: c.bd2, color: c.tx, paddingHorizontal: 12, fontFamily: fontFamily(400) }} /> : null}
+          {amount && mutationError ? <Txt s={12.5} c={c.no}>{mutationError}</Txt> : null}
+          <Button label={submitting ? "Submitting…" : action} disabled={submitting || Boolean(mutationError)} onPress={() => { void submit(); }} bg={action === "Request funds" ? c.am : c.pr} color={action === "Request funds" ? "#1d1300" : "#fff"} />
+          <Txt s={11.5} c={c.mu} center>Failed retries retain this exact form and idempotency key.</Txt>
+        </Card>
+
+        <Card style={{ overflow: "hidden" }}>
+          <Txt s={16} w={620} style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>Transactions</Txt>
+          {transactionsPage.state === "loading" && !apiTransactions.length ? <LoadingState label="Loading transactions…" /> : null}
+          {transactionsPage.state === "error" ? <ApiFailure message={transactionsPage.error ?? "Unable to load transactions."} retry={() => { void refresh(); }} /> : null}
+          {apiTransactions.map((transaction) => {
+            const view = transactionLabel(transaction);
+            return (
+              <View key={transaction.transactionId} style={{ flexDirection: "row", gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+                <View style={{ flex: 1 }}><Txt s={13.5} w={600}>{view.title}</Txt><Txt s={12} c={c.mu}>{view.date} · {view.status}</Txt></View>
+                <View style={{ alignItems: "flex-end" }}><Txt s={13.5} w={600} mono c={transaction.amountCents >= 0 ? c.yes : c.no}>{view.amount} PZC</Txt><Txt s={11.5} c={c.mu}>Balance {view.balanceAfter}</Txt></View>
+              </View>
+            );
+          })}
+          {transactionsPage.state === "ready" && !apiTransactions.length ? <EmptyState title="No transactions" /> : null}
+          {transactionsPage.hasNext ? <View style={{ padding: 14 }}><Button label="Load more transactions" disabled={transactionsPage.state === "loading"} onPress={() => { void loadNextTransactions().catch((reasonValue: unknown) => setError(apiErrorMessage(reasonValue))); }} bg={c.sf} color={c.tx} border={c.bd2} /></View> : null}
+        </Card>
+
+        <Card style={{ overflow: "hidden" }}>
+          <Txt s={16} w={620} style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>Fund requests</Txt>
+          {fundRequestsPage.state === "loading" && !fundRequests.length ? <LoadingState label="Loading fund requests…" /> : null}
+          {fundRequestsPage.state === "error" ? <ApiFailure message={fundRequestsPage.error ?? "Unable to load fund requests."} retry={() => { void refresh(); }} /> : null}
+          {fundRequests.map((request) => {
+            const view = fundRequestLabel(request);
+            const color = request.status === "APPROVED" ? c.yes : request.status === "REJECTED" ? c.no : c.amt;
+            return (
+              <View key={request.id} style={{ flexDirection: "row", gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+                <View style={{ flex: 1 }}><Txt s={14} w={600}>{view.amount} PZC</Txt><Txt s={12} c={c.mu}>{view.reason} · {view.createdAt}</Txt></View>
+                <Txt s={11.5} w={650} c={color}>{view.status}</Txt>
+              </View>
+            );
+          })}
+          {fundRequestsPage.state === "ready" && !fundRequests.length ? <EmptyState title="No fund requests" /> : null}
+          {fundRequestsPage.hasNext ? <View style={{ padding: 14 }}><Button label="Load more requests" disabled={fundRequestsPage.state === "loading"} onPress={() => { void loadNextFundRequests().catch((reasonValue: unknown) => setError(apiErrorMessage(reasonValue))); }} bg={c.sf} color={c.tx} border={c.bd2} /></View> : null}
         </Card>
       </ScrollView>
     </PageScreen>

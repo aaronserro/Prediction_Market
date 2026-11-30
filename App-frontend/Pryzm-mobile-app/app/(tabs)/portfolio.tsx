@@ -1,32 +1,39 @@
 import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LineChart } from "../../src/components/graphics";
-import { Badge, Button, Card, DataUnavailable, ScreenTitle, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
+import { ApiFailure, Badge, Button, Card, DataUnavailable, EmptyState, LoadingState, ScreenTitle, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
 import { fmt, normSeries, sgn } from "../../src/data/pryzm";
 import { openMarket, posRow } from "../../src/lib/market";
+import { apiErrorMessage } from "../../src/services/api/client";
+import { formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
+import { Palette } from "../../src/theme";
 
 const RANGES = { "1D": [3, 0.4, "today"], "1W": [11, 1.6, "past week"], "1M": [23, 4.9, "past month"], ALL: [41, 18.4, "all time"] } as const;
 type Range = keyof typeof RANGES;
 
-export default function Portfolio() {
-  const { c, bal, pos, px, posValue, pl, total, markets, resolved, realDataUnavailable } = useStore();
-  const insets = useSafeAreaInsets();
-  const [range, setRange] = useState<Range>("1M");
-  const [tab, setTab] = useState("Open");
-
-  const [seed, chg, lbl] = RANGES[range];
-  const won = resolved.filter((r) => r.won).length;
-  const rows = pos.map((x) => posRow(x, px, c, markets)).filter((row) => row !== null);
-
-  const Stat = ({ label, value, color, onPress, right, bottom }: { label: string; value: string; color?: string; onPress?: () => void; right?: boolean; bottom?: boolean }) => (
+function FixtureStat({ c, label, value, color, onPress, right, bottom }: { c: Palette; label: string; value: string; color?: string; onPress?: () => void; right?: boolean; bottom?: boolean }) {
+  return (
     <Pressable onPress={onPress} disabled={!onPress} style={{ width: "50%", paddingVertical: 13, paddingHorizontal: 16, borderRightWidth: right ? 1 : 0, borderBottomWidth: bottom ? 1 : 0, borderColor: c.bd }}>
       <Txt s={12} c={c.mu} style={{ marginBottom: 3 }}>{label}</Txt>
       <Txt s={17} w={600} mono ls={-0.03} c={color ?? c.tx}>{value}</Txt>
     </Pressable>
   );
+}
+
+export default function Portfolio() {
+  const { c, bal, pos, px, posValue, pl, total, markets, resolved, realDataUnavailable, fixtureDataEnabled } = useStore();
+  const insets = useSafeAreaInsets();
+  const [range, setRange] = useState<Range>("1M");
+  const [tab, setTab] = useState("Open");
+
+  if (!fixtureDataEnabled) return <ProductionPortfolio />;
+
+  const [seed, chg, lbl] = RANGES[range];
+  const won = resolved.filter((r) => r.won).length;
+  const rows = pos.map((x) => posRow(x, px, c, markets)).filter((row) => row !== null);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
@@ -52,10 +59,10 @@ export default function Portfolio() {
             <Segmented items={Object.keys(RANGES) as Range[]} value={range} onChange={setRange} h={28} s={12.5} mono />
           </View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", borderTopWidth: 1, borderTopColor: c.bd }}>
-            <Stat label="Cash balance" value={fmt(bal)} onPress={() => router.push("/wallet")} right bottom />
-            <Stat label="In positions" value={fmt(posValue)} bottom />
-            <Stat label="Open P/L" value={sgn(pl)} color={pl >= 0 ? c.yes : c.no} right />
-            <Stat label="Win rate" value={(resolved.length ? Math.round((won / resolved.length) * 100) : 0) + "%"} />
+            <FixtureStat c={c} label="Cash balance" value={fmt(bal)} onPress={() => router.push("/wallet")} right bottom />
+            <FixtureStat c={c} label="In positions" value={fmt(posValue)} bottom />
+            <FixtureStat c={c} label="Open P/L" value={sgn(pl)} color={pl >= 0 ? c.yes : c.no} right />
+            <FixtureStat c={c} label="Win rate" value={(resolved.length ? Math.round((won / resolved.length) * 100) : 0) + "%"} />
           </View>
         </Card>
 
@@ -113,4 +120,92 @@ export default function Portfolio() {
       )}
     </View>
   );
+}
+
+function ProductionPortfolio() {
+  const {
+    c, wallet, apiPositions, positionsPage, refreshAccountData,
+    loadNextPositions, setApiSheet,
+  } = useStore();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState("Open");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void refreshAccountData().catch((error: unknown) => setRefreshError(apiErrorMessage(error)));
+  }, [refreshAccountData]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      await refreshAccountData();
+    } catch (error) {
+      setRefreshError(apiErrorMessage(error));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const open = apiPositions.filter((position) => position.quantity > 0);
+  const settled = apiPositions.filter((position) => position.quantity === 0 || position.realizedPnlCents !== 0);
+  const visible = tab === "Open" ? open : settled;
+  const marketValue = open.reduce((sum, position) => sum + position.marketValueCents, 0);
+  const unrealized = open.reduce((sum, position) => sum + position.unrealizedPnlCents, 0);
+  const realized = apiPositions.reduce((sum, position) => sum + position.realizedPnlCents, 0);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <ScrollView
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
+        contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}
+      >
+        <ScreenTitle title="Portfolio" sub="Server-authoritative balances and positions" />
+        <Card style={{ padding: 16, gap: 12 }}>
+          <View><Txt s={12.5} c={c.mu}>Portfolio value</Txt><Txt s={32} w={600} mono>{formatPzc((wallet?.balanceCents ?? 0) + marketValue)} <Txt s={13} c={c.mu}>PZC</Txt></Txt></View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            <Summary label="Cash" value={formatPzc(wallet?.balanceCents ?? 0)} />
+            <Summary label="Positions" value={formatPzc(marketValue)} />
+            <Summary label="Unrealized P/L" value={`${unrealized >= 0 ? "+" : "−"}${formatPzc(Math.abs(unrealized))}`} color={unrealized >= 0 ? c.yes : c.no} />
+            <Summary label="Realized P/L" value={`${realized >= 0 ? "+" : "−"}${formatPzc(Math.abs(realized))}`} color={realized >= 0 ? c.yes : c.no} />
+          </View>
+        </Card>
+
+        {refreshError ? <ApiFailure message={refreshError} retry={() => { void refresh(); }} /> : null}
+        {positionsPage.state === "error" ? <ApiFailure message={positionsPage.error ?? "Unable to load positions."} retry={() => { void refresh(); }} /> : null}
+
+        <Card style={{ overflow: "hidden" }}>
+          <UnderlineTabs items={[{ label: "Open", count: open.length }, { label: "Resolved", count: settled.length }]} value={tab} onChange={setTab} />
+          {positionsPage.state === "loading" && !apiPositions.length ? <LoadingState label="Loading positions…" /> : null}
+          {visible.map((position) => {
+            const row = posRow(position, c);
+            return (
+              <Pressable key={`${position.marketId}:${position.outcomeId}`} onPress={() => openMarket(position.marketId)} style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd, gap: 9 }}>
+                <View style={{ flexDirection: "row", gap: 10 }}>
+                  <View style={{ flex: 1 }}><Txt s={14} w={600}>{row.title}</Txt><Txt s={12} c={c.mu}>{row.side}</Txt></View>
+                  <Badge label={position.quantity > 0 ? "Open" : "Settled"} bg={position.quantity > 0 ? c.prs : c.sf2} color={position.quantity > 0 ? c.prt : c.tx2} />
+                </View>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
+                  <Txt s={12.5} mono c={c.mu}>{row.qtyFmt} shares</Txt>
+                  <Txt s={12.5} mono c={c.mu}>Avg {formatPzc(position.avgBuyPriceCents)}</Txt>
+                  <Txt s={12.5} mono>Value {row.value}</Txt>
+                  <Txt s={12.5} mono w={600} c={row.plColor}>{row.pl} ({row.plPct})</Txt>
+                  {position.quantity > 0 ? <Button label="Sell" onPress={() => setApiSheet({ marketId: position.marketId, outcomeId: position.outcomeId, side: "SELL" })} bg={c.nos} color={c.no} h={32} s={12.5} radius={8} style={{ marginLeft: "auto", paddingHorizontal: 12 }} /> : null}
+                </View>
+                {position.realizedPnlCents !== 0 ? <Txt s={12} c={position.realizedPnlCents >= 0 ? c.yes : c.no}>Realized: {position.realizedPnlCents >= 0 ? "+" : "−"}{formatPzc(Math.abs(position.realizedPnlCents))} PZC</Txt> : null}
+              </Pressable>
+            );
+          })}
+          {positionsPage.state === "ready" && !visible.length ? <EmptyState title={tab === "Open" ? "No open positions" : "No settled positions"} message={tab === "Open" ? "Browse markets to place your first trade." : "Settled positions will appear here."} /> : null}
+          {positionsPage.hasNext ? <View style={{ padding: 14 }}><Button label={positionsPage.state === "loading" ? "Loading…" : "Load more"} disabled={positionsPage.state === "loading"} onPress={() => { void loadNextPositions(); }} bg={c.sf} color={c.tx} border={c.bd2} /></View> : null}
+        </Card>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Summary({ label, value, color }: { label: string; value: string; color?: string }) {
+  const { c } = useStore();
+  return <View style={{ width: "47%" }}><Txt s={12} c={c.mu}>{label}</Txt><Txt s={15} w={600} mono c={color}>{value}</Txt></View>;
 }
