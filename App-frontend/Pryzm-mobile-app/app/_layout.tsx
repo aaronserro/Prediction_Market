@@ -23,6 +23,7 @@ function Shell() {
         <Stack.Screen name="signup" options={{ animation: "fade" }} />
         <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+        <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
       </Stack>
       <TradeSheet />
       <Toast />

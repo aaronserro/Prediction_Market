@@ -6,6 +6,7 @@ import { ErrorBox, Field, inputStyle } from "../src/components/forms";
 import { PryzmLogo } from "../src/components/graphics";
 import { Button, Txt } from "../src/components/ui";
 import { login } from "../src/features/auth/authService";
+import { isAdministrator } from "../src/lib/admin";
 import { apiErrorMessage } from "../src/services/api/client";
 import { useStore } from "../src/store/AppStore";
 
@@ -30,6 +31,10 @@ export default function Login() {
 
   useEffect(() => {
     if (!submitting && sessionState === "ready" && session?.userId) {
+      if (isAdministrator(session)) {
+        router.replace("/admin");
+        return;
+      }
       refreshAccountData()
         .catch((error: unknown) => setErr(apiErrorMessage(error)))
         .finally(() => router.replace("/(tabs)/home"));
@@ -46,8 +51,12 @@ export default function Login() {
       if (!fixtureDataEnabled && !current?.userId) {
         throw new Error("The server did not return an authenticated session.");
       }
-      await refreshAccountData();
-      router.replace("/(tabs)/home");
+      if (isAdministrator(current)) {
+        router.replace("/admin");
+      } else {
+        await refreshAccountData();
+        router.replace("/(tabs)/home");
+      }
     } catch (error) {
       setErr(apiErrorMessage(error));
     } finally {

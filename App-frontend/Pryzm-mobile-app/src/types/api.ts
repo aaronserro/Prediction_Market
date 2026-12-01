@@ -38,7 +38,8 @@ export type MarketCategory =
   | "POLITICS"
   | "FINANCE"
   | "ENTERTAINMENT"
-  | "TECHNOLOGY";
+  | "TECHNOLOGY"
+  | "OTHER";
 
 export type MarketStatus = "UPCOMING" | "ACTIVE" | "CLOSED" | "RESOLVED";
 

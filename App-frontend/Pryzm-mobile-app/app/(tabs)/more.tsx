@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RankBadge } from "../../src/components/graphics";
 import { Avatar, Card, Icon, IconName, IconTile, Txt } from "../../src/components/ui";
 import { fmt } from "../../src/data/pryzm";
+import { isAdministrator } from "../../src/lib/admin";
 import { myRank } from "../../src/lib/market";
 import { formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
@@ -43,6 +44,7 @@ export default function More() {
   const rank = fixtureDataEnabled && user ? myRank(user) : null;
   const displayName = session?.username ?? user?.name ?? "Account";
   const balance = fixtureDataEnabled ? fmt(bal) : formatPzc(wallet?.balanceCents ?? 0);
+  const administrator = isAdministrator(session);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
@@ -60,6 +62,7 @@ export default function More() {
         </Card>
 
         <Card style={{ overflow: "hidden" }}>
+          {administrator ? <MoreRow c={c} icon="shield-checkmark-outline" bg={c.prs} color={c.prt} label="Admin Console" href="/admin" /> : null}
           <MoreRow c={c} icon="wallet-outline" bg={c.ams} color={c.amt} label="Wallet" href="/wallet" right={<Txt s={13.5} w={500} mono c={c.tx2}>{balance} PZC</Txt>} />
           <MoreRow c={c}
             icon="notifications-outline" bg={c.prs} color={c.prt} label="Notifications" href="/notifications"
