@@ -1,7 +1,17 @@
-// Display helpers. Currency is virtual PZC; 1 PZC = 1 backend cent,
-// so a winning share (100¢) pays 100 PZC and prices 1–99 match % chance.
+// Display helpers. Financial API values are integer cents; 100 cents = 1 PZC.
+// Keep `fmt` for quantities/counts and use `fmtPzc` for money.
 
 export const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
+
+export const fmtPzc = (cents) => ((Number(cents) || 0) / 100).toLocaleString("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export const signedPzc = (cents) => {
+  const v = Number(cents) || 0;
+  return (v > 0 ? "+" : v < 0 ? "−" : "") + fmtPzc(Math.abs(v));
+};
 
 export const signed = (n) => {
   const v = Math.round(Number(n) || 0);
@@ -14,10 +24,10 @@ export const signedPct = (n, digits = 1) => {
 };
 
 export const fmtVol = (n) => {
-  const v = Number(n) || 0;
+  const v = (Number(n) || 0) / 100;
   if (v >= 1e6) return (v / 1e6).toFixed(1) + "M";
   if (v >= 1e3) return Math.round(v / 1e3) + "K";
-  return String(Math.round(v));
+  return v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
 export const catLabel = (c) => {

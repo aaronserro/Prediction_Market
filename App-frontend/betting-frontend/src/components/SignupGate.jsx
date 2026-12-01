@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Coin, Modal, OutcomePill, btnPrimary, btnSecondary } from "./ui.jsx";
+import { fmtPzc } from "../lib/format.js";
 
 /**
  * Shown to signed-out visitors when they try to trade. `intent` is
@@ -29,14 +30,14 @@ export default function SignupGate({ intent, onClose }) {
             <span className="text-mu">{selling ? "Sell" : "Buy"}</span>
             <OutcomePill label={label} />
           </div>
-          {outcome.price != null && <span className="font-mono font-semibold">{outcome.price} PZC / share</span>}
+          {outcome.price != null && <span className="font-mono font-semibold">{fmtPzc(outcome.price)} PZC / share</span>}
         </div>
       )}
 
       <ul className="m-0 mb-5 p-0 list-none flex flex-col gap-2.5 text-[14px] text-tx2">
         <li className="flex items-center gap-2.5"><Coin size={12} />Trade with virtual PZC. No real money, ever.</li>
         <li className="flex items-center gap-2.5"><span className="w-1.5 h-1.5 bg-pr rotate-45 mx-[3px]" />Earn a rank as your calls prove out.</li>
-        <li className="flex items-center gap-2.5"><span className="w-1.5 h-1.5 rounded-full bg-yes mx-[3px]" />Winning shares pay 100 PZC each.</li>
+        <li className="flex items-center gap-2.5"><span className="w-1.5 h-1.5 rounded-full bg-yes mx-[3px]" />Winning shares pay 1.00 PZC each.</li>
       </ul>
 
       <div className="grid grid-cols-[1fr_1.4fr] gap-2">

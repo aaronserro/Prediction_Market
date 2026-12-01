@@ -7,7 +7,7 @@ import { useStore } from "../../src/store/AppStore";
 
 const TABS: Record<string, [string, string]> = {
   home: ["Home", "home"],
-  search: ["Search", "search"],
+  search: ["Markets", "search"],
   portfolio: ["Portfolio", "pie-chart"],
   activity: ["Activity", "pulse"],
   more: ["More", "menu"],

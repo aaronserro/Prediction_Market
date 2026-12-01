@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import AdminNavbar from "./AdminNavbar.jsx";
 import { Field, Modal, Notice, Page, PageHeader, Spinner, StatusPill, btnDanger, btnPrimary, btnSecondary, btnSmall, card, inputCls, tdCls, thCls } from "../../components/ui.jsx";
 import { request } from "../../lib/api.js";
-import { fmt, fmtDate, fmtDateTime } from "../../lib/format.js";
+import { fmtDate, fmtDateTime, fmtPzc } from "../../lib/format.js";
 
 const roleOf = (u) => u?.role ?? (u?.roles?.includes("ROLE_ADMIN") || u?.roles?.includes("ADMIN") ? "ADMIN" : "USER");
 const accountStatusOf = (u) => u?.accountEnabled === false ? "DEACTIVATED" : "ACTIVE";
@@ -316,7 +316,7 @@ export default function AdminCreateUser() {
                 ["Account status", accountStatusOf(viewUser)],
                 ["Deactivated", viewUser.deactivatedAt ? fmtDateTime(viewUser.deactivatedAt) : "—"],
                 ["Joined", viewUser.createdAt ? fmtDateTime(viewUser.createdAt) : "—"],
-                ["Balance", viewUser.balanceCents != null ? `${fmt(viewUser.balanceCents)} PZC` : "—", true],
+                ["Balance", viewUser.balanceCents != null ? `${fmtPzc(viewUser.balanceCents)} PZC` : "—", true],
               ].map(([label, value, mono]) => (
                 <div key={label} className="flex justify-between gap-4">
                   <span className="text-mu flex-none">{label}</span>

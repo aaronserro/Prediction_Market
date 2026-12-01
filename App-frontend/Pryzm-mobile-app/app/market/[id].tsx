@@ -246,7 +246,7 @@ export default function MarketDetail() {
                 ))}
               </View>
               <View style={{ gap: 8 }}>
-                {["Market resolves based on official results", "Trades execute instantly at displayed prices", "Winning shares pay out 100 PZC each"].map((t) => (
+                {["Market resolves based on official results", "Trades execute instantly at displayed prices", "Winning shares pay out 1.00 PZC each"].map((t) => (
                   <View key={t} style={{ flexDirection: "row", gap: 10 }}>
                     <View style={{ width: 5, height: 5, marginTop: 7, backgroundColor: c.am, transform: [{ rotate: "45deg" }] }} />
                     <Txt s={13.5} c={c.tx2}>{t}</Txt>
@@ -381,7 +381,7 @@ function ProductionMarketDetail({ id }: { id: string }) {
                   <Txt s={14.5} w={600}>{outcome.label}</Txt>
                   {winner ? <Txt s={12} c={c.yes}>Winning outcome</Txt> : null}
                 </View>
-                <Txt s={15} w={600} mono>{price === undefined ? "Loading…" : `${price}¢`}</Txt>
+                <Txt s={15} w={600} mono>{price === undefined ? "Loading…" : `${price}%`}</Txt>
                 <Button
                   label="Buy"
                   disabled={price === undefined || market.status !== "ACTIVE"}

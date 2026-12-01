@@ -6,7 +6,7 @@ import { getJSON, isBinary, outcomeLabel, pageItems, summarize, useMarketData, v
 import { fixtureSource, useDataSource } from "../lib/dataSource.js";
 import SignupGate from "../components/SignupGate.jsx";
 import { buildHistory, toPath, xTicks } from "../lib/history.js";
-import { catLabel, fmt, fmtDate, fmtDateTime, fmtShortDate, signed, timeAgo } from "../lib/format.js";
+import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
 import { useWallet } from "../lib/wallet.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 
@@ -181,15 +181,15 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
           <div className="flex flex-col gap-2.5 px-4 py-3.5 rounded-xl bg-sf2 text-[14px]">
             <div className="flex justify-between"><span className="text-mu">Action</span><span className={`font-semibold ${isBuy ? "text-yes" : "text-amt"}`}>{action}</span></div>
             <div className="flex justify-between gap-4"><span className="text-mu">Outcome</span><span className="font-semibold truncate">{outcome.label}</span></div>
-            <div className="flex justify-between"><span className="text-mu">Price</span><span className="font-mono">{price} PZC / share</span></div>
+            <div className="flex justify-between"><span className="text-mu">Price</span><span className="font-mono">{fmtPzc(price)} PZC / share</span></div>
             <div className="flex justify-between pt-2.5 border-t border-bd">
               <span className="font-semibold">{isBuy ? "Total cost" : "Total proceeds"}</span>
-              <span className="font-mono text-[17px] font-semibold text-amt">{isBuy ? "" : "≈ "}{fmt(total)} PZC</span>
+              <span className="font-mono text-[17px] font-semibold text-amt">{isBuy ? "" : "≈ "}{fmtPzc(total)} PZC</span>
             </div>
             {isBuy && (
               <div className="flex justify-between gap-4">
                 <span className="text-mu truncate">Payout if {outcome.label}</span>
-                <span className="font-mono text-yes font-semibold">{fmt(100 * qty)} PZC</span>
+                <span className="font-mono text-yes font-semibold">{fmtPzc(100 * qty)} PZC</span>
               </div>
             )}
             {!isBuy && (
@@ -412,7 +412,7 @@ export default function MarketDetail() {
       );
       const n = res.quantity ?? res.filledQuantity ?? qty;
       const at = res.pricePerShare ?? res.pricePerShareCents ?? (isBuy ? o.buy : o.sell);
-      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${n} shares of ${o.label} at ${at} PZC` });
+      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${n} shares of ${o.label} at ${fmtPzc(at)} PZC` });
       tradeIntentRef.current = null;
       setModal(null);
       const [p, t] = await Promise.all([src.loadPrices(market, { force: true }), src.loadTrades(market.id, { force: true })]);
@@ -471,7 +471,7 @@ export default function MarketDetail() {
                 {isResolved ? "RESOLVED" : market.status === "UPCOMING" ? "UPCOMING" : "CLOSED"}
               </span>
             )}
-            <span><span className="font-mono text-tx2">{volume === null ? "—" : fmt(volume)}</span> PZC vol</span>
+            <span><span className="font-mono text-tx2">{volume === null ? "—" : fmtPzc(volume)}</span> PZC vol</span>
             <span>Closes {fmtDate(market.endDate)}</span>
           </div>
         </div>
@@ -513,7 +513,7 @@ export default function MarketDetail() {
                             <span className="px-[7px] py-px rounded-[5px] bg-yess text-yes text-[11.5px] font-semibold flex-none">Winner</span>
                           )}
                         </div>
-                        <div className="text-xs text-mu mt-0.5"><span className="font-mono">{o.vol === null ? "—" : fmt(o.vol)}</span> PZC vol</div>
+                        <div className="text-xs text-mu mt-0.5"><span className="font-mono">{o.vol === null ? "—" : fmtPzc(o.vol)}</span> PZC vol</div>
                       </div>
                     </div>
                     <div className="text-right font-mono text-[18px] font-semibold tracking-[-0.03em]">{o.p ?? "—"}%</div>
@@ -564,7 +564,7 @@ export default function MarketDetail() {
                 <div className="flex flex-col gap-[9px] text-[14px] text-tx2">
                   <div className="flex gap-2.5"><Diamond />Market resolves based on official results</div>
                   <div className="flex gap-2.5"><Diamond />Trades execute instantly at displayed prices</div>
-                  <div className="flex gap-2.5"><Diamond />Winning shares pay out 100 PZC each</div>
+                  <div className="flex gap-2.5"><Diamond />Winning shares pay out 1.00 PZC each</div>
                 </div>
               </div>
             )}
@@ -634,7 +634,7 @@ export default function MarketDetail() {
                         <span className="flex-1 min-w-0">
                           <span className="font-semibold">{name === user?.username ? "You" : name}</span>{" "}
                           <span className={`font-[550] ${buy ? "text-yes" : "text-no"}`}>{buy ? "bought" : "sold"}</span>{" "}
-                          <span className="font-mono">{a.quantity}</span> {a.outcomeName} at <span className="font-mono">{a.pricePerShare}</span>
+                          <span className="font-mono">{a.quantity}</span> {a.outcomeName} at <span className="font-mono">{fmtPzc(a.pricePerShare)} PZC</span>
                         </span>
                         <span className="text-[12.5px] text-mu flex-none">{timeAgo(a.createdAt)}</span>
                       </div>
@@ -689,7 +689,7 @@ export default function MarketDetail() {
                 </div>
               ) : isResolved ? (
                 <div className="px-3.5 py-3 rounded-[11px] bg-yess text-yes text-[13.5px] font-[550]">
-                  Market resolved{winner ? ` · Winner: ${winner.label}` : ""}. Winning shares paid 100 PZC each.
+                  Market resolved{winner ? ` · Winner: ${winner.label}` : ""}. Winning shares paid 1.00 PZC each.
                 </div>
               ) : (
                 <div className="px-3.5 py-3 rounded-[11px] bg-ams text-amt text-[13.5px] font-[550]">
@@ -703,15 +703,15 @@ export default function MarketDetail() {
                   <span className="text-mu">Your position</span>
                   <span className="font-mono text-right">
                     {heldSelected > 0
-                      ? `${fmt(heldSelected)} shares · avg ${fmt(holding.avgBuyPriceCents)}`
+                      ? `${fmt(heldSelected)} shares · avg ${fmtPzc(holding.avgBuyPriceCents)} PZC`
                       : holding
-                        ? `Closed · realized ${signed(holding.realizedPnlCents)} PZC`
+                        ? `Closed · realized ${signedPzc(holding.realizedPnlCents)} PZC`
                         : "—"}
                   </span>
                 </div>}
-                <div className="flex justify-between gap-3"><span className="text-mu">Payout if correct</span><span className="font-mono">100 PZC / share</span></div>
+                <div className="flex justify-between gap-3"><span className="text-mu">Payout if correct</span><span className="font-mono">1.00 PZC / share</span></div>
                 {canTrade ? (
-                  <div className="flex justify-between gap-3"><span className="text-mu">Available</span><span className="font-mono">{balance === null ? "—" : `${fmt(balance)} PZC`}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-mu">Available</span><span className="font-mono">{balance === null ? "—" : `${fmtPzc(balance)} PZC`}</span></div>
                 ) : !user && (
                   <div className="text-mu">
                     <Link to="/signup" className="text-pr hover:text-prh font-medium">Sign up</Link> or{" "}

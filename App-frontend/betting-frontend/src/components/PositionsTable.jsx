@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { OutcomePill } from "./ui.jsx";
-import { catLabel, fmt, fmtShortDate, signed, signedPct } from "../lib/format.js";
+import { catLabel, fmt, fmtPzc, fmtShortDate, signedPzc, signedPct } from "../lib/format.js";
 import { positionStats } from "../lib/positions.js";
 
 const COLS = "grid-cols-[minmax(0,2.6fr)_minmax(0,1.1fr)_repeat(5,minmax(0,0.8fr))]";
@@ -35,11 +35,11 @@ export default function PositionsTable({ positions, marketsById, stackedPl = fal
               </span>
               <span className="min-w-0"><OutcomePill label={p.outcomeName || "Outcome"} /></span>
               <span className="text-right font-mono">{fmt(s.qty)}</span>
-              <span className="text-right font-mono text-mu">{fmt(s.avg)}</span>
-              <span className="text-right font-mono">{fmt(s.now)}</span>
-              <span className="text-right font-mono">{fmt(s.value)}</span>
+              <span className="text-right font-mono text-mu">{fmtPzc(s.avg)}</span>
+              <span className="text-right font-mono">{fmtPzc(s.now)}</span>
+              <span className="text-right font-mono">{fmtPzc(s.value)}</span>
               <span className={`text-right font-mono font-semibold ${plColor}`}>
-                {signed(s.pl)}
+                {signedPzc(s.pl)}
                 <span className={`font-normal text-xs ${stackedPl ? "block" : "ml-1"}`}>{signedPct(s.plPct)}</span>
               </span>
             </Link>

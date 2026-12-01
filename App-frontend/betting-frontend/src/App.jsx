@@ -15,8 +15,6 @@ import MarketsEvents from './dashboard/admin/MarketsEvents.jsx';
 import AdminMarketEdit from './dashboard/admin/AdminMarketEdit.jsx';
 import Markets from './pages/Markets.jsx';
 import PortfolioPage from './pages/PortfolioPage.jsx';
-import NewsPage from './pages/NewsPage.jsx';
-import TournamentsPage from './pages/TournamentsPage.jsx';
 import RootRedirect from './components/RootRedirect.jsx';
 import LandingPage from './components/LandingPage.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
@@ -65,8 +63,6 @@ export default function App() {
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/portfolio" element={<ProtectedRoute><PortfolioPage /></ProtectedRoute>} />
-          <Route path="/news" element={<ProtectedRoute><NewsPage /></ProtectedRoute>} />
-          <Route path="/tournaments" element={<ProtectedRoute><TournamentsPage /></ProtectedRoute>} />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/fund-requests" element={<AdminRoute><AdminFundRequests /></AdminRoute>} />
           <Route path="/admin/create-user" element={<AdminRoute><AdminCreateUser /></AdminRoute>} />

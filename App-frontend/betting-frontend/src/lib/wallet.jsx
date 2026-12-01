@@ -6,7 +6,7 @@ const WalletCtx = createContext(null);
 
 export const userIdOf = (user) => user?.userId ?? user?.id ?? null;
 
-/** Shares the signed-in user's wallet (balance in PZC == balanceCents) across the app. */
+/** Shares the signed-in user's wallet balance in backend cents across the app. */
 export function WalletProvider({ children }) {
   const { user } = useAuth();
   const userId = userIdOf(user);

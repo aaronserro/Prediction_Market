@@ -107,6 +107,7 @@ function ProductionSearch() {
 
   const search = q.trim().toLowerCase();
   const list = [...(queryState?.items ?? [])]
+    .filter((market) => market.status === "ACTIVE" || market.status === "UPCOMING")
     .filter((market) => !search || market.title.toLowerCase().includes(search) || market.outcomes.some((outcome) => outcome.label.toLowerCase().includes(search)))
     .sort((a, b) => {
       if (sort === "Closing soon") return new Date(a.endDate).getTime() - new Date(b.endDate).getTime();
@@ -117,16 +118,17 @@ function ProductionSearch() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={{ paddingTop: 4, paddingHorizontal: 16 }}>
-        <Txt s={28} w={650} ls={-0.04} style={{ marginBottom: 12 }}>Search</Txt>
+        <Txt s={28} w={650} ls={-0.04}>Markets</Txt>
+        <Txt s={14} c={c.mu} style={{ marginTop: 2, marginBottom: 12 }}>Trade on the outcome of real-world events.</Txt>
         <View style={{ height: 44, borderRadius: 12, backgroundColor: c.sf2, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 }}>
           <Icon name="search-outline" size={18} color={c.mu} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search loaded markets or outcomes" placeholderTextColor={c.mu} autoCorrect={false} style={{ flex: 1, color: c.tx, fontSize: 15.5, fontFamily: fontFamily(400), height: 44 }} />
+          <TextInput value={q} onChangeText={setQ} placeholder="Search markets or outcomes" placeholderTextColor={c.mu} autoCorrect={false} style={{ flex: 1, color: c.tx, fontSize: 15.5, fontFamily: fontFamily(400), height: 44 }} />
           {!!q && <Pressable onPress={() => setQ("")} hitSlop={8}><Icon name="close-circle" size={18} color={c.mu} /></Pressable>}
         </View>
       </View>
       <View style={{ paddingTop: 12 }}><Chips items={API_CATEGORIES.map((item) => item.label)} value={cat} onChange={setCat} /></View>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd }}>
-        <Txt s={12.5} c={c.mu}>{list.length} loaded of {queryState?.totalElements ?? 0}</Txt>
+        <Txt s={12.5} c={c.mu}>{list.length} open market{list.length === 1 ? "" : "s"} loaded</Txt>
         <Segmented items={API_SORTS} value={sort} onChange={setSort} h={26} s={12} stretch={false} />
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }} keyboardDismissMode="on-drag">

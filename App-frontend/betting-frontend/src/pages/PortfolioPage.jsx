@@ -4,7 +4,7 @@ import { ErrorNote, Page, PageHeader, Spinner, Tabs, card, tdCls, thCls } from "
 import PositionsTable from "../components/PositionsTable.jsx";
 import { isOpenPosition, realizedTotal, totals } from "../lib/positions.js";
 import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
-import { fmt, signed, signedPct } from "../lib/format.js";
+import { fmtPzc, signedPzc, signedPct } from "../lib/format.js";
 
 function Cell({ label, children, sub, color = "", last = false }) {
   return (
@@ -49,9 +49,9 @@ export default function PortfolioPage() {
 
       <div className={`${card} overflow-hidden grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
         <Cell label="Open positions">{open.length}</Cell>
-        <Cell label="Invested">{fmt(t.invested)} <Unit /></Cell>
-        <Cell label="Current value">{fmt(t.value)} <Unit /></Cell>
-        <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(t.plPct, 2)} · Realized ${signed(realized)}`} last>{signed(totalPl)}</Cell>
+        <Cell label="Invested">{fmtPzc(t.invested)} <Unit /></Cell>
+        <Cell label="Current value">{fmtPzc(t.value)} <Unit /></Cell>
+        <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(t.plPct, 2)} · Realized ${signedPzc(realized)}`} last>{signedPzc(totalPl)}</Cell>
       </div>
 
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -106,7 +106,7 @@ export default function PortfolioPage() {
                           </td>
                           <td className={`${tdCls} text-tx2`}>{p.outcomeName}</td>
                           <td className={`${tdCls} text-right font-mono ${r > 0 ? "text-yes" : r < 0 ? "text-no" : ""}`}>
-                            {signed(r)} <Unit />
+                            {signedPzc(r)} <Unit />
                           </td>
                         </tr>
                       );

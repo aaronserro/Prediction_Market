@@ -3,12 +3,12 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { request } from "../lib/api.js";
 import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
-import { fmt, fmtDate, fmtDateTime } from "../lib/format.js";
+import { fmtPzc, fmtDate, fmtDateTime } from "../lib/format.js";
 import { Coin, ErrorNote, Page, PageHeader, Segmented, card } from "../components/ui.jsx";
 import { totals } from "../lib/positions.js";
 
-// Amounts are PZC; the API stores them as cents (1 PZC = 1 cent).
-const PRESETS = [100, 500, 1000, 5000];
+// Users enter PZC major units; the API stores integer cents.
+const PRESETS = [10, 50, 100, 500];
 const REASONS = ["Account top-up", "Tournament entry", "Promotional credit", "Referral reward", "Other"];
 const TX_TABS = ["All", "Trades", "Payouts", "Funding"];
 const TX_PAGE_SIZE = 20;
@@ -60,7 +60,7 @@ function Stepper({ request }) {
     {
       ...(pending ? todo : rejected ? bad : done),
       label: rejected ? "Rejected" : "Credited to wallet",
-      sub: pending ? "Pending" : rejected ? "Not credited · contact support" : `${fmt(request.amountCents)} PZC added`,
+      sub: pending ? "Pending" : rejected ? "Not credited · contact support" : `${fmtPzc(request.amountCents)} PZC added`,
       line: "transparent",
     },
   ];
@@ -150,7 +150,7 @@ export default function Wallet() {
 
   async function submit() {
     if (!canSubmit) return;
-    const amountCents = Math.round(amt);
+    const amountCents = Math.round(amt * 100);
     setSubmitting(true);
     setError(null);
     const intent = `${amountCents}|${reason}`;
@@ -214,23 +214,23 @@ export default function Wallet() {
             <div className="text-[13px] text-mu mb-2">Available balance</div>
             <div className="flex items-center gap-3">
               <Coin size={30} ring={4} />
-              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none">{balance === null ? "—" : fmt(balance)}</span>
+              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none">{balance === null ? "—" : fmtPzc(balance)}</span>
               <span className="text-[15px] text-mu self-end pb-1">PZC</span>
             </div>
           </div>
           <div className="flex flex-col border-t border-bd">
             <div className="flex justify-between py-3 border-b border-bd text-[14px]">
-              <span className="text-tx2">In open positions</span><span className="font-mono">{fmt(inPositions)}</span>
+              <span className="text-tx2">In open positions</span><span className="font-mono">{fmtPzc(inPositions)}</span>
             </div>
             <div className="flex justify-between py-3 border-b border-bd text-[14px]">
-              <span className="text-tx2">Pending requests</span><span className="font-mono text-amt">{fmt(pending)}</span>
+              <span className="text-tx2">Pending requests</span><span className="font-mono text-amt">{fmtPzc(pending)}</span>
             </div>
             <div className="flex justify-between py-3 text-[14px] font-semibold">
-              <span>Total account value</span><span className="font-mono">{fmt((balance ?? 0) + inPositions)}</span>
+              <span>Total account value</span><span className="font-mono">{fmtPzc((balance ?? 0) + inPositions)}</span>
             </div>
           </div>
           <div className="mt-auto text-[12.5px] text-mu">
-            {wallet?.updatedAt ? `Last updated ${fmtDateTime(wallet.updatedAt)} · ` : ""}1 share pays 100 PZC on a correct outcome
+            {wallet?.updatedAt ? `Last updated ${fmtDateTime(wallet.updatedAt)} · ` : ""}1 winning share pays 1.00 PZC
           </div>
         </div>
 
@@ -244,7 +244,7 @@ export default function Wallet() {
                 id="pz-amount"
                 type="number"
                 min="1"
-                step="1"
+                step="0.01"
                 placeholder="0"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
@@ -263,7 +263,7 @@ export default function Wallet() {
                       on ? "bg-prs border-pr text-prt" : "bg-sf border-bd text-tx2 hover:border-bd2"
                     }`}
                   >
-                    {fmt(v)}
+                    {fmtPzc(v * 100)}
                   </button>
                 );
               })}
@@ -295,7 +295,7 @@ export default function Wallet() {
         <div className={`${card} px-6 py-[22px]`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 mb-[22px]">
             <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Latest request</h2>
-            <span className="font-mono text-[14px] font-semibold">{fmt(latest.amountCents)} PZC</span>
+            <span className="font-mono text-[14px] font-semibold">{fmtPzc(latest.amountCents)} PZC</span>
             <span className="text-[13.5px] text-mu">{latest.reason}</span>
             <span className="ml-auto"><Pill status={latest.status} /></span>
           </div>
@@ -321,9 +321,9 @@ export default function Wallet() {
                     <span className="text-[13px] text-tx2">{x.type}</span>
                     <span className="truncate">{x.desc}</span>
                     <span className={`text-right font-mono font-semibold ${x.amt > 0 ? "text-yes" : "text-tx"}`}>
-                      {x.amt > 0 ? "+" : x.amt < 0 ? "−" : ""}{fmt(Math.abs(x.amt))}
+                      {x.amt > 0 ? "+" : x.amt < 0 ? "−" : ""}{fmtPzc(Math.abs(x.amt))}
                     </span>
-                    <span className="text-right font-mono text-mu">{x.balance == null ? "—" : fmt(x.balance)}</span>
+                    <span className="text-right font-mono text-mu">{x.balance == null ? "—" : fmtPzc(x.balance)}</span>
                   </div>
                 ))
               ) : (
@@ -359,7 +359,7 @@ export default function Wallet() {
               <div key={r.id} className="flex items-start gap-3 px-[22px] py-3.5 border-b border-bd last:border-b-0">
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-[15px] font-semibold tracking-[-0.02em]">
-                    {fmt(r.amountCents)} <span className="font-sans font-normal text-[12.5px] text-mu">PZC</span>
+                    {fmtPzc(r.amountCents)} <span className="font-sans font-normal text-[12.5px] text-mu">PZC</span>
                   </div>
                   {r.reason && <div className="text-[13px] text-tx2 mt-[3px]">{r.reason}</div>}
                   <div className="text-xs text-mu mt-[3px]">{fmtDateTime(r.createdAt)}</div>

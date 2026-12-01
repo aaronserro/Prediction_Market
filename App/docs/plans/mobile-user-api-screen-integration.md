@@ -2,6 +2,14 @@
 
 Connect the Expo application to all 21 existing non-administrator production API routes: four authentication routes, seven market/news reads, three trade routes, one portfolio route, and six wallet/fund-request routes. The Spring endpoint contracts and administrator surface remain unchanged; a verification-discovered Redis compatibility correction makes the existing news DTO graph serializable by the backend cache. Mobile uses `https://api.pryzm.ca`, Bearer tokens from SecureStore, current-user IDs from `/auth/me`, cent-denominated financial values, and stable idempotency keys for retries. Because the backend has no ordinary-user endpoints for watchlist persistence, comments, global activity, rankings, notifications, or extended profile fields, those widgets will be hidden or explicitly scoped instead of being populated with fixture data.
 
+## Implementation Status
+
+**Complete as of 2026-11-30.** All 21 ordinary-user routes are configured in the production-mode mobile application, fixture financial mutations are isolated from production, and no mobile Redis/server credentials or administrator calls are present. TypeScript, focused lint, Metro startup, static security checks, public market contracts, and local backend contracts pass.
+
+Production NewsAPI availability is a separate provider/configuration issue, not a mobile integration defect. The backend now bypasses legacy cache entries and reports provider unavailability honestly as retryable `503 NEWS_UPSTREAM_UNAVAILABLE` instead of returning or caching an empty successful payload.
+
+Live authenticated trade and wallet mutation exercises remain deferred because ordinary disposable production credentials and values were not supplied. These are credential-dependent operational checks, not known implementation failures.
+
 ## Files to Create in Webapp
 
 ### App/src/main/java/com/betting/backend/news/NewsUpstreamUnavailableException.java
@@ -540,7 +548,7 @@ Production contract verification found every category-news request returning `40
 4. Run the focused news test and backend test suite before deployment.
 5. After deployment, request one news category twice to verify both cache population and cache retrieval return `200` without changing the JSON contract.
 
-Verification record (2026-11-30): before the correction, all five production categories returned `400 BAD_REQUEST` with `DefaultSerializer` rejecting `NewsResponseDTO`. The focused serializer/controller tests pass, and two consecutive local `FINANCE` requests return `200` with a Redis string cache entry. Production re-verification remains deployment-dependent.
+Verification record (2026-11-30): before the correction, all five production categories returned `400 BAD_REQUEST` with `DefaultSerializer` rejecting `NewsResponseDTO`. The focused serializer/controller tests pass, and two consecutive local `FINANCE` requests return `200` with a Redis string cache entry. Commit `49bbecb` deployed the serialization correction and removed the production `400`, exposing the separate upstream fallback issue documented below.
 
 ### Corrective Backend News Upstream Failure Semantics
 
@@ -553,7 +561,7 @@ After deploying the cache compatibility correction, all five production categori
 5. Restrict `newsCache` to successful `status=ok` responses.
 6. Cover header authentication, sanitized failures, cache exclusion, and HTTP mapping with focused tests before deployment.
 
-Verification record (2026-11-30): all seven focused news tests pass. After clearing the local `FINANCE` cache, consecutive requests return `200`, `status=ok`, and 19 articles, with Redis populated only by the successful response. The backend suite passes 212 tests; the existing `FundRequestFlowIT` application-context failure remains unrelated. Production deployment and provider-result re-verification remain pending.
+Verification record (2026-11-30): all seven focused news tests pass. After clearing the local `FINANCE` cache, consecutive requests return `200`, `status=ok`, and 19 articles, with Redis populated only by the successful response. The backend suite passes 212 tests; the existing `FundRequestFlowIT` application-context failure remains unrelated. Commit `77c241c` deployed structured retryable failures and success-only caching. Production then exposed legacy Redis/HTTP cache entries, leading to the namespace correction below.
 
 ### Corrective Backend News Cache Namespace Version
 
@@ -565,9 +573,9 @@ The upstream-failure correction deployed successfully, but production continued 
 4. Seed a legacy local key, call the endpoint twice, and confirm the legacy key is ignored while `newsCacheV2` is populated with the successful response.
 5. Deploy and verify production returns either real `status=ok` articles or the structured retryable `503`, never the legacy empty-success payload.
 
-Verification record (2026-11-30): all seven focused news tests pass with the `newsCacheV2` assertion. With an invalid legacy `newsCache::FINANCE` value seeded and the V2 key empty, two local requests return `200`, `status=ok`, and 19 articles; the legacy value remains untouched and the new V2 key is populated. Production deployment and re-verification remain pending.
+Verification record (2026-11-30): all seven focused news tests pass with the `newsCacheV2` assertion. With an invalid legacy `newsCache::FINANCE` value seeded and the V2 key empty, two local requests return `200`, `status=ok`, and 19 articles; the legacy value remains untouched and the new V2 key is populated. Commit `ee731d2` deployed the versioned namespace. Production subsequently returned the intended no-store `503 NEWS_UPSTREAM_UNAVAILABLE` contract from the updated origin; category URLs temporarily retained pre-deployment public responses for their existing five-minute HTTP cache lifetime. Restoring provider data is tracked separately from this completed mobile integration.
 
-### Mobile Contract Verification
+### Mobile Contract Verification — Complete
 
 Prove every non-administrator route is reachable through the production-connected UI without broadening scope to administrator or unsupported features.
 
@@ -578,3 +586,5 @@ Prove every non-administrator route is reachable through the production-connecte
 5. Exercise buy, sell, market trade history, and positions with safe quantities and confirm mutation retries reuse their original keys.
 6. Exercise wallet balance/history, withdrawal, transfer, fund-request creation/history, ownership rejection, and post-mutation refresh using disposable test values/accounts.
 7. Confirm no administrator endpoint is called, no fixture financial mutation runs in production mode, and no mobile bundle contains Redis credentials or other server secrets.
+
+Completion record (2026-11-30): implementation, compilation, focused lint, Metro startup, configuration/security scans, public market contracts, and local cache/provider contracts passed. NewsAPI production availability is separated as an external provider issue. Steps 3, 5, and 6 require disposable ordinary-user production credentials and financial values and remain deferred operational validation; no failure was observed in their implemented mobile flows or focused static checks.

@@ -4,7 +4,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
 import { ErrorNote, Field, Notice, Page, Spinner, StatusPill, btnAmber, btnPrimary, btnSecondary, card, inputCls, tdCls, textareaCls, thCls } from "../../components/ui.jsx";
 import { request } from "../../lib/api.js";
-import { catLabel, fmt, fmtDate, fmtDateTime, fromLocalInput, toLocalInput } from "../../lib/format.js";
+import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fromLocalInput, toLocalInput } from "../../lib/format.js";
 import { errorFromResponse, loadPrices, pageItems } from "../../lib/markets.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://api.pryzm.ca" : "http://localhost:8080");
@@ -307,7 +307,7 @@ export default function AdminMarketEdit() {
                           <td className={`${tdCls} text-tx2`}>{trade.outcomeName || "—"}</td>
                           <td className={tdCls}>{trade.side ? <StatusPill status={trade.side} /> : "—"}</td>
                           <td className={`${tdCls} text-right font-mono`}>{trade.quantity ?? "—"}</td>
-                          <td className={`${tdCls} text-right font-mono`}>{trade.pricePerShare ?? "—"}</td>
+                          <td className={`${tdCls} text-right font-mono`}>{trade.pricePerShare == null ? "—" : fmtPzc(trade.pricePerShare)}</td>
                           <td className={`${tdCls} text-mu whitespace-nowrap`}>{trade.createdAt ? fmtDateTime(trade.createdAt) : "—"}</td>
                         </tr>
                       ))}
@@ -352,7 +352,7 @@ export default function AdminMarketEdit() {
               <div className="bg-sf border border-bd rounded-2xl shadow-trade p-5 flex flex-col gap-4">
                 <div>
                   <div className="text-[14px] font-semibold">Resolve market</div>
-                  <p className="m-0 mt-1 text-[13px] text-mu">Sets the status to Resolved and pays 100 PZC per winning share.</p>
+                  <p className="m-0 mt-1 text-[13px] text-mu">Sets the status to Resolved and pays 1.00 PZC per winning share.</p>
                 </div>
 
                 {resolvePending && !resolveError && (

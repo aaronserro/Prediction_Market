@@ -9,7 +9,7 @@ import {
   rejectFundRequest,
 } from "../../auth/adminHelpers";
 import { ErrorNote, Page, PageHeader, Spinner, StatusPill, Tabs, card, tdCls, thCls } from "../../components/ui.jsx";
-import { fmt, fmtDateTime } from "../../lib/format.js";
+import { fmtPzc, fmtDateTime } from "../../lib/format.js";
 
 const TABS = [
   { id: "PENDING", label: "Pending" },
@@ -50,8 +50,8 @@ export default function AdminFundRequests() {
     return () => { cancelled = true; };
   }, [currentStatus, navigate]);
 
-  // Fund request amounts are stored in cents; 1 PZC = 1 cent.
-  const formatAmount = (amountCents) => (amountCents == null ? "—" : `${fmt(amountCents)} PZC`);
+  // Fund request amounts are stored in integer cents.
+  const formatAmount = (amountCents) => (amountCents == null ? "—" : `${fmtPzc(amountCents)} PZC`);
 
   // 409 = the request is no longer PENDING (processed elsewhere); drop it from this list.
   function handleConflict(id, err) {

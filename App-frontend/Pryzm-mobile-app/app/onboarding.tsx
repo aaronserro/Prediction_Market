@@ -83,8 +83,8 @@ export default function Onboarding() {
               </View>
               <Row k="If No wins" v="0 PZC" vColor={c.no} />
             </View>
-            <Heading sub="If your outcome is right, every share pays out 100 PZC. You can sell at any time before the market closes.">
-              Winning shares{"\n"}pay <Txt s={32} w={650} ls={-0.045} c={c.amt}>100 PZC.</Txt>
+            <Heading sub="If your outcome is right, every share pays out 1.00 PZC. You can sell at any time before the market closes.">
+              Winning shares{"\n"}pay <Txt s={32} w={650} ls={-0.045} c={c.amt}>1.00 PZC.</Txt>
             </Heading>
           </>
         )}

@@ -52,15 +52,15 @@ export const FIXTURE_POSTS = [
   {
     slug: "how-pryzm-prices-a-share",
     title: "How Pryzm prices a share",
-    excerpt: "Every price on Pryzm is a probability. A share that costs 64 PZC pays 100 PZC if it's right. Here's the machinery that keeps those prices honest.",
+    excerpt: "Every price on Pryzm is a probability. A share that costs 0.64 PZC pays 1.00 PZC if it's right. Here's the machinery that keeps those prices honest.",
     category: "Guides",
     author: TEAM,
     publishedAt: daysAgo(4),
     readMinutes: 5,
     featured: false,
-    cover: { tone: "amber", kicker: "Guide", stat: "100 PZC" },
+    cover: { tone: "amber", kicker: "Guide", stat: "1.00 PZC" },
     body: [
-      { type: "p", text: "Every outcome on Pryzm trades between 1 and 99 PZC. If the outcome happens, each share pays out 100 PZC. If it doesn't, it pays nothing. That makes the price easy to read: a share trading at 64 means the market thinks there's roughly a 64% chance it happens." },
+      { type: "p", text: "Every outcome on Pryzm trades between 0.01 and 0.99 PZC. If the outcome happens, each share pays out 1.00 PZC. If it doesn't, it pays nothing. That makes the price easy to read: a share trading at 0.64 means the market thinks there's roughly a 64% chance it happens." },
       { type: "h2", text: "Who's on the other side?" },
       { type: "p", text: "On a traditional exchange you need another person willing to take the opposite side of your trade. Pryzm uses an automated market maker instead, so you can always buy or sell immediately, even in a quiet market." },
       { type: "p", text: "The market maker follows a simple rule: the more shares of an outcome people buy, the more the next share costs. Buying Yes pushes the Yes price up and the No price down, and the prices across all outcomes always add up to about 100." },

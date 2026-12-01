@@ -4,7 +4,7 @@ import { useStore } from "../store/AppStore";
 import { Badge, Card, Icon, Txt } from "./ui";
 
 function priceText(price: number | null): string {
-  return price === null ? "Loading…" : `${price}¢`;
+  return price === null ? "Loading…" : `${price}%`;
 }
 
 function useMarketActions(d: CardData) {

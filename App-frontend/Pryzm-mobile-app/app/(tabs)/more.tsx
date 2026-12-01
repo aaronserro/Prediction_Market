@@ -69,12 +69,7 @@ export default function More() {
               </View>
             ) : null}
           />
-          <MoreRow c={c} icon="podium-outline" bg={c.yess} color={c.yes} label="Leaderboard" href="/leaderboard" />
-          <MoreRow c={c}
-            icon="trophy-outline" bg={c.ams} color={c.amt} label="Tournaments" href="/tournaments"
-            right={<View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 5, backgroundColor: c.sf2 }}><Txt s={11} w={650} c={c.mu}>SOON</Txt></View>}
-          />
-          <MoreRow c={c} icon="newspaper-outline" bg={c.sf2} color={c.tx2} label="News" href="/news" last />
+          <MoreRow c={c} icon="podium-outline" bg={c.yess} color={c.yes} label="Leaderboard" href="/leaderboard" last />
         </Card>
 
         <Card style={{ overflow: "hidden" }}>

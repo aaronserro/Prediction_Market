@@ -84,6 +84,8 @@ function ProductionActivity() {
   const [marketId, setMarketId] = useState("");
 
   const selectedMarketId = marketId || apiMarkets[0]?.id || "";
+  const selectedMarketTitle = apiMarkets.find((market) => market.id === selectedMarketId)?.title ?? "";
+  const marketTitles = apiMarkets.map((market) => market.title);
 
   const trades = useMemo(() => {
     const unique = new Map<number, (typeof tradesByMarket)[string][number]>();
@@ -103,7 +105,18 @@ function ProductionActivity() {
       <View style={{ paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: c.bd }}>
         <Chips items={API_FILTERS} value={filter} onChange={setFilter} h={32} s={13} />
         {apiMarkets.length ? (
-          <Chips items={apiMarkets.map((market) => market.id)} value={selectedMarketId} onChange={(selected) => { setMarketId(selected); void loadMarketTrades(selected, 0); }} h={30} s={11.5} />
+          <Chips
+            items={marketTitles}
+            value={selectedMarketTitle}
+            onChange={(title) => {
+              const selected = apiMarkets.find((market) => market.title === title);
+              if (!selected) return;
+              setMarketId(selected.id);
+              void loadMarketTrades(selected.id, 0);
+            }}
+            h={30}
+            s={11.5}
+          />
         ) : null}
       </View>
       <FlatList

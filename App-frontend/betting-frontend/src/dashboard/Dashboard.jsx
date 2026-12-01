@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { fetchMarkets, getJSON, pageItems, summarize, useMarketData } from "../lib/markets.js";
-import { fmt, signed } from "../lib/format.js";
+import { fmt, fmtPzc, signedPzc } from "../lib/format.js";
 import rankImages, { RANK_KEYS, computeRank, formatRank, rankProgress } from "../lib/rankImages.js";
 import { Chips, LineChart, LiveDot, MarketCard, MarketGrid, Page, Segmented, card } from "../components/ui.jsx";
 import PositionsTable from "../components/PositionsTable.jsx";
@@ -32,7 +32,7 @@ function PortfolioCard({ balance, positions }) {
         <div>
           <div className="text-[13px] text-mu mb-1.5">Portfolio value</div>
           <div className="flex items-baseline gap-2.5 flex-wrap">
-            <span className="font-mono text-[38px] font-semibold tracking-[-0.05em] leading-none">{balance === null ? "—" : fmt(total)}</span>
+            <span className="font-mono text-[38px] font-semibold tracking-[-0.05em] leading-none">{balance === null ? "—" : fmtPzc(total)}</span>
             <span className="text-[14px] text-mu">PZC</span>
           </div>
           {/* No portfolio-history endpoint yet, so the range change can't be computed. */}
@@ -44,9 +44,9 @@ function PortfolioCard({ balance, positions }) {
         <LineChart height={170} area lines={[{ points: [50, 50], color: "var(--pr)" }]} />
       </div>
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] border-t border-bd">
-        <Stat label="Cash balance">{balance === null ? "—" : fmt(balance)}</Stat>
-        <Stat label="In positions">{fmt(t.value)}</Stat>
-        <Stat label="Open P/L" className={t.pl > 0 ? "text-yes" : t.pl < 0 ? "text-no" : ""}>{signed(t.pl)}</Stat>
+        <Stat label="Cash balance">{balance === null ? "—" : fmtPzc(balance)}</Stat>
+        <Stat label="In positions">{fmtPzc(t.value)}</Stat>
+        <Stat label="Open P/L" className={t.pl > 0 ? "text-yes" : t.pl < 0 ? "text-no" : ""}>{signedPzc(t.pl)}</Stat>
         <Stat label="Win rate" last>—</Stat>
       </div>
     </div>
@@ -65,7 +65,7 @@ function RankCard({ rank }) {
     <div className={`${card} flex-[1_1_300px] min-w-0 p-[22px] flex flex-col gap-[18px]`}>
       <div className="flex items-center justify-between">
         <span className="text-[13px] text-mu">Your rank</span>
-        <Link to="/tournaments" className="text-[13px] font-medium text-pr hover:text-prh">Leaderboard →</Link>
+        <span className="text-[13px] font-medium text-mu">Rank progress</span>
       </div>
       <div className="flex items-center gap-[18px]">
         <img src={rankImages[key]} alt={formatRank(key)} className="w-[72px] block flex-none" />
