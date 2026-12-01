@@ -1,9 +1,20 @@
 // src/dashboard/admin/AdminDashboard.jsx
 
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
-import { ErrorNote, Page, PageHeader, Spinner, StatusPill, card, inputCls, tdCls, thCls } from "../../components/ui.jsx";
-import { fmt } from "../../lib/format.js";
+import { ErrorNote, Page, PageHeader, Spinner, StatusPill, btnSecondary, card, tdCls, thCls } from "../../components/ui.jsx";
+import { request } from "../../lib/api.js";
+import { catLabel, fmtDateTime, fmtPzc, fmtShortDate } from "../../lib/format.js";
+
+const EMPTY_PAGE = { items: [], totalElements: 0 };
+
+function pageData(value) {
+  return {
+    items: Array.isArray(value?.items) ? value.items : [],
+    totalElements: Number(value?.totalElements) || 0,
+  };
+}
 
 function StatCard({ label, value, hint }) {
   return (
@@ -15,172 +26,157 @@ function StatCard({ label, value, hint }) {
   );
 }
 
-function TopList({ title, items, emptyLabel }) {
+function SectionTitle({ title, href, linkLabel }) {
   return (
-    <div className={`${card} overflow-hidden`}>
-      <div className="px-[22px] py-3.5 text-[14px] font-semibold border-b border-bd">{title}</div>
-      {!items || items.length === 0 ? (
-        <p className="px-[22px] py-5 m-0 text-[13.5px] text-mu">{emptyLabel}</p>
-      ) : (
-        items.map((item, idx) => (
-          <div key={item.id ?? idx} className="flex items-center gap-3 px-[22px] py-3 border-b border-bd last:border-b-0 text-[13.5px]">
-            <span className="font-mono text-mu w-4">{idx + 1}</span>
-            <span className="flex-1 min-w-0 truncate">{item.name}</span>
-            <span className="font-mono font-semibold">{item.metricLabel}</span>
-          </div>
-        ))
-      )}
+    <div className="flex items-center justify-between gap-3 px-[22px] py-[18px] border-b border-bd">
+      <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">{title}</h2>
+      <Link to={href} className="text-[13px] font-semibold text-pr hover:underline">{linkLabel}</Link>
     </div>
   );
 }
 
-function ActiveUsersTable({ users, loading, error }) {
+function UsersTable({ users }) {
   return (
-    <div className={`${card} overflow-hidden min-w-0`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
-        <div>
-          <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Active users</h2>
-          <p className="m-0 mt-0.5 text-[13px] text-mu">Users with recent activity on Pryzm.</p>
-        </div>
-        <input type="text" placeholder="Search users…" className={`${inputCls} !h-[38px] !w-56 !text-[14px]`} />
-      </div>
-
-      {error && <div className="px-[22px] pb-4"><ErrorNote>{error}</ErrorNote></div>}
-
-      {loading ? (
-        <Spinner />
+    <section className={`${card} overflow-hidden min-w-0`}>
+      <SectionTitle title="User accounts" href="/admin/create-user" linkLabel="Manage users" />
+      {users.length === 0 ? (
+        <p className="px-[22px] py-8 m-0 text-center text-[13.5px] text-mu">No user accounts found.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] border-collapse">
+          <table className="w-full min-w-[620px] border-collapse">
             <thead>
               <tr>
+                <th className={thCls}>ID</th>
                 <th className={thCls}>Username</th>
                 <th className={thCls}>Email</th>
+                <th className={thCls}>Role</th>
                 <th className={thCls}>Status</th>
-                <th className={thCls}>Last active</th>
-                <th className={`${thCls} !text-right`}>Trades</th>
-                <th className={`${thCls} !text-right`}>Wallet PZC</th>
               </tr>
             </thead>
             <tbody>
-              {!users || users.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-[22px] py-10 text-center text-[14px] text-mu">
-                    No active users loaded. Connect this to your API.
-                  </td>
-                </tr>
-              ) : (
-                users.map((u) => (
-                  <tr key={u.id} className="hover:bg-sf2 transition-colors">
-                    <td className={`${tdCls} font-[550]`}>{u.username}</td>
-                    <td className={`${tdCls} text-tx2 truncate max-w-[200px]`}>{u.email}</td>
-                    <td className={tdCls}><StatusPill status={(u.status ?? "Active").toUpperCase()} /></td>
-                    <td className={`${tdCls} text-mu`}>{u.lastActive ?? "—"}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{u.betsCount ?? 0}</td>
-                    <td className={`${tdCls} text-right font-mono`}>{fmt(u.walletVc ?? 0)}</td>
+              {users.map((user) => {
+                const administrator = user.roles?.includes("ROLE_ADMIN") || user.roles?.includes("ADMIN");
+                return (
+                  <tr key={user.id} className="hover:bg-sf2 transition-colors">
+                    <td className={`${tdCls} font-mono text-mu`}>{user.id}</td>
+                    <td className={`${tdCls} font-[550]`}>{user.username}</td>
+                    <td className={`${tdCls} text-tx2 truncate max-w-[220px]`}>{user.email}</td>
+                    <td className={tdCls}><StatusPill status={administrator ? "ADMIN" : "USER"} /></td>
+                    <td className={tdCls}><StatusPill status={user.accountEnabled === false ? "DEACTIVATED" : "ACTIVE"} /></td>
                   </tr>
-                ))
-              )}
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
-    </div>
+    </section>
+  );
+}
+
+function PendingRequests({ requests }) {
+  return (
+    <section className={`${card} overflow-hidden`}>
+      <SectionTitle title="Pending fund requests" href="/admin/fund-requests" linkLabel="Review all" />
+      {requests.length === 0 ? (
+        <p className="px-[22px] py-7 m-0 text-[13.5px] text-mu">No fund requests are awaiting review.</p>
+      ) : requests.map((fundRequest) => (
+        <div key={fundRequest.id} className="flex items-center gap-3 px-[22px] py-3 border-b border-bd last:border-b-0 text-[13.5px]">
+          <div className="flex-1 min-w-0">
+            <div className="font-[550] truncate">{fundRequest.username || `User ${fundRequest.userId}`}</div>
+            <div className="mt-0.5 text-[12px] text-mu truncate">{fundRequest.reason} · {fmtDateTime(fundRequest.createdAt)}</div>
+          </div>
+          <span className="font-mono font-semibold whitespace-nowrap">{fmtPzc(fundRequest.amountCents)} PZC</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ActiveMarkets({ markets }) {
+  return (
+    <section className={`${card} overflow-hidden`}>
+      <SectionTitle title="Active markets" href="/admin/markets-events" linkLabel="Manage markets" />
+      {markets.length === 0 ? (
+        <p className="px-[22px] py-7 m-0 text-[13.5px] text-mu">No markets are currently active.</p>
+      ) : markets.map((market) => (
+        <Link key={market.id} to={`/admin/markets/${market.id}`} className="flex items-center gap-3 px-[22px] py-3 border-b border-bd last:border-b-0 text-[13.5px] hover:bg-sf2 transition-colors">
+          <div className="flex-1 min-w-0">
+            <div className="font-[550] truncate">{market.title}</div>
+            <div className="mt-0.5 text-[12px] text-mu">{catLabel(market.category)} · closes {fmtShortDate(market.endDate)}</div>
+          </div>
+          <StatusPill status={market.status} />
+        </Link>
+      ))}
+    </section>
   );
 }
 
 export default function AdminDashboard() {
-  const [activeUsers, setActiveUsers] = useState([]);
-  const [usersLoading, setUsersLoading] = useState(true);
-  const [usersError, setUsersError] = useState("");
-
-  const [stats, setStats] = useState({
-    newUsersCount: 0,
-    outstandingFundRequests: 0,
-    topMarkets: [],
-    topTournaments: [],
-    activeVcPercent: null,
-  });
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [statsError, setStatsError] = useState("");
+  const [usersPage, setUsersPage] = useState(EMPTY_PAGE);
+  const [pendingPage, setPendingPage] = useState(EMPTY_PAGE);
+  const [activeMarketsPage, setActiveMarketsPage] = useState(EMPTY_PAGE);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
 
-    async function loadActiveUsers() {
-      setUsersLoading(true);
-      setUsersError("");
+    async function loadDashboard() {
+      setLoading(true);
+      setError("");
       try {
-        // TODO: replace with real API call, e.g. fetchActiveUsers()
-        const mock = [
-          { id: 1, username: "pryzm_fan", email: "user1@example.com", status: "Active", lastActive: "Just now", betsCount: 23, walletVc: 1450 },
-          { id: 2, username: "predictor_99", email: "user2@example.com", status: "Active", lastActive: "5 min ago", betsCount: 12, walletVc: 820 },
-        ];
-        if (!cancelled) setActiveUsers(mock);
-      } catch (err) {
-        if (!cancelled) setUsersError(err.message || "Failed to load active users.");
+        const [users, requests, markets] = await Promise.all([
+          request("/api/v1/users?page=0&size=5"),
+          request("/api/v1/admin/fund-requests?status=PENDING&page=0&size=5"),
+          request("/api/v1/markets?status=ACTIVE&page=0&size=5"),
+        ]);
+        if (cancelled) return;
+        setUsersPage(pageData(users));
+        setPendingPage(pageData(requests));
+        setActiveMarketsPage(pageData(markets));
+      } catch (loadError) {
+        if (!cancelled) setError(loadError.message || "Failed to load the administrator overview.");
       } finally {
-        if (!cancelled) setUsersLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
-    async function loadStats() {
-      setStatsLoading(true);
-      setStatsError("");
-      try {
-        // TODO: replace with real API call, e.g. fetchAdminOverviewStats()
-        const overview = {
-          newUsersCount: 7,
-          outstandingFundRequests: 3,
-          activeVcPercent: 64.3,
-          topMarkets: [
-            { id: "m1", name: "Raptors vs Bulls", metricLabel: "2.4K PZC" },
-            { id: "m2", name: "BTC > $90k by EOY", metricLabel: "1.1K PZC" },
-            { id: "m3", name: "Oscars: Best Picture", metricLabel: "980 PZC" },
-          ],
-          topTournaments: [
-            { id: "t1", name: "NBA Playoffs 2026", metricLabel: "10.2K PZC" },
-            { id: "t2", name: "Summer Blockbusters", metricLabel: "4.3K PZC" },
-            { id: "t3", name: "Crypto Season", metricLabel: "3.9K PZC" },
-          ],
-        };
-        if (!cancelled) setStats(overview);
-      } catch (err) {
-        if (!cancelled) setStatsError(err.message || "Failed to load admin statistics.");
-      } finally {
-        if (!cancelled) setStatsLoading(false);
-      }
-    }
-
-    loadActiveUsers();
-    loadStats();
+    loadDashboard();
     return () => { cancelled = true; };
-  }, []);
+  }, [reloadKey]);
 
   return (
     <div className="min-h-screen">
       <AdminNavbar />
       <Page className="flex flex-col gap-5">
-        <PageHeader title="Admin overview" subtitle="Monitor active users, fund request load, and top markets." />
-        {statsError && <ErrorNote>{statsError}</ErrorNote>}
+        <PageHeader title="Admin overview" subtitle="Monitor user accounts, pending fund requests, and active markets." />
+
+        {error && (
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[260px]"><ErrorNote>{error}</ErrorNote></div>
+            <button type="button" onClick={() => setReloadKey((key) => key + 1)} className={btnSecondary}>Retry</button>
+          </div>
+        )}
 
         <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
-          <StatCard label="New users" value={statsLoading ? "…" : stats.newUsersCount} hint="Recent signups (last 7 days)" />
-          <StatCard label="Outstanding fund requests" value={statsLoading ? "…" : stats.outstandingFundRequests} hint="Awaiting an admin decision" />
-          <StatCard
-            label="PZC in play"
-            value={statsLoading ? "…" : stats.activeVcPercent != null ? `${stats.activeVcPercent.toFixed(1)}%` : "—"}
-            hint="Share of PZC currently in markets"
-          />
+          <StatCard label="User accounts" value={loading ? "…" : usersPage.totalElements} hint="All provisioned accounts" />
+          <StatCard label="Pending fund requests" value={loading ? "…" : pendingPage.totalElements} hint="Awaiting an administrator decision" />
+          <StatCard label="Active markets" value={loading ? "…" : activeMarketsPage.totalElements} hint="Currently open for trading" />
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2.2fr)_minmax(280px,1fr)] items-start">
-          <ActiveUsersTable users={activeUsers} loading={usersLoading} error={usersError} />
-          <div className="flex flex-col gap-4">
-            <TopList title="Top active markets" items={stats.topMarkets} emptyLabel="No market activity yet." />
-            <TopList title="Top active tournaments" items={stats.topTournaments} emptyLabel="No tournament activity yet." />
+        {loading ? (
+          <div className={card}><Spinner /></div>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] items-start">
+            <UsersTable users={usersPage.items} />
+            <div className="flex flex-col gap-4">
+              <PendingRequests requests={pendingPage.items} />
+              <ActiveMarkets markets={activeMarketsPage.items} />
+            </div>
           </div>
-        </div>
+        )}
       </Page>
     </div>
   );
