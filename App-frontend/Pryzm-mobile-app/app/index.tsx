@@ -22,6 +22,7 @@ export default function Login() {
   const insets = useSafeAreaInsets();
   const [lu, setLu] = useState(fixtureDataEnabled ? "aaron" : "");
   const [lp, setLp] = useState(fixtureDataEnabled ? "password" : "");
+  const [mfaCode, setMfaCode] = useState("");
   const [err, setErr] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,10 +44,15 @@ export default function Login() {
 
   const doLogin = async () => {
     if (!lu.trim() || !lp) { setErr("Enter your username and password."); return; }
+    const normalizedMfaCode = mfaCode.trim();
+    if (normalizedMfaCode && !/^\d{6}$/.test(normalizedMfaCode)) {
+      setErr("Administrator MFA code must be exactly six digits.");
+      return;
+    }
     setErr("");
     setSubmitting(true);
     try {
-      await login({ username: lu.trim(), password: lp });
+      await login({ username: lu.trim(), password: lp, mfaCode: normalizedMfaCode || undefined });
       const current = await restoreSession();
       if (!fixtureDataEnabled && !current?.userId) {
         throw new Error("The server did not return an authenticated session.");
@@ -80,6 +86,21 @@ export default function Login() {
           </Field>
           <Field label="Password">
             <TextInput value={lp} onChangeText={setLp} placeholder="Enter your password" placeholderTextColor={c.mu} secureTextEntry onSubmitEditing={doLogin} style={inputStyle(c)} />
+          </Field>
+          <Field label="Administrator MFA code (if required)">
+            <TextInput
+              value={mfaCode}
+              onChangeText={(value) => setMfaCode(value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="6-digit code"
+              placeholderTextColor={c.mu}
+              keyboardType="number-pad"
+              inputMode="numeric"
+              textContentType="oneTimeCode"
+              autoComplete="one-time-code"
+              maxLength={6}
+              onSubmitEditing={doLogin}
+              style={inputStyle(c)}
+            />
           </Field>
           {!!err && <ErrorBox msg={err} />}
           <Button label={submitting ? "Signing In…" : sessionState === "loading" ? "Checking session…" : "Sign In"} onPress={doLogin} disabled={submitting || sessionState === "loading"} bg={c.pr} color="#fff" style={{ marginTop: 6 }} />

@@ -1,12 +1,7 @@
 import { FIXTURE_DATA_ENABLED } from "../../constants/config";
 import { apiClient } from "../../services/api/client";
 import { clearToken, saveToken } from "../../services/storage/authStorage";
-import type { AuthResponse, MeResponse } from "../../types/api";
-
-type LoginRequest = {
-  username: string;
-  password: string;
-};
+import type { AuthResponse, LoginRequest, MeResponse } from "../../types/api";
 
 type SignupRequest = LoginRequest & {
   email: string;
@@ -33,7 +28,7 @@ async function persistBearerResponse(data: AuthResponse) {
   return data;
 }
 
-export async function login({ username, password }: LoginRequest) {
+export async function login({ username, password, mfaCode }: LoginRequest) {
   if (FIXTURE_DATA_ENABLED) {
     if (!username.trim() || !password) throw new Error("Enter your username and password.");
     const data: AuthResponse = {
@@ -45,9 +40,11 @@ export async function login({ username, password }: LoginRequest) {
     return persistBearerResponse(data);
   }
 
+  const trimmedMfaCode = mfaCode?.trim();
   const data = await apiClient.post<AuthResponse>("/auth/login", {
     username: username.trim(),
     password,
+    ...(trimmedMfaCode ? { mfaCode: trimmedMfaCode } : {}),
   }, {
     auth: "none",
     headers: { "X-Auth-Mode": "bearer" },

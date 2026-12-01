@@ -31,6 +31,7 @@ export type AuthResponse = {
 export type LoginRequest = {
   username: string;
   password: string;
+  mfaCode?: string;
 };
 
 export type MarketCategory =
