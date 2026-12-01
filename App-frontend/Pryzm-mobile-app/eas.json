@@ -1,0 +1,44 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.pryzm.ca",
+        "EXPO_PUBLIC_FIXTURE_DATA": "false"
+      }
+    },
+    "development-simulator": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "ios": {
+        "simulator": true
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.pryzm.ca",
+        "EXPO_PUBLIC_FIXTURE_DATA": "false"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.pryzm.ca",
+        "EXPO_PUBLIC_FIXTURE_DATA": "false"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.pryzm.ca",
+        "EXPO_PUBLIC_FIXTURE_DATA": "false"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

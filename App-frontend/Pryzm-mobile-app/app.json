@@ -9,9 +9,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.Aaron.pryzm"
+      "bundleIdentifier": "com.Aaron.pryzm",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
-
     "android": {
       "package": "com.Aaron.pryzm",
       "adaptiveIcon": {
@@ -45,6 +47,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "47b2b28c-13f7-4d48-8b3a-e1275f119c94"
+      }
     }
   }
 }
