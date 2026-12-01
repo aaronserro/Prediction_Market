@@ -24,7 +24,7 @@ function StatCard({ label, value }: { label: string; value: number | null }) {
 function NavigationCard({ icon, title, message, href }: { icon: IconName; title: string; message: string; href: AdminDestination }) {
   const { c } = useStore();
   return (
-    <Card onPress={() => router.push(href as never)} style={{ padding: 16, flexDirection: "row", alignItems: "center", gap: 13 }}>
+    <Card onPress={() => router.push(href)} style={{ padding: 16, flexDirection: "row", alignItems: "center", gap: 13 }}>
       <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: c.prs, alignItems: "center", justifyContent: "center" }}>
         <Icon name={icon} size={20} color={c.prt} />
       </View>
@@ -122,7 +122,7 @@ export default function AdminOverview() {
           </View>
           {marketsPage && marketsPage.items.length === 0 ? <EmptyState title="No active markets" message="No markets are currently open for trading." /> : null}
           {marketsPage?.items.map((market) => (
-            <Card key={market.id} onPress={() => router.push({ pathname: "/admin/markets/[id]", params: { id: market.id } } as never)} style={{ borderWidth: 0, borderRadius: 0, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd, shadowOpacity: 0 }}>
+            <Card key={market.id} onPress={() => router.push({ pathname: "/admin/markets/[id]", params: { id: market.id } })} style={{ borderWidth: 0, borderRadius: 0, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd, shadowOpacity: 0 }}>
               <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Txt s={14} w={600} numberOfLines={2}>{market.title}</Txt>

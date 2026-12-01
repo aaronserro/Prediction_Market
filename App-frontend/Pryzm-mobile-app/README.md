@@ -25,9 +25,21 @@ EXPO_PUBLIC_API_URL=https://api.pryzm.ca
 EXPO_PUBLIC_FIXTURE_DATA=false
 ```
 
-- `false` uses production Bearer authentication plus the existing market, news, trade, position, wallet, transaction, withdrawal, transfer, and fund-request routes.
+- `false` uses production Bearer authentication plus the existing ordinary-user and role-gated administrator routes.
 - `true` explicitly enables the isolated visual fixture experience, including synthetic data and session-only mutations.
 - If the fixture variable is missing or invalid, production API mode remains enabled.
+
+### Mobile administrator console
+
+Sessions whose `/auth/me` response includes `ROLE_ADMIN` open the `/admin` console after login. Administrators can:
+
+- review real user, pending-fund-request, and active-market totals;
+- create users and administrators, including MFA authorization for administrator creation;
+- inspect and deactivate users or make idempotent direct wallet deposits;
+- review, approve, and reject paginated fund requests; and
+- create, filter, update, close, and resolve prediction markets.
+
+The mobile UI uses the same production endpoints as the web application with the SecureStore Bearer token. Backend authorization remains authoritative: an ordinary user token receives `403` from administrator endpoints even if a route is opened directly. Fixture mode does not grant, simulate, or populate administrator access; administrator screens always represent server data.
 
 Expo inlines `EXPO_PUBLIC_*` values into the client bundle. Restart Metro after changing the value:
 

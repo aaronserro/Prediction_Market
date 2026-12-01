@@ -15,8 +15,19 @@ export function adminDateToApi(value: string): string | null {
   const normalized = value.trim();
   if (!LOCAL_DATE_TIME.test(normalized)) return null;
 
-  const date = new Date(normalized);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 19);
+  const [datePart, timePart] = normalized.split("T");
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const date = new Date(year, month - 1, day, hour, minute);
+  if (Number.isNaN(date.getTime())
+    || date.getFullYear() !== year
+    || date.getMonth() !== month - 1
+    || date.getDate() !== day
+    || date.getHours() !== hour
+    || date.getMinutes() !== minute) {
+    return null;
+  }
+  return date.toISOString().slice(0, 19);
 }
 
 export function adminDateInput(value: string | null): string {
