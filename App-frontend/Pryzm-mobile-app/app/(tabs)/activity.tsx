@@ -83,33 +83,36 @@ function ProductionActivity() {
   const [filter, setFilter] = useState<(typeof API_FILTERS)[number]>("All");
   const [marketId, setMarketId] = useState("");
 
-  const selectedMarketId = marketId || apiMarkets[0]?.id || "";
-  const selectedMarketTitle = apiMarkets.find((market) => market.id === selectedMarketId)?.title ?? "";
-  const marketTitles = apiMarkets.map((market) => market.title);
+  const activityMarkets = apiMarkets.filter((market) => market.status === "ACTIVE" || market.status === "CLOSED");
+  const selectedMarket = activityMarkets.find((market) => market.id === marketId) ?? activityMarkets[0];
+  const selectedMarketId = selectedMarket?.id ?? "";
+  const marketLabel = (market: (typeof activityMarkets)[number]) => `${market.title} · ${market.status === "ACTIVE" ? "Active" : "Closed"}`;
+  const selectedMarketLabel = selectedMarket ? marketLabel(selectedMarket) : "";
+  const marketLabels = activityMarkets.map(marketLabel);
 
   const trades = useMemo(() => {
     const unique = new Map<number, (typeof tradesByMarket)[string][number]>();
-    Object.values(tradesByMarket).flat().forEach((trade) => unique.set(trade.id, trade));
+    (selectedMarketId ? tradesByMarket[selectedMarketId] ?? [] : []).forEach((trade) => unique.set(trade.id, trade));
     return [...unique.values()]
       .filter((trade) => filter === "All" || (filter === "Buys" && trade.side === "BUY") || (filter === "Sells" && trade.side === "SELL"))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-  }, [filter, tradesByMarket]);
+  }, [filter, selectedMarketId, tradesByMarket]);
   const selectedPage = selectedMarketId ? tradePages[selectedMarketId] : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
       <View style={{ paddingTop: 4, paddingHorizontal: 16, gap: 5 }}>
         <Txt s={28} w={650} ls={-0.04}>Activity</Txt>
-        <Txt s={14} c={c.mu}>Recent trades in markets loaded on this device.</Txt>
+        <Txt s={14} c={c.mu}>Recent trades for the selected active or closed market.</Txt>
       </View>
       <View style={{ paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: c.bd }}>
         <Chips items={API_FILTERS} value={filter} onChange={setFilter} h={32} s={13} />
-        {apiMarkets.length ? (
+        {activityMarkets.length ? (
           <Chips
-            items={marketTitles}
-            value={selectedMarketTitle}
-            onChange={(title) => {
-              const selected = apiMarkets.find((market) => market.title === title);
+            items={marketLabels}
+            value={selectedMarketLabel}
+            onChange={(label) => {
+              const selected = activityMarkets.find((market) => marketLabel(market) === label);
               if (!selected) return;
               setMarketId(selected.id);
               void loadMarketTrades(selected.id, 0);
@@ -125,13 +128,13 @@ function ProductionActivity() {
         contentContainerStyle={{ paddingBottom: 24 }}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: 16, paddingTop: 12, gap: 10 }}>
-            {!apiMarkets.length ? <EmptyState title="Load a market first" message="Open Home, Search, or a market detail page to make market history available here." /> : null}
+            {!activityMarkets.length ? <EmptyState title="No activity markets loaded" message="Open an active or closed market to make its trade history available here. Resolved and upcoming markets are excluded." /> : null}
             {selectedMarketId && !tradesByMarket[selectedMarketId] && selectedPage?.state !== "loading" ? <Button label="Load selected market history" onPress={() => { void loadMarketTrades(selectedMarketId, 0); }} bg={c.sf} color={c.tx} border={c.bd2} /> : null}
             {selectedPage?.state === "loading" && !trades.length ? <LoadingState label="Loading trade history…" /> : null}
             {selectedPage?.state === "error" ? <ApiFailure message={selectedPage.error ?? "Unable to load trade history."} retry={() => { void loadMarketTrades(selectedMarketId, selectedPage.page); }} /> : null}
           </View>
         }
-        ListEmptyComponent={apiMarkets.length && selectedPage?.state !== "loading" ? <EmptyState title="No cached trades" message="Select a market to load its authenticated trade history." /> : undefined}
+        ListEmptyComponent={activityMarkets.length && selectedPage?.state !== "loading" ? <EmptyState title="No trades for this market" message="Select another active or closed market, or load this market's history." /> : undefined}
         ListFooterComponent={selectedPage?.hasNext ? <View style={{ padding: 16 }}><Button label="Load more for selected market" onPress={() => { void loadMarketTrades(selectedMarketId, selectedPage.page + 1); }} bg={c.sf} color={c.tx} border={c.bd2} /></View> : undefined}
         renderItem={({ item: trade }) => (
           <Pressable onPress={() => openMarket(trade.marketId)} style={{ flexDirection: "row", gap: 12, paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: c.bd }}>
