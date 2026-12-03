@@ -121,6 +121,9 @@ class SecurityConfigTest {
             mvc.perform(get("/api/v1/users/7/wallet")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
                 .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/ranks/7")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
+                .andExpect(status().isOk());
             mvc.perform(post("/api/v1/trades/buy")
                     .header(HttpHeaders.AUTHORIZATION, "Bearer user-token"))
                 .andExpect(status().isOk());
@@ -147,6 +150,8 @@ class SecurityConfigTest {
             mvc.perform(get("/api/v1/users/7/wallet"))
                 .andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1/users/7/wallet/fund-requests"))
+                .andExpect(status().isUnauthorized());
+            mvc.perform(get("/api/v1/ranks/7"))
                 .andExpect(status().isUnauthorized());
             mvc.perform(get("/api/v1/users"))
                 .andExpect(status().isUnauthorized());
@@ -343,6 +348,11 @@ class SecurityTestController {
 
     @GetMapping("/api/v1/users/7/wallet/fund-requests")
     Map<String, String> fundRequests() {
+        return Map.of("status", "ok");
+    }
+
+    @GetMapping("/api/v1/ranks/7")
+    Map<String, String> rank() {
         return Map.of("status", "ok");
     }
 

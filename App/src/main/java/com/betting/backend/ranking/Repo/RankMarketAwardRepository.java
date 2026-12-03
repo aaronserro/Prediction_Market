@@ -23,6 +23,11 @@ public interface RankMarketAwardRepository
             UUID marketId
     );
 
+    Page<RankMarketAward> findByMarketIdOrderByUserIdAsc(
+            UUID marketId,
+            Pageable pageable
+    );
+
     Page<RankMarketAward> findByUserIdOrderByCreatedAtDesc(
             Long userId,
             Pageable pageable

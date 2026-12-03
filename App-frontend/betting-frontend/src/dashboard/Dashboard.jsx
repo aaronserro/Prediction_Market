@@ -118,7 +118,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (!userId) return;
-    getJSON(`/api/ranks/${userId}`).then(setRank).catch(() => setRank(null));
+    getJSON(`/api/v1/ranks/${userId}`).then(setRank).catch(() => setRank(null));
   }, [userId]);
 
   const live = useMemo(

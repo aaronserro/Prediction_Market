@@ -171,6 +171,22 @@ class RankServiceImplTest {
         assertThat(captureSavedAward().getPoints()).isEqualTo(25L);
     }
 
+    @Test
+    void userWithoutRankRowReceivesZeroRank() {
+        User user = user(18L);
+        user.setUsername("new-trader");
+        when(users.findById(18L)).thenReturn(Optional.of(user));
+        when(ranks.findById(18L)).thenReturn(Optional.empty());
+
+        var response = service.getRank(18L);
+
+        assertThat(response.userId()).isEqualTo(18L);
+        assertThat(response.username()).isEqualTo("new-trader");
+        assertThat(response.overallPoints()).isZero();
+        assertThat(response.resolvedMarketsCount()).isZero();
+        assertThat(response.updatedAt()).isNull();
+    }
+
     private void prepareUser(User user) {
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(ranks.findByUserIdForUpdate(user.getId())).thenReturn(Optional.empty());

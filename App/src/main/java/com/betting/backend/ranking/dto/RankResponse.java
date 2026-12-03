@@ -1,5 +1,11 @@
 package com.betting.backend.ranking.dto;
 
-public class RankResponse {
+import java.time.Instant;
 
+public record RankResponse(
+	Long userId,
+	String username,
+	long overallPoints,
+	long resolvedMarketsCount,
+	Instant updatedAt) {
 }
