@@ -323,6 +323,7 @@ public class MarketServiceImpl implements MarketService{
             if (open == 0 && market.getStatus() != MarketStatus.RESOLVED) {
                 market.setStatus(MarketStatus.RESOLVED);
                 marketRepository.save(market);
+                //rankService.allocatePoints(marketId, winningOutcomeId);
             }
             return open;
         });
