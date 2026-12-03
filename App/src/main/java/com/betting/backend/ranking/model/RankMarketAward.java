@@ -32,19 +32,8 @@ public class RankMarketAward {
      *
      * This value is not affected by an account or tier floor.
      */
-    @Column(name = "calculated_points", nullable = false, updatable = false)
-    private long calculatedPoints;
-
-    /**
-     * Signed amount added to the user's aggregate.
-     *
-     * This equals calculatedPoints because no floor is enforced.
-     */
-    @Column(name = "applied_points", nullable = false, updatable = false)
-    private long appliedPoints;
-
-    @Column(name = "balance_after", nullable = false, updatable = false)
-    private long balanceAfter;
+    @Column(name = "points", nullable = false, updatable = false)
+    private long points;
 
     /**
      * Exact unrounded logarithmic score:
@@ -72,9 +61,7 @@ public class RankMarketAward {
     public RankMarketAward(
             UUID marketId,
             Long userId,
-            long calculatedPoints,
-            long appliedPoints,
-            long balanceAfter,
+            long points,
             double rawLogScore,
             String formulaVersion
     ) {
@@ -87,9 +74,7 @@ public class RankMarketAward {
                 userId,
                 "userId cannot be null"
         );
-        this.calculatedPoints = calculatedPoints;
-        this.appliedPoints = appliedPoints;
-        this.balanceAfter = balanceAfter;
+        this.points = points;
         this.rawLogScore = requireFinite(
                 rawLogScore,
                 "rawLogScore"
@@ -152,16 +137,8 @@ public class RankMarketAward {
         return userId;
     }
 
-    public long getCalculatedPoints() {
-        return calculatedPoints;
-    }
-
-    public long getAppliedPoints() {
-        return appliedPoints;
-    }
-
-    public long getBalanceAfter() {
-        return balanceAfter;
+    public long getPoints() {
+        return points;
     }
 
     public double getRawLogScore() {

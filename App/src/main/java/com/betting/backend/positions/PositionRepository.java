@@ -18,6 +18,17 @@ public interface PositionRepository extends JpaRepository<Position, Long> {
 
 @Lock(LockModeType.PESSIMISTIC_WRITE)
 Optional<Position> findByUser_IdAndOutcomeId(Long userId, UUID outcomeId);
+       @Query("""
+              select position
+              from Position position
+              join fetch position.user
+              join fetch position.outcome outcome
+              where outcome.market.id = :marketId
+              order by position.user.id, position.id
+              """)
+       List<Position> findAllForRankAllocation(
+              @Param("marketId") UUID marketId
+       );
 
     @Query(value = "SELECT p FROM Position p " +
                    "LEFT JOIN FETCH p.outcome o " +

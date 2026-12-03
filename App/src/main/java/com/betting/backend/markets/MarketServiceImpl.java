@@ -19,23 +19,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.betting.backend.positions.PositionRepository;
 import com.betting.backend.positions.PositionService;
 import com.betting.backend.positions.PositionStatus;
+import com.betting.backend.ranking.service.RankService;
 
 @Service
 public class MarketServiceImpl implements MarketService{
     private final MarketRepository marketRepository;
-    private final OutcomeRepository outcomeRepository;
     private final PositionService positionService;
     private final PositionRepository positionRepository;
+    private final RankService rankService;
     private final TransactionTemplate transactionTemplate;
     public MarketServiceImpl(MarketRepository marketRepository,
-                            OutcomeRepository outcomeRepository,
                             PositionService positionService,
                             PositionRepository positionRepository,
+                            RankService rankService,
                             PlatformTransactionManager transactionManager){
         this.marketRepository = marketRepository;
-        this.outcomeRepository = outcomeRepository;
         this.positionService = positionService;
         this.positionRepository = positionRepository;
+        this.rankService = rankService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.transactionTemplate.setPropagationBehavior(TransactionTemplate.PROPAGATION_REQUIRES_NEW);
     }
@@ -321,9 +322,9 @@ public class MarketServiceImpl implements MarketService{
                     .orElseThrow(() -> new IllegalArgumentException("Market not found: " + marketId));
             long open = positionRepository.countByOutcome_Market_IdAndStatus(marketId, PositionStatus.OPEN);
             if (open == 0 && market.getStatus() != MarketStatus.RESOLVED) {
+                rankService.allocatePoints(marketId, winningOutcomeId);
                 market.setStatus(MarketStatus.RESOLVED);
                 marketRepository.save(market);
-                //rankService.allocatePoints(marketId, winningOutcomeId);
             }
             return open;
         });

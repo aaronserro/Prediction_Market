@@ -16,15 +16,16 @@ import org.springframework.transaction.PlatformTransactionManager;
 import com.betting.backend.markets.dto.UpdateMarketRequest;
 import com.betting.backend.positions.PositionRepository;
 import com.betting.backend.positions.PositionService;
+import com.betting.backend.ranking.service.RankService;
 
 class MarketUpdateGuardTest {
 
     private final MarketRepository markets = mock(MarketRepository.class);
     private final MarketServiceImpl service = new MarketServiceImpl(
             markets,
-            mock(OutcomeRepository.class),
             mock(PositionService.class),
             mock(PositionRepository.class),
+            mock(RankService.class),
             mock(PlatformTransactionManager.class));
 
     @Test
