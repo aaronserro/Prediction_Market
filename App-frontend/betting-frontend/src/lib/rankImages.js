@@ -48,5 +48,5 @@ export function rankProgress(points = 0) {
   if (i === RANK_KEYS.length - 1) return { have: points, need: points, pct: 100, isMax: true };
   const floor = RANK_FLOORS[i];
   const ceil = RANK_FLOORS[i + 1];
-  return { have: points - floor, need: ceil - floor, pct: Math.min(100, ((points - floor) / (ceil - floor)) * 100), isMax: false };
+  return { have: points - floor, need: ceil - floor, pct: Math.max(0, Math.min(100, ((points - floor) / (ceil - floor)) * 100)), isMax: false };
 }

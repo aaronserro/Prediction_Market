@@ -65,7 +65,7 @@ function RankCard({ rank }) {
     <div className={`${card} flex-[1_1_300px] min-w-0 p-[22px] flex flex-col gap-[18px]`}>
       <div className="flex items-center justify-between">
         <span className="text-[13px] text-mu">Your rank</span>
-        <span className="text-[13px] font-medium text-mu">Rank progress</span>
+        <Link to="/leaderboard" className="text-[13px] font-medium text-pr hover:text-prh">Leaderboard →</Link>
       </div>
       <div className="flex items-center gap-[18px]">
         <img src={rankImages[key]} alt={formatRank(key)} className="w-[72px] block flex-none" />

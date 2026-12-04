@@ -21,6 +21,7 @@ import { useAuth } from './auth/AuthContext.jsx';
 import MarketDetail from './pages/MarketDetail.jsx';
 import BlogPage from './pages/BlogPage.jsx';
 import BlogPost from './pages/BlogPost.jsx';
+import Leaderboard from './pages/Leaderboard.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
 import { WalletProvider } from './lib/wallet.jsx';
 
@@ -63,6 +64,7 @@ export default function App() {
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/portfolio" element={<ProtectedRoute><PortfolioPage /></ProtectedRoute>} />
+          <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/fund-requests" element={<AdminRoute><AdminFundRequests /></AdminRoute>} />
           <Route path="/admin/create-user" element={<AdminRoute><AdminCreateUser /></AdminRoute>} />

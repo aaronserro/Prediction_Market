@@ -10,6 +10,7 @@ const LINKS = [
   { to: "/dashboard", label: "Dashboard" },
   { to: "/markets", label: "Markets" },
   { to: "/portfolio", label: "Portfolio" },
+  { to: "/leaderboard", label: "Leaderboard" },
   { to: "/blog", label: "Blog" },
 ];
 
