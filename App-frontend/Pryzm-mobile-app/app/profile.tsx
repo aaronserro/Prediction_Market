@@ -1,13 +1,24 @@
 import { router } from "expo-router";
+import { useEffect } from "react";
 import { ScrollView, View } from "react-native";
 import { RankBadge, XpBar } from "../src/components/graphics";
-import { ApiFailure, Avatar, Card, DataUnavailable, HeaderIconButton, LoadingState, PageScreen, Txt } from "../src/components/ui";
-import { rankLabel, rankProgress } from "../src/data/pryzm";
+import { ApiFailure, Avatar, Button, Card, DataUnavailable, EmptyState, HeaderIconButton, LoadingState, PageScreen, Txt } from "../src/components/ui";
+import { fmt, rankLabel, rankProgress } from "../src/data/pryzm";
 import { myRank } from "../src/lib/market";
+import { formatApiDate } from "../src/services/api/mobileData";
 import { useStore } from "../src/store/AppStore";
 
 export default function Profile() {
-  const { c, user, ranks, fixtureDataEnabled, session, sessionState, loadError, restoreSession } = useStore();
+  const {
+    c, user, ranks, fixtureDataEnabled, session, sessionState, loadError, restoreSession,
+    myRank: apiRank, rankState, loadMyRank,
+    userAwards, userAwardsPage, loadUserAwards, loadNextUserAwards,
+  } = useStore();
+
+  useEffect(() => {
+    if (fixtureDataEnabled || session?.userId === null || session?.userId === undefined) return;
+    Promise.all([loadMyRank(), loadUserAwards(session.userId, 0)]).catch(() => {});
+  }, [fixtureDataEnabled, loadMyRank, loadUserAwards, session?.userId]);
 
   if (!fixtureDataEnabled) {
     if (sessionState === "loading") {
@@ -41,7 +52,78 @@ export default function Profile() {
               <Txt s={14} style={{ flex: 1, textAlign: "right" }}>{session.roles.join(", ") || "Unavailable"}</Txt>
             </View>
           </Card>
-          <DataUnavailable title="Rank details are not available" message="The current user API does not provide rankings, statistics, email, or membership dates." />
+          {rankState.state === "loading" && !apiRank ? <LoadingState label="Loading rank…" /> : null}
+          {rankState.state === "error" && !apiRank ? (
+            <ApiFailure message={rankState.error ?? "Rank details could not be loaded."} retry={() => { loadMyRank().catch(() => {}); }} />
+          ) : null}
+          {apiRank ? (() => {
+            const progress = rankProgress(apiRank.overallPoints);
+            const rankKey = ranks[progress.i];
+            return (
+              <Card style={{ padding: 18, gap: 16 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Txt s={13} c={c.mu}>Your rank</Txt>
+                  <Txt s={13} w={500} c={c.pr} onPress={() => router.push("/leaderboard")}>Leaderboard →</Txt>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                  <RankBadge rank={rankKey} width={72} />
+                  <View style={{ flex: 1 }}>
+                    <Txt s={24} w={650} ls={-0.03}>{rankLabel(rankKey)}</Txt>
+                    <Txt s={13} c={c.mu} style={{ marginTop: 2 }}>{apiRank.resolvedMarketsCount} markets resolved</Txt>
+                    <Txt s={18} w={650} mono style={{ marginTop: 5 }}>{fmt(apiRank.overallPoints)} points</Txt>
+                  </View>
+                </View>
+                <View>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 7 }}>
+                    <Txt s={12.5} c={c.mu}>{progress.isMax ? "Highest rank reached" : `Progress to ${rankLabel(ranks[Math.min(progress.i + 1, ranks.length - 1)])}`}</Txt>
+                    <Txt s={12.5} mono c={c.tx2}>{progress.isMax ? "Max" : `${fmt(apiRank.overallPoints)} / ${fmt(progress.next)}`}</Txt>
+                  </View>
+                  <XpBar pct={progress.pct} h={8} track={c.sf2} from={c.pr} to={c.am} />
+                </View>
+                {apiRank.updatedAt ? <Txt s={11.5} c={c.mu}>Updated {formatApiDate(apiRank.updatedAt)}</Txt> : null}
+              </Card>
+            );
+          })() : null}
+
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+            <Txt s={14} w={600}>Rank history</Txt>
+            <Txt s={12.5} c={c.mu}>{userAwardsPage.totalElements} awards</Txt>
+          </View>
+          {userAwardsPage.state === "loading" && userAwards.length === 0 ? <LoadingState label="Loading rank history…" /> : null}
+          {userAwardsPage.state === "error" && userAwards.length === 0 ? (
+            <ApiFailure
+              message={userAwardsPage.error ?? "Rank history could not be loaded."}
+              retry={() => { if (session.userId !== null) loadUserAwards(session.userId, 0).catch(() => {}); }}
+            />
+          ) : null}
+          {userAwardsPage.state === "ready" && userAwards.length === 0 ? (
+            <EmptyState title="No rank history yet" message="Points will appear here after a market you participated in resolves." />
+          ) : null}
+          {userAwards.length > 0 ? (
+            <Card style={{ overflow: "hidden" }}>
+              {userAwards.map((award) => (
+                <View key={`${award.marketId}:${award.userId}`} style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Txt s={14} w={550} numberOfLines={2}>{award.marketTitle}</Txt>
+                    <Txt s={11.5} c={c.mu} style={{ marginTop: 3 }}>{formatApiDate(award.createdAt)}</Txt>
+                  </View>
+                  <Txt s={15} w={650} mono c={award.points >= 0 ? c.yes : c.no}>{award.points >= 0 ? "+" : ""}{fmt(award.points)}</Txt>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+          {userAwardsPage.hasNext ? (
+            <Button
+              label={userAwardsPage.state === "loading" ? "Loading…" : "Load more"}
+              onPress={() => { loadNextUserAwards().catch(() => {}); }}
+              disabled={userAwardsPage.state === "loading"}
+              bg={c.sf}
+              color={c.tx}
+              border={c.bd}
+              h={44}
+              s={14}
+            />
+          ) : null}
         </ScrollView>
       </PageScreen>
     );

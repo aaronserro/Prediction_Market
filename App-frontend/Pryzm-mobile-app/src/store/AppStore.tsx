@@ -15,19 +15,23 @@ import { MarketPriceMap, mergePage } from "../services/api/mobileData";
 import { marketService } from "../services/api/marketService";
 import { newsService } from "../services/api/newsService";
 import { portfolioService } from "../services/api/portfolioService";
+import { rankService } from "../services/api/rankService";
 import { tradeService } from "../services/api/tradeService";
 import { walletService } from "../services/api/walletService";
 import { Palette, palettes, ThemeName } from "../theme";
 import type {
   FundRequestCreateRequest,
   FundRequestResponse,
+  LeaderboardEntryResponse,
   MarketCategory,
+  MarketAwardResponse,
   MarketResponse,
   MarketStatus,
   MeResponse,
   NewsArticle,
   PageLoadState,
   PositionResponse,
+  RankResponse,
   TradeRequest,
   TradeResponse,
   TransactionResponse,
@@ -132,6 +136,9 @@ function useStoreValue() {
   const [wallet, setWallet] = useState<WalletResponse | null>(null);
   const [apiTransactions, setApiTransactions] = useState<TransactionResponse[]>([]);
   const [fundRequests, setFundRequests] = useState<FundRequestResponse[]>([]);
+  const [myRank, setMyRank] = useState<RankResponse | null>(null);
+  const [leaderboardEntries, setLeaderboardEntries] = useState<LeaderboardEntryResponse[]>([]);
+  const [userAwards, setUserAwards] = useState<MarketAwardResponse[]>([]);
   const [tradesByMarket, setTradesByMarket] = useState<Record<string, TradeResponse[]>>({});
   const [newsByCategory, setNewsByCategory] = useState<Partial<Record<MarketCategory, NewsArticle[]>>>({});
   const [marketQueries, setMarketQueries] = useState<Partial<Record<MarketQueryKey, MarketQueryState>>>({});
@@ -140,6 +147,9 @@ function useStoreValue() {
   const [positionsPage, setPositionsPage] = useState<PageState>(EMPTY_PAGE);
   const [transactionsPage, setTransactionsPage] = useState<PageState>(EMPTY_PAGE);
   const [fundRequestsPage, setFundRequestsPage] = useState<PageState>(EMPTY_PAGE);
+  const [rankState, setRankState] = useState<{ state: PageLoadState; error: string | null }>({ state: "idle", error: null });
+  const [leaderboardPage, setLeaderboardPage] = useState<PageState>({ ...EMPTY_PAGE, size: 50 });
+  const [userAwardsPage, setUserAwardsPage] = useState<PageState>(EMPTY_PAGE);
   const [tradePages, setTradePages] = useState<Record<string, PageState>>({});
   const [newsStates, setNewsStates] = useState<Partial<Record<MarketCategory, PageLoadState>>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -249,6 +259,61 @@ function useStoreValue() {
       throw error;
     }
   }, [fixtureDataEnabled, requireUserId]);
+
+  const loadMyRank = useCallback(async (): Promise<RankResponse | null> => {
+    if (fixtureDataEnabled) return null;
+    setRankState({ state: "loading", error: null });
+    try {
+      const result = await rankService.me();
+      setMyRank(result);
+      setRankState({ state: "ready", error: null });
+      return result;
+    } catch (error) {
+      const message = apiErrorMessage(error);
+      setRankState({ state: "error", error: message });
+      throw error;
+    }
+  }, [fixtureDataEnabled]);
+
+  const loadLeaderboard = useCallback(async (pageNumber = 0): Promise<LeaderboardEntryResponse[]> => {
+    if (fixtureDataEnabled) return [];
+    setLeaderboardPage((current) => ({ ...current, state: "loading", error: null }));
+    try {
+      const page = await rankService.leaderboard(pageNumber, 50);
+      setLeaderboardEntries((current) => mergePage(current, page));
+      setLeaderboardPage({ page: page.page, size: page.size, totalElements: page.totalElements, hasNext: page.hasNext, state: "ready", error: null });
+      return page.items;
+    } catch (error) {
+      const message = apiErrorMessage(error);
+      setLeaderboardPage((current) => ({ ...current, state: "error", error: message }));
+      throw error;
+    }
+  }, [fixtureDataEnabled]);
+
+  const loadNextLeaderboard = useCallback(async (): Promise<void> => {
+    if (!leaderboardPage.hasNext || leaderboardPage.state === "loading") return;
+    await loadLeaderboard(leaderboardPage.page + 1);
+  }, [leaderboardPage, loadLeaderboard]);
+
+  const loadUserAwards = useCallback(async (userId: number, pageNumber = 0): Promise<MarketAwardResponse[]> => {
+    if (fixtureDataEnabled) return [];
+    setUserAwardsPage((current) => ({ ...current, state: "loading", error: null }));
+    try {
+      const page = await rankService.userAwards(userId, pageNumber, 20);
+      setUserAwards((current) => mergePage(current, page));
+      setUserAwardsPage({ page: page.page, size: page.size, totalElements: page.totalElements, hasNext: page.hasNext, state: "ready", error: null });
+      return page.items;
+    } catch (error) {
+      const message = apiErrorMessage(error);
+      setUserAwardsPage((current) => ({ ...current, state: "error", error: message }));
+      throw error;
+    }
+  }, [fixtureDataEnabled]);
+
+  const loadNextUserAwards = useCallback(async (): Promise<void> => {
+    if (!userAwardsPage.hasNext || userAwardsPage.state === "loading") return;
+    await loadUserAwards(requireUserId(), userAwardsPage.page + 1);
+  }, [loadUserAwards, requireUserId, userAwardsPage]);
 
   const loadMarketPage = useCallback(async (
     key: MarketQueryKey,
@@ -501,10 +566,16 @@ function useStoreValue() {
       setWallet(null);
       setApiTransactions([]);
       setFundRequests([]);
+      setMyRank(null);
+      setLeaderboardEntries([]);
+      setUserAwards([]);
       setTradesByMarket({});
       setNewsByCategory({});
       setMarketQueries({});
       setMarketPriceStates({});
+      setRankState({ state: "idle", error: null });
+      setLeaderboardPage({ ...EMPTY_PAGE, size: 50 });
+      setUserAwardsPage(EMPTY_PAGE);
       setLoadError(null);
       setSheet(null);
       setApiSheet(null);
@@ -522,12 +593,14 @@ function useStoreValue() {
     openSheet, toggleWatch, confirmTrade, submitRequest, signOut,
     session, sessionState, restoreSession, refreshAccountData,
     apiMarkets, apiPrices, apiPositions, wallet, apiTransactions, fundRequests,
+    myRank, rankState, leaderboardEntries, leaderboardPage, userAwards, userAwardsPage,
     marketQueries, marketPriceStates,
     tradesByMarket, newsByCategory, marketsPage, positionsPage, transactionsPage,
     fundRequestsPage, tradePages, newsStates, loadError,
     loadAllMarkets, loadMarketsByStatus, loadMarketsByCategory, loadNextMarketQuery, loadMarket,
     loadMarketPrices, loadQuote, loadMarketTrades, loadNews,
     loadNextPositions, loadNextTransactions, loadNextFundRequests,
+    loadMyRank, loadLeaderboard, loadNextLeaderboard, loadUserAwards, loadNextUserAwards,
     submitTrade, submitWithdrawal, submitTransfer, submitFundRequest,
     apiSheet, setApiSheet,
     posValue, pl: posValue - posCost, total: bal + posValue, unread: notifs.filter((n) => n.unread).length,

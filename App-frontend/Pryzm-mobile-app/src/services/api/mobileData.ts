@@ -72,6 +72,12 @@ function entityKey(value: unknown, index: number): string {
   if (entity.marketId !== undefined && entity.outcomeId !== undefined) {
     return `position:${String(entity.marketId)}:${String(entity.outcomeId)}`;
   }
+  if (entity.position !== undefined && entity.userId !== undefined) {
+    return `rank:${String(entity.position)}:${String(entity.userId)}`;
+  }
+  if (entity.marketId !== undefined && entity.userId !== undefined) {
+    return `rank-award:${String(entity.marketId)}:${String(entity.userId)}`;
+  }
   return `json:${JSON.stringify(value)}`;
 }
 

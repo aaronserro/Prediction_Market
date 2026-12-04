@@ -247,3 +247,30 @@ export type NewsResponse = {
 };
 
 export type PageLoadState = "idle" | "loading" | "ready" | "error";
+
+export type RankResponse = {
+  userId: number;
+  username: string;
+  overallPoints: number;
+  resolvedMarketsCount: number;
+  updatedAt: string | null;
+};
+
+export type LeaderboardEntryResponse = {
+  position: number;
+  userId: number;
+  username: string;
+  overallPoints: number;
+  resolvedMarketsCount: number;
+};
+
+export type MarketAwardResponse = {
+  marketId: string;
+  marketTitle: string;
+  userId: number;
+  username: string;
+  points: number;
+  rawLogScore: number;
+  formulaVersion: string;
+  createdAt: string;
+};

@@ -98,7 +98,7 @@ export const rankProgress = (pts: number) => {
   const i = rankIndex(pts), t = TIERS[i];
   return t[1] === null
     ? { pct: 100, next: t[0], isMax: true, i }
-    : { pct: Math.min(((pts - t[0]) / (t[1] - t[0])) * 100, 100), next: t[1], isMax: false, i };
+    : { pct: Math.max(0, Math.min(((pts - t[0]) / (t[1] - t[0])) * 100, 100)), next: t[1], isMax: false, i };
 };
 export const rankLabel = (k: RankKey) => {
   const [a, b] = k.split("_");
