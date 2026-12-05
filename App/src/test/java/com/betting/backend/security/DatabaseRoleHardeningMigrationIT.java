@@ -57,6 +57,8 @@ class DatabaseRoleHardeningMigrationIT {
             transferPublicApplicationOwnership(statement);
         }
 
+        insertLegacyPositionFixture();
+
         Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), MIGRATION_ROLE, MIGRATION_PASSWORD)
                 .placeholders(java.util.Map.of("runtimeRole", RUNTIME_ROLE))
@@ -64,6 +66,35 @@ class DatabaseRoleHardeningMigrationIT {
                 .migrate();
 
         insertRetainedFixtures();
+    }
+
+    @Test
+    void legacyPositionMarketMetadataIsBackfilledAndRequired() throws SQLException {
+        try (Connection connection = adminConnection(); Statement statement = connection.createStatement()) {
+            assertThat(singleString(statement, """
+                    SELECT market_id::text FROM positions WHERE id = 900
+                    """)).isEqualTo("00000000-0000-0000-0000-000000000011");
+            assertThat(singleString(statement, """
+                    SELECT market_name FROM positions WHERE id = 900
+                    """)).isEqualTo("Legacy position market");
+
+            assertThatThrownBy(() -> statement.executeUpdate("""
+                    INSERT INTO positions
+                        (id, user_id, outcome_id, status, quantity,
+                         cost_basis_cents, realized_pnl)
+                    VALUES (
+                        901,
+                        900,
+                        '00000000-0000-0000-0000-000000000012',
+                        'OPEN',
+                        1,
+                        50,
+                        0
+                    )
+                    """))
+                    .isInstanceOf(SQLException.class)
+                    .hasMessageContaining("market_id");
+        }
     }
 
     @Test
@@ -302,6 +333,48 @@ class DatabaseRoleHardeningMigrationIT {
         statement.execute("GRANT USAGE, CREATE ON SCHEMA public TO " + MIGRATION_ROLE);
     }
 
+    private static void insertLegacyPositionFixture() throws SQLException {
+        try (Connection connection = migrationConnection();
+                Statement statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO users
+                        (id, username, email, password_hash, account_enabled, token_version)
+                    VALUES
+                        (900, 'legacy-position-user', 'legacy-position@example.com',
+                         'hash', true, 0)
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO markets (id, title)
+                    VALUES (
+                        '00000000-0000-0000-0000-000000000011',
+                        'Legacy position market'
+                    )
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO outcomes (id, market_id, total_outstanding)
+                    VALUES (
+                        '00000000-0000-0000-0000-000000000012',
+                        '00000000-0000-0000-0000-000000000011',
+                        1
+                    )
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO positions
+                        (id, user_id, outcome_id, status, quantity,
+                         cost_basis_cents, realized_pnl)
+                    VALUES (
+                        900,
+                        900,
+                        '00000000-0000-0000-0000-000000000012',
+                        'OPEN',
+                        1,
+                        50,
+                        0
+                    )
+                    """);
+        }
+    }
+
     private static void insertRetainedFixtures() throws SQLException {
         try (Connection connection = migrationConnection();
                 Statement statement = connection.createStatement()) {
@@ -343,10 +416,20 @@ class DatabaseRoleHardeningMigrationIT {
                     """);
             statement.executeUpdate("""
                     INSERT INTO positions
-                    (id, user_id, outcome_id, status, quantity, cost_basis_cents, realized_pnl)
-                    VALUES (800, 300, '00000000-0000-0000-0000-000000000002',
-                        'OPEN', 1, 100, 0)
-                    """);
+                        (id, user_id, outcome_id, status, quantity, cost_basis_cents,
+                        realized_pnl, market_id, market_name)
+                    VALUES (
+                        800,
+                        300,
+                        '00000000-0000-0000-0000-000000000002',
+                        'OPEN',
+                        1,
+                        100,
+                        0,
+                        '00000000-0000-0000-0000-000000000001',
+                        'Retained market'
+                    )
+                                        """);
             statement.executeUpdate("""
                     INSERT INTO audit_events
                     (id, occurred_at, actor_user_id, action, target_type, target_id,

@@ -96,13 +96,13 @@ class MarketControllerRateLimitTest {
     @Test
     void allowedCreationChecksLimitBeforeMutation() {
         MarketCreateRequest request = new MarketCreateRequest();
-        when(marketService.createMarket(request)).thenReturn(new MarketResponse());
+        when(marketService.createMarket(99L, request)).thenReturn(new MarketResponse());
 
         controller.createMarket(request, admin);
 
         InOrder order = inOrder(rateLimiter, marketService);
         order.verify(rateLimiter).checkMarketWrite(99L);
-        order.verify(marketService).createMarket(request);
+        order.verify(marketService).createMarket(99L, request);
         verify(auditService).success(99L, "MARKET_CREATE", "MARKET", null);
     }
 

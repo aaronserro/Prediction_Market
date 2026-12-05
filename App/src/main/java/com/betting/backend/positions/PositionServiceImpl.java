@@ -12,7 +12,6 @@ import com.betting.backend.markets.OutcomeRepository;
 import com.betting.backend.trades.TradeLimits;
 import com.betting.backend.user.User;
 
-import jakarta.annotation.PostConstruct;
 
 /**
  * Implements PositionService using your PositionRepository method names:
@@ -130,42 +129,6 @@ public class PositionServiceImpl implements PositionService {
         }
         return failures;
     }
-
-    /**
-     * Migrate existing positions to populate marketId and marketName.
-     * This runs once on application startup to fix positions created before these fields were added.
-     */
-    @PostConstruct
-    @Transactional
-    public void migrateExistingPositions() {
-        try {
-            // Use query that eagerly fetches outcomes and markets to avoid lazy loading
-            var allPositions = positionRepository.findAllWithMarket();
-            int updated = 0;
-
-            for (Position position : allPositions) {
-                // Skip if already populated
-                if (position.getMarketId() != null && position.getMarketName() != null) {
-                    continue;
-                }
-
-                // Now we can safely access the market since it was fetched eagerly
-                if (position.getOutcome() != null && position.getOutcome().getMarket() != null) {
-                    position.setMarketId(position.getOutcome().getMarket().getId());
-                    position.setMarketName(position.getOutcome().getMarket().getTitle());
-                    positionRepository.save(position);
-                    updated++;
-                }
-            }
-
-            if (updated > 0) {
-                log.info("Position migration completed count={}", updated);
-            }
-        } catch (Exception e) {
-            log.error("Position migration failed", e);
-        }
-    }
-
     private static void validateNonNegativePrice(long totalCostCents) {
         if (totalCostCents < 0) throw new IllegalArgumentException("totalCostCents must be >= 0");
     }

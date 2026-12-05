@@ -37,10 +37,6 @@ Optional<Position> findByUser_IdAndOutcomeId(Long userId, UUID outcomeId);
            countQuery = "SELECT COUNT(p) FROM Position p WHERE p.user.id = :userId")
     Page<Position> findAllByUser_IdWithMarket(@Param("userId") Long userId, Pageable pageable);
 
-    @Query("SELECT p FROM Position p " +
-           "LEFT JOIN FETCH p.outcome o " +
-           "LEFT JOIN FETCH o.market")
-    List<Position> findAllWithMarket();
 
     List<Position> findAllByUser_Id(Long userId);
     List<Position> findByOutcome_Market_IdAndStatus(UUID marketId, PositionStatus status);

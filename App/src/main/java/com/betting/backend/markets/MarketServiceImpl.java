@@ -42,7 +42,7 @@ public class MarketServiceImpl implements MarketService{
     }
     @Override
     @Transactional
-    public MarketResponse createMarket(MarketCreateRequest request){
+    public MarketResponse createMarket(long actorUserId, MarketCreateRequest request){
         if (request == null) {
             throw new IllegalArgumentException("Request cannot be null");
         }
@@ -76,16 +76,20 @@ public class MarketServiceImpl implements MarketService{
             throw new IllegalArgumentException("Outcome labels cannot be null or blank");
         }
 
-        Market market = new Market();
-        market.setCreatorId(2L);//hardcoded creator Id
+        Market market = createMarketCommand(actorUserId, request);
+        Market saved = marketRepository.save(market);
+        return toResponse(saved);
+    }
 
+    private Market createMarketCommand(long actorUserId, MarketCreateRequest request) {
+        Market market = new Market();
+        market.setCreatorId(actorUserId);
         market.setTitle(request.getTitle());
         market.setDescription(request.getDescription());
         market.setResolutionSource(request.getResolutionSource());
         market.setStartDate(request.getStartDate());
         market.setEndDate(request.getEndDate());
-        MarketCategory categoryEnum = MarketCategory.valueOf(request.getCategory().toUpperCase());
-        market.setCategory(categoryEnum);
+        market.setCategory(MarketCategory.valueOf(request.getCategory().toUpperCase()));
 
         LocalDateTime now = LocalDateTime.now();
         if (now.isBefore(request.getStartDate())) {
@@ -95,18 +99,15 @@ public class MarketServiceImpl implements MarketService{
         } else {
             market.setStatus(MarketStatus.ACTIVE);
         }
+
         request.getOutcomes().forEach(label -> {
             Outcome outcome = new Outcome();
             outcome.setLabel(label);
-            market.addOutcome(outcome);   // sets both sides of relationship
+            market.addOutcome(outcome);
         });
-        Market saved = marketRepository.save(market);
-        return toResponse(saved);
-
-
-
-
+        return market;
     }
+
     private MarketResponse toResponse(Market market) {
         MarketResponse resp = new MarketResponse();
         resp.setId(market.getId());

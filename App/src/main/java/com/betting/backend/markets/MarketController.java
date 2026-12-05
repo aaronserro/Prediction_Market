@@ -57,7 +57,7 @@ public class MarketController {
             @AuthenticationPrincipal User admin
     ) {
         rateLimiter.checkMarketWrite(admin.getId());
-        MarketResponse response = marketService.createMarket(request);
+        MarketResponse response = marketService.createMarket(admin.getId(), request);
         auditService.success(admin.getId(), "MARKET_CREATE", "MARKET",
             response.getId() != null ? response.getId().toString() : null);
         return ResponseEntity.status(HttpStatus.CREATED)

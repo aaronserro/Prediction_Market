@@ -13,7 +13,7 @@ import com.betting.backend.markets.dto.UpdateMarketRequest;
 @Service
 public interface MarketService {
 
-    MarketResponse createMarket(MarketCreateRequest request);
+    MarketResponse createMarket(long actorUserId, MarketCreateRequest request);
 
     MarketResponse getMarketById(UUID marketId);
 
