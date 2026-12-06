@@ -34,3 +34,5 @@ build/
 
 ### Local secrets ###
 local-secrets.properties
+### PostgreSQL backups ###
+*.dump
