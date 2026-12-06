@@ -39,4 +39,7 @@ jobs:
           docker info
 
       - name: Verify unit and migration integration tests
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+          TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
         run: ./mvnw --batch-mode --no-transfer-progress verify
