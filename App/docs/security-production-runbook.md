@@ -25,52 +25,94 @@ Set these values in the Render service and never commit them:
 operations fail closed when Redis is unavailable. Mail and news credentials are optional while
 their integrations are disabled.
 
-## Before the first Flyway deployment
+## Schema bootstrap and upgrade paths
 
-1. Disable writes or place the service in maintenance mode.
-2. Take a Render PostgreSQL backup and verify its timestamp and retention.
-3. Restore that backup into an isolated PostgreSQL instance with no production network access.
-4. Inventory every row where `account_enabled=false`. Confirm that V2 may replace its
-  username, email, and password, clear its roles and MFA credential, increment its token
-  version, and retain its durable user ID and financial history.
-5. Run these duplicate checks. Each query must return zero rows:
+Flyway automatic baselining is disabled. A non-empty schema without `flyway_schema_history`
+must fail closed and requires an approved adoption procedure; never enable
+`baseline-on-migrate` to bypass that failure.
 
-   - `select lower(trim(username)), count(*) from users group by 1 having count(*) > 1;`
-   - `select lower(trim(email)), count(*) from users group by 1 having count(*) > 1;`
-   - `select id from users where username is null or trim(username) = '' or email is null or trim(email) = '';`
+- **New empty database:** Flyway selects `B7__complete_schema.sql` as a baseline migration,
+  creates the complete V1–V7 schema, records version 7 with type `SQL_BASELINE`, and then runs
+  V8 and every later versioned migration.
+- **Managed database already at V1–V7:** Flyway ignores B7 and applies V8 and later migrations
+  normally. Preserve the existing history exactly, including databases originally baselined at
+  version 4; do not fabricate V1–V4 history rows.
+- **Unmanaged non-empty database:** stop. Take a backup, inventory ownership and schema drift,
+  and obtain a reviewed migration/adoption plan. Do not edit `flyway_schema_history` manually.
 
-6. Record row counts for users, wallets, wallet ledger entries, trades, positions, fund
-  requests, and audit events.
-7. Provision distinct migration-owner and runtime LOGIN roles with independent credentials.
-  Neither role may be `SUPERUSER`, `CREATEDB`, `CREATEROLE`, or `BYPASSRLS`; the runtime role
-  must own no schemas, tables, sequences, functions, or triggers.
-8. Transfer ownership of the public application schema, its tables and sequences, and its
-  trigger functions to the migration role. Do this before V4; V4 intentionally fails if the
-  migration connection does not own those objects.
-9. Start the candidate image against the sanitized restore with the production profile.
-  Hikari must connect with `SPRING_DATASOURCE_USERNAME`, while Flyway connects separately with
-  `SPRING_FLYWAY_USER`. Flyway baselines at version `0`, runs V1 through V4, and
-  Hibernate then validates the schema through the runtime connection.
-10. Verify `flyway_schema_history` contains successful versions `1` through `4`,
-  `users_deactivation_state_ck`, financial checks, deletion guards, immutable-history guards,
-  and all `*_no_truncate` triggers exist.
-11. Reconcile every recorded row count. Verify legacy disabled users are tombstoned and have
-  no roles or MFA credential, while their financial and audit records remain linked to the
-  same user IDs.
-12. Resolve duplicate or missing identity values through an approved data-repair script and
-   repeat the rehearsal. Never delete or merge accounts automatically.
+For a new database, provision distinct migration and runtime LOGIN roles with independent
+credentials before first startup. Neither role may have `SUPERUSER`, `CREATEDB`, `CREATEROLE`,
+`REPLICATION`, or `BYPASSRLS`. The migration role must own the application schema (or have
+`USAGE` and `CREATE` during initial bootstrap). The runtime role must own no schema object.
+B7 validates these conditions and grants only the runtime table, sequence, and function access
+needed by the application.
 
-Do not deploy `V1` directly to the only copy of production data. A fresh empty database is not bootstrapped by this migration; it upgrades the existing Hibernate-created schema.
+## Sanitized restore rehearsal
+
+Perform this procedure before every production migration and disaster-recovery change:
+
+1. Disable production writes long enough to take a consistent PostgreSQL backup. Record its
+  identifier, timestamp, PostgreSQL version, image digest, and current Flyway history.
+2. Restore into an isolated PostgreSQL instance with no production ingress or third-party
+  integrations. Apply the approved sanitization procedure before granting developer access;
+  retain IDs, relationships, statuses, amounts, dates, and duplicate patterns needed to test
+  constraints while replacing personal data and secrets.
+3. Provision the same migration/runtime role split used in production. Transfer existing
+  application schema, table, sequence, and trigger-function ownership to the migration role.
+4. Record row counts and financial control totals for users, wallets, wallet transactions,
+  trades, positions, fund requests, markets, outcomes, and audit events.
+5. Before V8, audit duplicate `(user_id, outcome_id)` positions; zero wallet deltas; negative
+  ledger balances; non-positive fund requests; inconsistent fund-request processing state;
+  missing idempotency keys; invalid market dates/liquidity; duplicate normalized outcome
+  labels; invalid winning outcomes; and invalid settled-position quantities.
+6. Review V8's only automatic legacy repairs: a null/blank fund-request key becomes
+  `legacy-fund-request-<id>`, and an equal market start/end advances the end by one second.
+  Other ambiguous invalid data causes migration failure and requires an approved repair.
+7. Start the candidate image with the production profile. Confirm Flyway connects as
+  `SPRING_FLYWAY_USER`, the connection pool connects as `SPRING_DATASOURCE_USERNAME`, Flyway
+  reaches the expected version, and Hibernate schema validation succeeds.
+8. Verify V8 created the position uniqueness/status checks, wallet delta/balance checks,
+  fund-request amount/key/state checks, market date/liquidity checks, normalized outcome-label
+  uniqueness, and same-market winning-outcome foreign key.
+9. Reconcile row counts and financial totals, inspect every repaired row, and exercise login,
+  authenticated reads, trading, funding, market resolution, and administrator deactivation.
+10. Destroy the rehearsal database and backup artifacts according to the production-data
+   handling policy. Never commit dumps, credentials, or sanitized customer extracts.
 
 ## Deployment and rollback
 
-1. Record the current image digest, database backup identifier, and migration checksum.
-2. Deploy with one instance first and inspect Flyway and Hibernate validation logs.
-3. Exercise CSRF login, a non-financial authenticated read, and an administrator-disabled login check before restoring traffic.
-4. If migration or validation fails, stop the new service. Do not edit `flyway_schema_history`.
-5. Restore the pre-migration backup to a new database, point the previous image at it, verify balances and recent ledger entries, then restore traffic.
+1. Require a successful GitHub Actions `Maven verify` job for the exact commit. The job runs
+  unit tests plus mandatory PostgreSQL Testcontainers migration tests with
+  `./mvnw --batch-mode --no-transfer-progress verify`.
+2. Enter maintenance mode, take and verify a fresh backup, and record the current image digest,
+  database backup identifier, and migration checksums.
+3. Deploy one instance first. Inspect Flyway history and Hibernate validation before restoring
+  traffic; then exercise login, an authenticated read, a financial operation, and an
+  administrator-disabled login check.
+4. If migration or validation fails, stop the candidate image. Do not repair checksums, edit
+  migration files already deployed, or edit `flyway_schema_history`.
+5. Restore the pre-migration backup into a new database, point the previous image at it, verify
+  balances and recent ledger entries, and only then restore traffic.
 
-There is intentionally no automatic down migration. Restoring the reviewed backup is the rollback path because identity constraints and append-only audit controls must not be partially removed in place.
+There is intentionally no automatic down migration. Backup restoration is the rollback path
+because financial, identity, and append-only audit constraints must not be partially removed.
+
+## Disaster recovery
+
+1. Prefer restoring the latest verified backup to a new PostgreSQL instance, never over the
+  damaged database. Recreate the migration/runtime roles and credentials first, restore as the
+  migration owner, then run the candidate image so Flyway applies migrations newer than the
+  backup.
+2. If no database backup is usable, create an empty database owned by the migration role and
+  deploy from source control. B7 plus V8 and later migrations rebuild all managed schema
+  objects, constraints, indexes, functions, triggers, and runtime grants. This recovers schema,
+  not lost business data.
+3. Confirm the runtime role owns no objects and cannot create, alter, drop, or truncate schema
+  objects. Confirm the runtime cannot read `flyway_schema_history`.
+4. Reconcile backup checksums, Flyway history, row counts, wallet balances, ledger totals, and
+  recent trades before DNS or service endpoints are switched.
+5. Preserve the failed database and logs for investigation until incident response authorizes
+  disposal.
 
 ## Key rotation and revocation
 
@@ -119,5 +161,5 @@ MFA secrets cannot be decrypted after replacing `MFA_ENCRYPTION_KEY`. Enter main
   wallets, wallet transactions, fund requests, trades, positions, and audit events is rejected
   by the statement-level history guards.
 - Confirm the container runs as UID/GID `10001`, writes temporary files only under `/tmp`, and passes its health check.
-- Generate a CycloneDX SBOM and run Maven and container vulnerability scans in CI before deployment. CI configuration belongs in the hosting repository and is not present here.
+- Generate a CycloneDX SBOM and run Maven and container vulnerability scans in CI before deployment. The repository CI workflow must remain a required branch check.
 - Rehearse backup restoration, migration, rollback, JWT revocation, MFA re-enrollment, and administrator lockout recovery before opening production traffic.
