@@ -42,4 +42,5 @@ jobs:
         env:
           DOCKER_HOST: unix:///var/run/docker.sock
           TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE: /var/run/docker.sock
+          JAVA_TOOL_OPTIONS: -Dapi.version=1.40
         run: ./mvnw --batch-mode --no-transfer-progress verify
