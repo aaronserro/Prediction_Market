@@ -83,6 +83,7 @@ class CleanBootstrapMigrationIT {
                         "--spring.flyway.password=" + MIGRATION_PASSWORD,
                         "--spring.flyway.placeholders.runtimeRole=" + RUNTIME_ROLE,
                         "--spring.flyway.baseline-on-migrate=false",
+                        "--spring.data.redis.url=redis://localhost:6379",
                         "--spring.jpa.hibernate.ddl-auto=validate",
                         "--spring.jpa.open-in-view=false");
     }
