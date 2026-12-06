@@ -254,11 +254,18 @@ class DatabaseRoleHardeningMigrationIT {
                     user_id bigint NOT NULL REFERENCES users(id), role varchar(255))
                 """);
         statement.execute("""
-                CREATE TABLE markets (id uuid PRIMARY KEY, title varchar(255) NOT NULL)
+                CREATE TABLE markets (
+                    id uuid PRIMARY KEY,
+                    title varchar(255) NOT NULL,
+                    start_date timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    end_date timestamp NOT NULL DEFAULT (CURRENT_TIMESTAMP + interval '1 day'),
+                    liquidity_b integer NOT NULL DEFAULT 100,
+                    winning_outcome_id uuid)
                 """);
         statement.execute("""
                 CREATE TABLE outcomes (
                     id uuid PRIMARY KEY, market_id uuid NOT NULL REFERENCES markets(id),
+                    label varchar(255) NOT NULL DEFAULT 'Outcome',
                     total_outstanding integer NOT NULL)
                 """);
         statement.execute("""

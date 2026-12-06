@@ -110,6 +110,16 @@ class CleanBootstrapMigrationIT {
             assertThat(result.getString("script")).isEqualTo("B7__complete_schema.sql");
             assertThat(result.getBoolean("success")).isTrue();
         }
+
+                try (Connection connection = migrationConnection(); Statement statement = connection.createStatement()) {
+                        assertThat(count(statement, """
+                                        SELECT count(*)
+                                        FROM flyway_schema_history
+                                        WHERE version = '8'
+                                            AND script = 'V8__database_invariants.sql'
+                                            AND success = true
+                                        """)).isOne();
+                }
     }
 
     @Test
@@ -140,6 +150,44 @@ class CleanBootstrapMigrationIT {
                     WHERE conname = 'admin_mfa_credentials_user_fk'
                       AND conrelid = 'public.admin_mfa_credentials'::regclass
                     """)).isOne();
+                        assertThat(strings(statement, """
+                                        SELECT conname
+                                        FROM pg_constraint
+                                        WHERE connamespace = 'public'::regnamespace
+                                            AND conname IN (
+                                                    'positions_user_outcome_uq',
+                                                    'positions_status_quantity_ck',
+                                                    'wallet_transactions_delta_nonzero_ck',
+                                                    'wallet_transactions_balance_nonnegative_ck',
+                                                    'fund_requests_amount_positive_ck',
+                                                    'fund_requests_idempotency_key_nonblank_ck',
+                                                    'fund_requests_processing_state_ck',
+                                                    'markets_date_order_ck',
+                                                    'markets_winning_outcome_fk'
+                                            )
+                                        """)).containsExactlyInAnyOrder(
+                                                        "positions_user_outcome_uq",
+                                                        "positions_status_quantity_ck",
+                                                        "wallet_transactions_delta_nonzero_ck",
+                                                        "wallet_transactions_balance_nonnegative_ck",
+                                                        "fund_requests_amount_positive_ck",
+                                                        "fund_requests_idempotency_key_nonblank_ck",
+                                                        "fund_requests_processing_state_ck",
+                                                        "markets_date_order_ck",
+                                                        "markets_winning_outcome_fk");
+                        assertThat(count(statement, """
+                                        SELECT count(*)
+                                        FROM pg_indexes
+                                        WHERE schemaname = 'public'
+                                            AND indexname = 'outcomes_market_normalized_label_uq'
+                                        """)).isOne();
+                        assertThat(singleString(statement, """
+                                        SELECT is_nullable
+                                        FROM information_schema.columns
+                                        WHERE table_schema = 'public'
+                                            AND table_name = 'fund_requests'
+                                            AND column_name = 'idempotency_key'
+                                        """)).isEqualTo("NO");
         }
     }
 
