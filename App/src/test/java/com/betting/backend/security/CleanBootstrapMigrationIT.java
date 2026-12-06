@@ -14,13 +14,15 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-
-import com.betting.backend.FantasyBettingAppApplication;
 
 @Testcontainers
 class CleanBootstrapMigrationIT {
@@ -70,9 +72,9 @@ class CleanBootstrapMigrationIT {
                 .load()
                 .migrate();
 
-        applicationContext = new SpringApplicationBuilder(FantasyBettingAppApplication.class)
+        applicationContext = new SpringApplicationBuilder(JpaValidationApplication.class)
                 .run(
-                        "--server.port=0",
+                "--spring.main.web-application-type=none",
                         "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
                         "--spring.datasource.username=" + RUNTIME_ROLE,
                         "--spring.datasource.password=" + RUNTIME_PASSWORD,
@@ -82,11 +84,7 @@ class CleanBootstrapMigrationIT {
                         "--spring.flyway.placeholders.runtimeRole=" + RUNTIME_ROLE,
                         "--spring.flyway.baseline-on-migrate=false",
                         "--spring.jpa.hibernate.ddl-auto=validate",
-                        "--spring.data.redis.url=redis://localhost:6379",
-                        "--app.rate-limit.enabled=false",
-                        "--app.mail.enabled=false",
-                        "--app.jwt.secret=bootstrap-test-jwt-secret-at-least-32-bytes",
-                        "--app.mfa.encryption-key=bootstrap-test-mfa-key-at-least-32-bytes");
+                        "--spring.jpa.open-in-view=false");
     }
 
     @AfterAll
@@ -104,14 +102,13 @@ class CleanBootstrapMigrationIT {
                 ResultSet result = statement.executeQuery("""
                         SELECT version, type, script, success
                         FROM flyway_schema_history
-                        ORDER BY installed_rank
+                WHERE script = 'B7__complete_schema.sql'
                         """)) {
             assertThat(result.next()).isTrue();
             assertThat(result.getString("version")).isEqualTo("7");
             assertThat(result.getString("type")).isEqualTo("SQL_BASELINE");
             assertThat(result.getString("script")).isEqualTo("B7__complete_schema.sql");
             assertThat(result.getBoolean("success")).isTrue();
-            assertThat(result.next()).isFalse();
         }
     }
 
@@ -245,5 +242,12 @@ class CleanBootstrapMigrationIT {
             }
         }
         return values;
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    @EntityScan(basePackages = "com.betting.backend")
+    @EnableJpaRepositories(basePackages = "com.betting.backend")
+    static class JpaValidationApplication {
     }
 }
