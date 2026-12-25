@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +21,7 @@ public class AuthSessionService {
     private final AuthSessionRepository sessions;
     private final SecurityProperties properties;
     private final Clock clock;
-
+    @Autowired
     public AuthSessionService(AuthSessionRepository sessions, SecurityProperties properties) {
         this(sessions, properties, Clock.systemUTC());
     }
