@@ -34,6 +34,7 @@ class CleanBootstrapMigrationIT {
     private static final Set<String> EXPECTED_TABLES = Set.of(
             "account_tokens",
             "admin_mfa_credentials",
+            "auth_sessions",
             "audit_events",
             "fund_requests",
             "markets",
