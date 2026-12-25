@@ -1,6 +1,9 @@
 package com.betting.backend.config;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -27,11 +30,15 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -39,10 +46,12 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.betting.backend.auth.AuthController;
 import com.betting.backend.auth.JwtUtil;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
+
 @WebMvcTest(SecurityTestController.class)
 @Import({SecurityConfig.class, CorsConfig.class, SecurityProperties.class})
 @ContextConfiguration(classes = SecurityTestController.class)
@@ -50,6 +59,9 @@ class SecurityConfigTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @MockitoBean
     private UserDetailsService userDetailsService;
@@ -220,6 +232,79 @@ class SecurityConfigTest {
         mvc.perform(get("/auth/csrf"))
                 .andExpect(status().isOk())
                 .andExpect(cookie().exists("XSRF-TOKEN"));
+    }
+
+    @Test
+    @DirtiesContext(methodMode = DirtiesContext.MethodMode.BEFORE_METHOD)
+    void csrfCookieSurvivesRepeatedCookieAuthenticatedMutations() throws Exception {
+        SecurityContextHolder.clearContext();
+        stubAuthenticatedUser("cookie-token");
+
+        MvcResult handshake = mvc.perform(get("/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn();
+        Cookie csrfCookie = responseCookie(handshake.getResponse(), "XSRF-TOKEN");
+        assertNotNull(csrfCookie,
+                "CSRF handshake must return the XSRF-TOKEN cookie; Set-Cookie="
+                        + handshake.getResponse().getHeaders(HttpHeaders.SET_COOKIE));
+        String csrfToken = objectMapper.readTree(handshake.getResponse().getContentAsString())
+                .get("token").asText();
+
+        MvcResult firstMutation = mvc.perform(post("/protected-mutation")
+                        .cookie(new Cookie("betauth", "cookie-token"), csrfCookie)
+                        .header("X-XSRF-TOKEN", csrfToken))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie csrfCookieForSecondMutation = cookieAfterResponse(
+                csrfCookie, firstMutation.getResponse());
+        boolean csrfCookieWasDeleted = csrfCookieForSecondMutation == null;
+
+        var secondMutationRequest = post("/protected-mutation")
+                .cookie(new Cookie("betauth", "cookie-token"))
+                .header("X-XSRF-TOKEN", csrfToken);
+        if (csrfCookieForSecondMutation != null) {
+            secondMutationRequest.cookie(csrfCookieForSecondMutation);
+        }
+        MvcResult secondMutation = mvc.perform(secondMutationRequest)
+                .andReturn();
+
+        assertEquals(200, secondMutation.getResponse().getStatus(),
+                "Second mutation should retain CSRF state; first response deleted XSRF-TOKEN: "
+                        + csrfCookieWasDeleted);
+        assertFalse(csrfCookieWasDeleted,
+                "First authenticated mutation must not delete the XSRF-TOKEN cookie");
+        assertNotNull(cookieAfterResponse(csrfCookieForSecondMutation,
+                secondMutation.getResponse()),
+            "Second authenticated mutation must not delete the XSRF-TOKEN cookie");
+    }
+
+    private static Cookie cookieAfterResponse(Cookie priorCookie,
+                                              MockHttpServletResponse response) {
+        Cookie responseCookie = responseCookie(response, "XSRF-TOKEN");
+        if (responseCookie == null) {
+            return priorCookie;
+        }
+        return responseCookie.getMaxAge() == 0 ? null : responseCookie;
+    }
+
+    private static Cookie responseCookie(MockHttpServletResponse response, String name) {
+        for (String setCookie : response.getHeaders(HttpHeaders.SET_COOKIE)) {
+            String[] attributes = setCookie.split(";");
+            String pair = attributes[0].trim();
+            int separator = pair.indexOf('=');
+            if (separator <= 0 || !name.equals(pair.substring(0, separator))) {
+                continue;
+            }
+            Cookie cookie = new Cookie(name, pair.substring(separator + 1));
+            for (int i = 1; i < attributes.length; i++) {
+                if ("Max-Age=0".equalsIgnoreCase(attributes[i].trim())) {
+                    cookie.setMaxAge(0);
+                }
+            }
+            return cookie;
+        }
+        return null;
     }
 
     @Test

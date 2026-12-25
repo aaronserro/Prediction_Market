@@ -27,6 +27,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -87,6 +88,7 @@ public class SecurityConfig {
     http
       .csrf(csrf -> csrf
       .csrfTokenRepository(csrfRepository)
+      .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
       .ignoringRequestMatchers(mobileAuth, bearerRequest))
       .cors(cors -> cors.configurationSource(corsConfigurationSource))
       .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
