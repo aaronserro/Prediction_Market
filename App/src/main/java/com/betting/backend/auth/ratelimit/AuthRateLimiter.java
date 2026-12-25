@@ -81,6 +81,41 @@ public class AuthRateLimiter {
         }
     }
 
+    /** Keyed on the submitted address, so limits behave the same for unknown emails. */
+    public void checkPasswordResetRequest(String clientIp, String email) {
+        consume("password-reset-ip", keys.passwordResetIp(clientIp),
+                properties.getPasswordResetIp());
+        consume("password-reset-account", keys.passwordResetAccount(email),
+                properties.getPasswordResetAccount());
+    }
+
+    public void checkAccountLink(String clientIp) {
+        consume("account-link", keys.accountLinkIp(clientIp), properties.getAccountLink());
+    }
+
+    public void checkVerificationResend(Long userId) {
+        consume("verification-resend", keys.verificationResendUser(userId),
+                properties.getVerificationResend());
+    }
+
+    public void checkPasswordChange(Long userId) {
+        consume("password-change", keys.passwordChangeUser(userId),
+                properties.getPasswordChange());
+    }
+
+    private void consume(String policy, String key, RateLimitProperties.Policy limit) {
+        if (!properties.isEnabled()) {
+            return;
+        }
+        try {
+            requireAllowed(policy, rateLimits.consume(key, limit.toPolicy()));
+        } catch (DataAccessException ex) {
+            log.error("Rate limiting for {} is unavailable; rejecting the request", policy, ex);
+            throw new RateLimitUnavailableException(
+                    "This operation is temporarily unavailable", ex);
+        }
+    }
+
     private static void requireAllowed(String policy, RateLimitDecision decision) {
         if (!decision.allowed()) {
             throw new RateLimitExceededException(policy, decision.retryAfterSeconds());

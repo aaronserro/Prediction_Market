@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
 import com.betting.backend.auth.AuthController;
+import com.betting.backend.auth.account.AccountController;
 import com.betting.backend.markets.MarketController;
 import com.betting.backend.news.NewsController;
 import com.betting.backend.positions.PositionController;
@@ -38,12 +39,17 @@ class ApiEndpointInventoryTest {
     record EndpointSpec(RequestMethod method, String path, Access access) {}
 
     private static final Set<EndpointSpec> EXPECTED = Set.of(
-            // Authentication: 5
+            // Authentication: 10
             endpoint(GET, "/auth/csrf", Access.WEB_CSRF_ONLY),
             endpoint(GET, "/auth/me", Access.PUBLIC),
             endpoint(POST, "/auth/signup", Access.PUBLIC),
             endpoint(POST, "/auth/login", Access.PUBLIC),
             endpoint(POST, "/auth/logout", Access.PUBLIC),
+            endpoint(POST, "/auth/forgot-password", Access.PUBLIC),
+            endpoint(POST, "/auth/reset-password", Access.PUBLIC),
+            endpoint(POST, "/auth/verify-email", Access.PUBLIC),
+            endpoint(POST, "/auth/resend-verification", Access.USER_BEARER),
+            endpoint(POST, "/auth/change-password", Access.USER_BEARER),
 
             // Markets and news: 10
             endpoint(POST, "/api/v1/admin/markets", Access.ADMIN_BEARER),
@@ -84,6 +90,7 @@ class ApiEndpointInventoryTest {
     void controllerMappingsMatchReviewedMobileAccessInventory() {
         Set<EndpointSpec> discovered = discoverMappings(
                 AuthController.class,
+                AccountController.class,
                 MarketController.class,
                 NewsController.class,
                 PositionController.class,
@@ -94,7 +101,7 @@ class ApiEndpointInventoryTest {
                 FundRequestAdminController.class);
 
         assertThat(discovered)
-                .hasSize(34)
+                .hasSize(39)
                 .containsExactlyInAnyOrderElementsOf(EXPECTED);
     }
 
@@ -155,6 +162,9 @@ class ApiEndpointInventoryTest {
     private static Access classify(RequestMethod method, String path) {
         if ("/auth/csrf".equals(path)) {
             return Access.WEB_CSRF_ONLY;
+        }
+        if ("/auth/resend-verification".equals(path) || "/auth/change-password".equals(path)) {
+            return Access.USER_BEARER;
         }
         if (path.startsWith("/auth/")
                 || (method == GET && (path.startsWith("/api/v1/markets")

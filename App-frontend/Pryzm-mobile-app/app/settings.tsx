@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { ChangePasswordRow, EmailVerificationRow } from "../src/components/AccountSecurity";
 import { Button, PageScreen, Segmented, Toggle, Txt } from "../src/components/ui";
 import { Prefs, useStore } from "../src/store/AppStore";
 import { Palette } from "../src/theme";
@@ -58,6 +59,11 @@ export default function Settings() {
           {kv("Username", session?.username ?? "Unavailable")}
           {kv("User ID", session?.userId === null || session?.userId === undefined ? "Unavailable" : String(session.userId))}
           {kv("Roles", session?.roles.join(", ") || "Unavailable", true)}
+        </SettingsSection>
+
+        <SettingsSection c={c} title="Sign-in">
+          <EmailVerificationRow />
+          <ChangePasswordRow />
         </SettingsSection>
 
         <SettingsSection c={c} title="Appearance">

@@ -1,0 +1,227 @@
+Created 3 todos
+
+Map backend architecture flows
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/pom.xml#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/resources)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend)
+
+Searched for regex `@SpringBootApplication|@RestController|public class.*Controller` (`**/src/main/java/com/betting/**/*.java`), 22 results
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/security)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/mfa)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/markets)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Repository)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/model)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/audit)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/config)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/positions)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/portfolio)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/test/java/com/betting/backend)
+
+Searched for regex `class.*Test|class.*IT` (`**/src/test/java/com/betting/**/*.java`), 56 results
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/FantasyBettingAppApplication.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/User.java#1-1), lines 1 to 100
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/AuthController.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/AuthController.java#70-70), lines 70 to 150
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/SignupService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/AdminUserCreationService.java#1-1), lines 1 to 60
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/AdminUserCreationService.java#60-60), lines 60 to 98
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/TradeController.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/UserController.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/TradeService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/TradeMutationExecutor.java#1-1), lines 1 to 100
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/WalletService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/WalletServiceImpl.java#1-1), lines 1 to 120
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/FundRequestServiceImpl.java#1-1), lines 1 to 100
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/FundRequestService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/config/SecurityConfig.java#1-1), lines 1 to 120
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/JwtUtil.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/WalletMutationExecutor.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/Trade.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/markets/Market.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/audit/AuditService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking/service)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking/engine)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/resources/db)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking/service/RankServiceImpl.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/positions/Position.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/resources/db/migration)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/EmailServiceImpl.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/ratelimit)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/ratelimit/FinancialRateLimiter.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/ratelimit/AuthRateLimiter.java#1-1), lines 1 to 80
+
+Searched for regex `extends JpaRepository|@Repository` (`**/src/main/java/com/betting/backend/**/*.java`), 16 results
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/positions/PositionSettlementExecutor.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/positions/PositionServiceImpl.java#1-1), lines 1 to 100
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/TradeServiceImpl.java#1-1), lines 1 to 150
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/markets/MarketServiceImpl.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/markets/PricingServiceImpl.java#1-1), lines 1 to 80
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Controller/WalletController.java#1-1), lines 1 to 100
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Controller/FundRequestController.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/model/Wallet.java#1-1), lines 1 to 80
+
+Read memory
+
+Read memory [](file:///Users/aaronserro/Library/Application%20Support/Code/User/workspaceStorage/b218c182c9567d8bd0cef5a73ccbb69e/GitHub.copilot-chat/memory-tool/memories/repo/notes.md)
+
+Read [](file:///Users/aaronserro/Library/Application%20Support/Code/User/workspaceStorage/b218c182c9567d8bd0cef5a73ccbb69e/GitHub.copilot-chat/chat-session-resources/181e42ba-e101-4c38-87cb-8968c8e50911/call_8d024a83709247a48f0ef74405eb03f7__vscode-1796510014837/content.txt#1-1), lines 1 to 260
+
+Read [](file:///Users/aaronserro/Library/Application%20Support/Code/User/workspaceStorage/b218c182c9567d8bd0cef5a73ccbb69e/GitHub.copilot-chat/chat-session-resources/181e42ba-e101-4c38-87cb-8968c8e50911/call_8d024a83709247a48f0ef74405eb03f7__vscode-1796510014837/content.txt#261-261), lines 261 to 600
+
+Starting: *Trace core user and money flows* (2/3)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades/TradeMutationExecutor.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/FundRequestServiceImpl.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Service/WalletMutationExecutor.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/SignupService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/trades)
+
+Searched for files matching `App` · `src/test/java/com/betting/backend/**/*.java`, 41 matches
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking/service/RankServiceImpl.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/auth/AuthController.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/UserLifecycleService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/AdminUserCreationService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/ranking/service/RankService.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/user/UserController.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/wallet/Controller/FundRequestController.java)
+
+Searched for files matching `App` · `src/main/java/com/betting/backend/wallet/Controller/*`, 3 matches
+
+Searched for files matching `App` · `src/main/java/com/betting/backend/auth/mfa/*`, 4 matches
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/FantasyBettingAppApplication.java)
+
+Read [](file:///Users/aaronserro/Desktop/Projects/Prediction_Market/App/src/main/java/com/betting/backend/config/SecurityConfig.java)
+
+Starting: *Build architecture learning roadmap* (3/3)
+
+Searched for regex `ROLE_ADMIN|bootstrap.*admin|initial admin|AdminMfaEnrollmentCommand` (`**/App/src/main/java/**`), 6 results
+
+Completed: *Build architecture learning roadmap* (3/3)
+
+A good way to learn it **before optimizing** is to follow complete user-visible flows through the code—not read every class in alphabetical order. For each flow, trace:
+
+**HTTP endpoint → security checks → controller → service/executor → repository/entities → database constraints → tests**
+
+Then ask: who is allowed to do this, what data changes, what is atomic, how are retries handled, what gets audited, and what happens on failure?
+
+## Recommended walkthrough order
+
+1. **Application startup and request security**  
+   Start with FantasyBettingAppApplication.java and SecurityConfig.java. This establishes what Spring discovers, how requests are authenticated, and which routes are public, authenticated, or admin-only.
+
+2. **Regular signup and login**  
+   Follow AuthController.java into SignupService.java, then inspect the user and wallet persistence. Regular public signup assigns `ROLE_USER`; admins do not sign up through that same public path. Login supports cookie and bearer-token modes, and admin login also checks MFA. Useful starting tests are SignupServiceTest.java and JwtSecurityTest.java.
+
+3. **Admin creation and permissions**  
+   Read UserController.java, AdminUserCreationService.java, and AdminMfaService.java. An existing admin creates users through an admin-protected endpoint; creating another admin requires MFA. The initial creation/provisioning of the first admin is a separate setup question worth identifying rather than assuming it is ordinary signup.
+
+4. **Wallet ledger and basic money operations**  
+   Understand wallet balance and ledger entries before studying trades or funding. Read `WalletService`, `WalletMutationExecutor`, and `WalletTransactionService`, along with the wallet entities and repositories. The executor is a useful focal point: it applies a signed balance change and records a transaction, with idempotency checks.
+
+5. **Fund request lifecycle**  
+   Trace FundRequestController.java and FundRequestServiceImpl.java, then the admin controller and its tests. The important path is: user submits a request → it becomes pending → an admin approves or rejects it → approval credits the wallet. Follow what happens if the same request is retried or two approval attempts race. Start with FundRequestServiceTest.java and FundRequestFlowIT.java.
+
+6. **Markets, trades, and positions**  
+   Read the market and pricing code, then follow buy and sell through TradeController.java, `TradeServiceImpl`, and TradeMutationExecutor.java. This is where pricing, wallet changes, position updates, idempotency, and transaction rollback meet. Relevant tests include TradeServiceTest.java and TradeIdempotencyConcurrencyIT.java.
+
+7. **Market resolution, settlement, and ranking**  
+   After buy/sell makes sense, trace how an admin resolves a market, how positions are settled, and how ranking points are allocated. Read the market service, position settlement executor, and ranking service. Use their tests to distinguish intended behavior from edge cases.
+
+8. **Cross-cutting behavior and schema**  
+   Finally, follow audit logging, rate limiting, email events, and Flyway migrations across the flows. This shows which concerns are local to a feature and which apply throughout the application.
+
+## Best place to start
+
+I’d begin with **regular signup**, because it introduces request handling, authentication, user creation, wallet initialization, configuration, and tests without starting with the more complex trade logic. Then we can trace **fund requests → admin approval → wallet ledger**, and move on to trades.
+
+We should keep a running architecture map and note open questions as we go. The aim at this stage is to understand and verify behavior—not change it or optimize it.

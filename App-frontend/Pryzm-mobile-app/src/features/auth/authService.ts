@@ -98,3 +98,30 @@ export async function logout(): Promise<void> {
     await clearToken();
   }
 }
+
+/** The emailed link opens the web app, where the new password is set. */
+export async function requestPasswordReset(email: string): Promise<void> {
+  if (FIXTURE_DATA_ENABLED) return;
+  await apiClient.post<unknown>("/auth/forgot-password", { email: email.trim() }, {
+    auth: "none",
+    headers: { "X-Auth-Mode": "bearer" },
+  });
+}
+
+export async function resendVerification(): Promise<void> {
+  if (FIXTURE_DATA_ENABLED) return;
+  await apiClient.post<void>("/auth/resend-verification", undefined, { auth: "required" });
+}
+
+/** Other devices are signed out; the returned token keeps this one signed in. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  if (FIXTURE_DATA_ENABLED) return;
+  const data = await apiClient.post<AuthResponse>("/auth/change-password", {
+    currentPassword,
+    newPassword,
+  }, {
+    auth: "required",
+    headers: { "X-Auth-Mode": "bearer" },
+  });
+  await persistBearerResponse(data);
+}

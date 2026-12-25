@@ -17,13 +17,28 @@ Set these values in the Render service and never commit them:
 | `MFA_ENCRYPTION_KEY` | Independent random value of at least 32 bytes |
 | `JWT_ISSUER` | Stable production issuer, for example `pryzm-api` |
 | `JWT_AUDIENCE` | Stable browser-client audience, for example `pryzm-web` |
+| `MAIL_ENABLED` | `true` to send email. While `false`, password reset and verification return 503 |
+| `MAIL_USERNAME`, `MAIL_PASSWORD` | Brevo SMTP login and key; required when mail is enabled |
+| `MAIL_FROM` | Sender address verified in Brevo, preferably on an authenticated `pryzm.ca` domain |
+| `APP_WEB_BASE_URL` | HTTPS origin of the web app used in emailed links; defaults to `https://pryzm.ca` |
 | `PORT` | Supplied by Render; defaults to `8080` |
 | `SIGNUP_BONUS_ENABLED` | Keep `false` unless granting transferable signup credit is explicitly approved |
 | `SIGNUP_BONUS_CENTS` | Positive amount no greater than `1000000`; ignored while the bonus is disabled |
 
 `REDIS_URL` is required because production rate limiting is enabled and login and financial
 operations fail closed when Redis is unavailable. Mail and news credentials are optional while
-their integrations are disabled.
+their integrations are disabled. `MAIL_ENABLED=true` also turns on fund-request notifications.
+
+## Account recovery
+
+- V9 adds `users.email_verified_at` and `account_tokens`. Existing accounts start unverified and
+  keep full access; verification is recorded but does not gate login or trading.
+- Links are single use and stored only as SHA-256 hashes. Reset links last 30 minutes and
+  verification links 24 hours. A new link replaces the previous one.
+- Resetting or changing a password signs out every other session. Administrators still need their
+  MFA code to log in after a reset.
+- After enabling mail, reset the password of a test account end to end from a real inbox. Confirm
+  that Brevo click tracking, if enabled, preserves the `#token=` part of the link.
 
 ## Schema bootstrap and upgrade paths
 

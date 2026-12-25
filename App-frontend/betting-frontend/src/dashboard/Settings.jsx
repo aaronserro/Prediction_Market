@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useTheme } from "../lib/theme.jsx";
+import { ChangePassword, EmailVerification } from "./AccountSecurity.jsx";
 import { fmtDate } from "../lib/format.js";
 import { Page, PageHeader, Segmented, Toggle, btnDanger, btnSecondary, card, inputCls } from "../components/ui.jsx";
 
@@ -97,9 +98,8 @@ export default function Settings() {
         <ToggleRow label="Two-factor authentication" description="Add an extra layer of security to your account" on={twoFactorAuth} onChange={setTwoFactorAuth} />
         <ToggleRow label="Public profile" description="Allow others to view your trading history" on={publicProfile} onChange={setPublicProfile} />
         <ToggleRow label="Show statistics" description="Display your win rate and stats on your profile" on={showStats} onChange={setShowStats} />
-        <Row label="Password" description="Change the password you use to sign in">
-          <button className={btnSecondary}>Change password</button>
-        </Row>
+        <EmailVerification />
+        <ChangePassword />
       </Section>
 
       <Section title="Trading preferences">

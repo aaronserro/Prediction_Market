@@ -20,7 +20,7 @@ export default function Signup() {
     }
     setLoading(true);
     try {
-      await signup(form.username.trim(), form.email.trim() || null, form.password);
+      await signup(form.username.trim(), form.email.trim(), form.password);
       nav('/dashboard');
     } catch (err) {
       setError(err.message || 'Signup failed. Please try again.');
@@ -37,11 +37,11 @@ export default function Signup() {
         <Field label="Username" htmlFor="su-username">
           <input id="su-username" type="text" autoComplete="username" placeholder="Choose a username" value={form.username} onChange={set('username')} required className={inputCls} />
         </Field>
-        <Field label={<>Email <span className="text-mu font-normal">(optional)</span></>} htmlFor="su-email">
-          <input id="su-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} className={inputCls} />
+        <Field label="Email" hint="We'll send a link to confirm it. It's also how you recover your account." htmlFor="su-email">
+          <input id="su-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} required className={inputCls} />
         </Field>
         <Field label="Password" htmlFor="su-password">
-          <input id="su-password" type="password" autoComplete="new-password" placeholder="Create a password" value={form.password} onChange={set('password')} required className={inputCls} />
+          <input id="su-password" type="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={72} value={form.password} onChange={set('password')} required className={inputCls} />
         </Field>
         <Field label="Confirm password" htmlFor="su-confirm">
           <input id="su-confirm" type="password" autoComplete="new-password" placeholder="Repeat your password" value={form.confirm} onChange={set('confirm')} required className={inputCls} />

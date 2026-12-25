@@ -92,6 +92,29 @@ class AuthRateLimiterTest {
     }
 
     @Test
+    void passwordResetRequestIsLimitedByIpAndNormalizedEmail() {
+        limiter.checkPasswordResetRequest("203.0.113.10", " Alice@Example.com ");
+
+        verify(service).consume(keys.passwordResetIp("203.0.113.10"),
+                properties.getPasswordResetIp().toPolicy());
+        verify(service).consume(keys.passwordResetAccount("alice@example.com"),
+                properties.getPasswordResetAccount().toPolicy());
+    }
+
+    @Test
+    void accountOperationsFailClosedWhenRedisIsUnavailable() {
+        when(service.consume(anyString(), any()))
+                .thenThrow(new RedisConnectionFailureException("offline"));
+
+        assertThatThrownBy(() -> limiter.checkPasswordResetRequest("203.0.113.10", "a@b.ca"))
+                .isInstanceOf(RateLimitUnavailableException.class);
+        assertThatThrownBy(() -> limiter.checkAccountLink("203.0.113.10"))
+                .isInstanceOf(RateLimitUnavailableException.class);
+        assertThatThrownBy(() -> limiter.checkPasswordChange(7L))
+                .isInstanceOf(RateLimitUnavailableException.class);
+    }
+
+    @Test
     void successfulLoginCanClearOnlyItsAccountFailureBucket() {
         limiter.clearLoginFailures("Alice");
 

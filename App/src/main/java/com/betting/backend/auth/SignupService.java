@@ -3,12 +3,14 @@ package com.betting.backend.auth;
 import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.betting.backend.auth.account.SignupCompletedEvent;
 import com.betting.backend.auth.dto.SignupRequest;
 import com.betting.backend.config.FinancialProperties;
 import com.betting.backend.user.User;
@@ -24,15 +26,18 @@ public class SignupService {
     private final PasswordEncoder encoder;
     private final WalletService walletService;
     private final FinancialProperties financialProperties;
+    private final ApplicationEventPublisher events;
 
     public SignupService(UserRepository users,
                          PasswordEncoder encoder,
                          WalletService walletService,
-                         FinancialProperties financialProperties) {
+                         FinancialProperties financialProperties,
+                         ApplicationEventPublisher events) {
         this.users = users;
         this.encoder = encoder;
         this.walletService = walletService;
         this.financialProperties = financialProperties;
+        this.events = events;
     }
 
     @Transactional
@@ -62,6 +67,8 @@ public class SignupService {
                 SIGNUP_BONUS_REFERENCE + ":" + saved.getId(),
                 SIGNUP_BONUS_REFERENCE);
         }
+        // Handled after commit, so a rolled-back signup never sends an email.
+        events.publishEvent(new SignupCompletedEvent(saved.getId()));
         return saved;
     }
 

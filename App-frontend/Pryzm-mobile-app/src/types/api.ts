@@ -19,6 +19,8 @@ export type MeResponse = {
   userId: number | null;
   username: string | null;
   roles: string[];
+  email?: string | null;
+  emailVerified?: boolean;
 };
 
 export type AuthResponse = {

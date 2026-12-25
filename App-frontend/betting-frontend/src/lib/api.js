@@ -77,5 +77,10 @@ export const api = {
 	signup: (payload) => authRequest('/auth/signup', { method: 'POST', body: payload }),
 	login: (payload) => authRequest('/auth/login', { method: 'POST', body: payload }),
 	logout: () => authRequest('/auth/logout', { method: 'POST' }),
+	forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
+	resetPassword: (token, password) => authRequest('/auth/reset-password', { method: 'POST', body: { token, password } }),
+	verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: { token } }),
+	resendVerification: () => request('/auth/resend-verification', { method: 'POST' }),
+	changePassword: (currentPassword, newPassword) => authRequest('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
 	me: () => request('/auth/me'),
 }

@@ -87,6 +87,7 @@ export default function Login() {
           <Field label="Password">
             <TextInput value={lp} onChangeText={setLp} placeholder="Enter your password" placeholderTextColor={c.mu} secureTextEntry onSubmitEditing={doLogin} style={inputStyle(c)} />
           </Field>
+          <Txt s={13} w={550} c={c.pr} onPress={() => router.push("/forgot-password")} style={{ alignSelf: "flex-end" }}>Forgot username or password?</Txt>
           <Field label="Administrator MFA code (if required)">
             <TextInput
               value={mfaCode}

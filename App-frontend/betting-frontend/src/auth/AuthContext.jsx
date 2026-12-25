@@ -31,6 +31,7 @@ useEffect(() => { refresh() }, [refresh])
 const value = {
 user,
 loading,
+refresh,
 login: async (username, password, mfaCode) => {
 const res = await api.login({ username, password, ...(mfaCode ? { mfaCode } : {}) })
 return await refresh() ?? res

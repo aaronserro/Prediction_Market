@@ -78,7 +78,7 @@ public class SecurityConfig {
 
     RequestMatcher mobileAuth = request ->
       HttpMethod.POST.matches(request.getMethod())
-        && Set.of("/auth/login", "/auth/signup").contains(request.getRequestURI())
+        && Set.of("/auth/login", "/auth/signup", "/auth/forgot-password").contains(request.getRequestURI())
         && AuthController.BEARER_AUTH_MODE.equalsIgnoreCase(
           request.getHeader(AuthController.AUTH_MODE_HEADER));
     RequestMatcher bearerRequest = request ->
@@ -92,7 +92,8 @@ public class SecurityConfig {
       .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
       .authorizeHttpRequests(auth -> auth
         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-        .requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/logout").permitAll()
+        .requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/logout",
+            "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email").permitAll()
         .requestMatchers(HttpMethod.GET, "/auth/me", "/auth/csrf").permitAll()
 
         // Admin endpoints (must come before other /api/v1/** rules)

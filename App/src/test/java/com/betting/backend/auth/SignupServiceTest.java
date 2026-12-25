@@ -12,10 +12,12 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.betting.backend.auth.account.SignupCompletedEvent;
 import com.betting.backend.auth.dto.SignupRequest;
 import com.betting.backend.config.FinancialProperties;
 import com.betting.backend.user.User;
@@ -28,6 +30,7 @@ class SignupServiceTest {
     private PasswordEncoder encoder;
     private WalletService walletService;
     private FinancialProperties financialProperties;
+    private ApplicationEventPublisher events;
     private SignupService service;
 
     @BeforeEach
@@ -36,7 +39,9 @@ class SignupServiceTest {
         encoder = org.mockito.Mockito.mock(PasswordEncoder.class);
         walletService = org.mockito.Mockito.mock(WalletService.class);
         financialProperties = new FinancialProperties();
-        service = new SignupService(users, encoder, walletService, financialProperties);
+        events = org.mockito.Mockito.mock(ApplicationEventPublisher.class);
+        service = new SignupService(
+                users, encoder, walletService, financialProperties, events);
 
         when(encoder.encode("long-password")).thenReturn("encoded-password");
         when(users.save(any(User.class))).thenAnswer(invocation -> {
@@ -59,7 +64,9 @@ class SignupServiceTest {
         assertThat(savedUser.getValue().getRoles()).isEqualTo(Set.of("ROLE_USER"));
         assertThat(savedUser.getValue().isEnabled()).isTrue();
         assertThat(savedUser.getValue().getTokenVersion()).isZero();
+        assertThat(savedUser.getValue().isEmailVerified()).isFalse();
         assertThat(result).isSameAs(savedUser.getValue());
+        verify(events).publishEvent(new SignupCompletedEvent(42L));
     }
 
     @Test

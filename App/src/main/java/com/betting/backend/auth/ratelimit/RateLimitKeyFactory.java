@@ -36,6 +36,26 @@ public class RateLimitKeyFactory {
         return key("signup:day:ip", normalizeAddress(clientIp));
     }
 
+    public String passwordResetIp(String clientIp) {
+        return key("password-reset:ip", normalizeAddress(clientIp));
+    }
+
+    public String passwordResetAccount(String email) {
+        return key("password-reset:account", normalizeUsername(email));
+    }
+
+    public String accountLinkIp(String clientIp) {
+        return key("account-link:ip", normalizeAddress(clientIp));
+    }
+
+    public String verificationResendUser(Long userId) {
+        return key("verification-resend:user", requireUserId(userId));
+    }
+
+    public String passwordChangeUser(Long userId) {
+        return key("password-change:user", requireUserId(userId));
+    }
+
     public String tradeUser(Long userId) {
         return key("trade:user", requireUserId(userId));
     }

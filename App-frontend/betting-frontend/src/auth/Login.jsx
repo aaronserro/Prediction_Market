@@ -56,6 +56,7 @@ export default function Login() {
             className={inputCls}
           />
         </Field>
+        <Link to="/forgot-password" className="self-end -mt-1.5 text-[13px] text-pr hover:text-prh">Forgot username or password?</Link>
         <Field label="Administrator MFA code (if required)" htmlFor="login-mfa">
           <input
             id="login-mfa"

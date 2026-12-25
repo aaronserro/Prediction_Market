@@ -94,6 +94,26 @@ class SecurityConfigTest {
     }
 
     @Test
+    void accountRecoveryRoutesArePublicButStillRequireCsrfOnWeb() throws Exception {
+        for (String path : new String[] {
+                "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email"}) {
+            mvc.perform(post(path).with(csrf())).andExpect(status().isOk());
+            mvc.perform(post(path)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/auth/forgot-password")
+                        .header(AuthController.AUTH_MODE_HEADER, AuthController.BEARER_AUTH_MODE))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void accountManagementRoutesRequireAuthentication() throws Exception {
+        mvc.perform(post("/auth/change-password").with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/resend-verification").with(csrf()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void cookieAuthenticatedMutationStillRequiresCsrfToken() throws Exception {
         stubAuthenticatedUser("cookie-token");
 
@@ -308,6 +328,21 @@ class SecurityTestController {
 
     @PostMapping("/auth/signup")
     Map<String, String> signup() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/auth/forgot-password")
+    Map<String, String> forgotPassword() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/auth/reset-password")
+    Map<String, String> resetPassword() {
+        return Map.of("status", "ok");
+    }
+
+    @PostMapping("/auth/verify-email")
+    Map<String, String> verifyEmail() {
         return Map.of("status", "ok");
     }
 

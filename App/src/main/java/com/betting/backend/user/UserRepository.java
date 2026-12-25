@@ -20,6 +20,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
   Optional<User> findByIdAndAccountEnabledTrue(Long id);
   boolean existsByUsernameIgnoreCase(String username);
   boolean existsByEmailIgnoreCase(String email);
+  Optional<User> findByEmailIgnoreCase(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select user from User user where user.id = :id")

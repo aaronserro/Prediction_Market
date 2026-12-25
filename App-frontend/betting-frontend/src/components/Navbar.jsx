@@ -20,6 +20,9 @@ const GUEST_LINKS = [
   { to: "/blog", label: "Blog" },
 ];
 
+// These render their own header through AuthShell.
+const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"];
+
 const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/");
 
 function SearchBox() {
@@ -111,7 +114,7 @@ export default function Navbar() {
   const roles = user?.roles ?? [];
   const isAdmin = roles.includes("ROLE_ADMIN") || roles.includes("ADMIN");
 
-  if (pathname === "/login" || pathname === "/signup") return null;
+  if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
   const onLogout = async () => {

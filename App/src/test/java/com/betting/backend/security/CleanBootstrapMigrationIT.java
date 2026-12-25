@@ -32,6 +32,7 @@ class CleanBootstrapMigrationIT {
     private static final String RUNTIME_ROLE = "bootstrap_runtime";
     private static final String RUNTIME_PASSWORD = "bootstrap-runtime-password";
     private static final Set<String> EXPECTED_TABLES = Set.of(
+            "account_tokens",
             "admin_mfa_credentials",
             "audit_events",
             "fund_requests",

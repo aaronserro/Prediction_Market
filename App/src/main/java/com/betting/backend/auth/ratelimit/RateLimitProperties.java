@@ -15,6 +15,11 @@ public class RateLimitProperties {
     private Policy loginAccount = new Policy(5, 5, Duration.ofMinutes(15));
     private Policy signupHour = new Policy(3, 3, Duration.ofHours(1));
     private Policy signupDay = new Policy(10, 10, Duration.ofDays(1));
+    private Policy passwordResetIp = new Policy(10, 10, Duration.ofHours(1));
+    private Policy passwordResetAccount = new Policy(3, 3, Duration.ofHours(1));
+    private Policy accountLink = new Policy(10, 10, Duration.ofMinutes(1));
+    private Policy verificationResend = new Policy(3, 3, Duration.ofHours(1));
+    private Policy passwordChange = new Policy(5, 5, Duration.ofMinutes(15));
     private Policy trade = new Policy(30, 30, Duration.ofMinutes(1));
     private Policy withdraw = new Policy(3, 3, Duration.ofMinutes(1));
     private Policy transfer = new Policy(10, 10, Duration.ofMinutes(1));
@@ -72,6 +77,46 @@ public class RateLimitProperties {
 
     public void setSignupDay(Policy signupDay) {
         this.signupDay = signupDay;
+    }
+
+    public Policy getPasswordResetIp() {
+        return passwordResetIp;
+    }
+
+    public void setPasswordResetIp(Policy passwordResetIp) {
+        this.passwordResetIp = passwordResetIp;
+    }
+
+    public Policy getPasswordResetAccount() {
+        return passwordResetAccount;
+    }
+
+    public void setPasswordResetAccount(Policy passwordResetAccount) {
+        this.passwordResetAccount = passwordResetAccount;
+    }
+
+    public Policy getAccountLink() {
+        return accountLink;
+    }
+
+    public void setAccountLink(Policy accountLink) {
+        this.accountLink = accountLink;
+    }
+
+    public Policy getVerificationResend() {
+        return verificationResend;
+    }
+
+    public void setVerificationResend(Policy verificationResend) {
+        this.verificationResend = verificationResend;
+    }
+
+    public Policy getPasswordChange() {
+        return passwordChange;
+    }
+
+    public void setPasswordChange(Policy passwordChange) {
+        this.passwordChange = passwordChange;
     }
 
     public Policy getTrade() {

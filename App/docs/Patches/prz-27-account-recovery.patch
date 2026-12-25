@@ -1,0 +1,2917 @@
+From 371a59574114933a1958412b74c2154fbba9f70b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 19:27:02 -0500
+Subject: [PATCH] PRZ-27: add account recovery and email verification
+
+Add password reset, password change and email verification across the API,
+web app and mobile app. Links are single use, stored hashed, and rate
+limited. Production mail can now be enabled with MAIL_ENABLED.
+---
+ App-frontend/Pryzm-mobile-app/app/_layout.tsx |   1 +
+ .../Pryzm-mobile-app/app/forgot-password.tsx  |  59 ++++++
+ App-frontend/Pryzm-mobile-app/app/index.tsx   |   1 +
+ .../Pryzm-mobile-app/app/settings.tsx         |   6 +
+ .../src/components/AccountSecurity.tsx        | 109 ++++++++++
+ .../src/features/auth/authService.ts          |  29 ++-
+ .../Pryzm-mobile-app/src/types/api.ts         |   2 +
+ App-frontend/betting-frontend/src/App.jsx     |   7 +
+ .../betting-frontend/src/auth/AuthContext.jsx |   1 +
+ .../src/auth/ForgotPassword.jsx               |  49 +++++
+ .../betting-frontend/src/auth/Login.jsx       |   1 +
+ .../src/auth/ResetPassword.jsx                |  68 ++++++
+ .../betting-frontend/src/auth/Signup.jsx      |   8 +-
+ .../betting-frontend/src/auth/VerifyEmail.jsx |  55 +++++
+ .../src/components/Navbar.jsx                 |   5 +-
+ .../src/dashboard/AccountSecurity.jsx         | 105 ++++++++++
+ .../src/dashboard/Settings.jsx                |   6 +-
+ App-frontend/betting-frontend/src/lib/api.js  |   5 +
+ .../betting-frontend/src/lib/linkToken.js     |   4 +
+ App/docs/security-production-runbook.md       |  17 +-
+ .../betting/backend/auth/AuthController.java  |  56 +----
+ .../betting/backend/auth/AuthSessions.java    |  50 +++++
+ .../com/betting/backend/auth/MeResponse.java  |  11 +
+ .../betting/backend/auth/SignupService.java   |   9 +-
+ .../auth/account/AccountController.java       | 119 +++++++++++
+ .../auth/account/AccountEmailDispatcher.java  |  74 +++++++
+ .../auth/account/AccountEmailSender.java      |  96 +++++++++
+ .../auth/account/AccountProperties.java       |  50 +++++
+ .../backend/auth/account/AccountService.java  | 150 ++++++++++++++
+ .../backend/auth/account/AccountToken.java    |  65 ++++++
+ .../auth/account/AccountTokenPurpose.java     |   6 +
+ .../auth/account/AccountTokenRepository.java  |  40 ++++
+ .../backend/auth/account/IssuedLink.java      |  10 +
+ .../auth/account/SignupCompletedEvent.java    |   3 +
+ .../account/dto/ChangePasswordRequest.java    |  14 ++
+ .../account/dto/ForgotPasswordRequest.java    |   9 +
+ .../account/dto/ResetPasswordRequest.java     |  14 ++
+ .../auth/account/dto/VerifyEmailRequest.java  |  13 ++
+ .../auth/ratelimit/AuthRateLimiter.java       |  35 ++++
+ .../auth/ratelimit/RateLimitKeyFactory.java   |  20 ++
+ .../auth/ratelimit/RateLimitProperties.java   |  45 ++++
+ .../backend/config/SecurityConfig.java        |   5 +-
+ .../java/com/betting/backend/user/User.java   |  20 ++
+ .../betting/backend/user/UserRepository.java  |   1 +
+ .../wallet/Service/EmailServiceImpl.java      |  11 +-
+ .../resources/application-prod.properties     |   6 +-
+ App/src/main/resources/application.properties |  29 ++-
+ .../db/migration/V9__account_recovery.sql     |  40 ++++
+ .../backend/auth/SignupServiceTest.java       |   9 +-
+ .../auth/account/AccountControllerTest.java   | 113 ++++++++++
+ .../auth/account/AccountEmailSenderTest.java  |  55 +++++
+ .../auth/account/AccountServiceTest.java      | 193 ++++++++++++++++++
+ .../auth/ratelimit/AuthRateLimiterTest.java   |  23 +++
+ .../config/ApiEndpointInventoryTest.java      |  14 +-
+ .../backend/config/SecurityConfigTest.java    |  35 ++++
+ .../security/AccountTokenMigrationIT.java     |  91 +++++++++
+ .../security/CleanBootstrapMigrationIT.java   |   1 +
+ 57 files changed, 2002 insertions(+), 71 deletions(-)
+ create mode 100644 App-frontend/Pryzm-mobile-app/app/forgot-password.tsx
+ create mode 100644 App-frontend/Pryzm-mobile-app/src/components/AccountSecurity.tsx
+ create mode 100644 App-frontend/betting-frontend/src/auth/ForgotPassword.jsx
+ create mode 100644 App-frontend/betting-frontend/src/auth/ResetPassword.jsx
+ create mode 100644 App-frontend/betting-frontend/src/auth/VerifyEmail.jsx
+ create mode 100644 App-frontend/betting-frontend/src/dashboard/AccountSecurity.jsx
+ create mode 100644 App-frontend/betting-frontend/src/lib/linkToken.js
+ create mode 100644 App/src/main/java/com/betting/backend/auth/AuthSessions.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountController.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountEmailDispatcher.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountEmailSender.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountProperties.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountService.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountToken.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountTokenPurpose.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/AccountTokenRepository.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/IssuedLink.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/SignupCompletedEvent.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/dto/ChangePasswordRequest.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/dto/ForgotPasswordRequest.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/dto/ResetPasswordRequest.java
+ create mode 100644 App/src/main/java/com/betting/backend/auth/account/dto/VerifyEmailRequest.java
+ create mode 100644 App/src/main/resources/db/migration/V9__account_recovery.sql
+ create mode 100644 App/src/test/java/com/betting/backend/auth/account/AccountControllerTest.java
+ create mode 100644 App/src/test/java/com/betting/backend/auth/account/AccountEmailSenderTest.java
+ create mode 100644 App/src/test/java/com/betting/backend/auth/account/AccountServiceTest.java
+ create mode 100644 App/src/test/java/com/betting/backend/security/AccountTokenMigrationIT.java
+
+diff --git a/App-frontend/Pryzm-mobile-app/app/_layout.tsx b/App-frontend/Pryzm-mobile-app/app/_layout.tsx
+index 8501007..caf76c0 100644
+--- a/App-frontend/Pryzm-mobile-app/app/_layout.tsx
++++ b/App-frontend/Pryzm-mobile-app/app/_layout.tsx
+@@ -21,6 +21,7 @@ function Shell() {
+       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: "slide_from_right" }}>
+         <Stack.Screen name="index" options={{ animation: "fade" }} />
+         <Stack.Screen name="signup" options={{ animation: "fade" }} />
++        <Stack.Screen name="forgot-password" options={{ animation: "fade" }} />
+         <Stack.Screen name="onboarding" options={{ animation: "fade" }} />
+         <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+         <Stack.Screen name="admin" options={{ animation: "slide_from_right" }} />
+diff --git a/App-frontend/Pryzm-mobile-app/app/forgot-password.tsx b/App-frontend/Pryzm-mobile-app/app/forgot-password.tsx
+new file mode 100644
+index 0000000..8b0da2c
+--- /dev/null
++++ b/App-frontend/Pryzm-mobile-app/app/forgot-password.tsx
+@@ -0,0 +1,59 @@
++import { router } from "expo-router";
++import { useState } from "react";
++import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
++import { useSafeAreaInsets } from "react-native-safe-area-context";
++import { ErrorBox, Field, inputStyle } from "../src/components/forms";
++import { Button, Icon, Txt } from "../src/components/ui";
++import { requestPasswordReset } from "../src/features/auth/authService";
++import { apiErrorMessage } from "../src/services/api/client";
++import { useStore } from "../src/store/AppStore";
++
++export default function ForgotPassword() {
++  const { c } = useStore();
++  const insets = useSafeAreaInsets();
++  const [email, setEmail] = useState("");
++  const [err, setErr] = useState("");
++  const [sent, setSent] = useState(false);
++  const [submitting, setSubmitting] = useState(false);
++
++  const submit = async () => {
++    if (submitting) return;
++    if (!/^\S+@\S+\.\S+$/.test(email.trim())) { setErr("Enter a valid email address."); return; }
++    setErr("");
++    setSubmitting(true);
++    try {
++      await requestPasswordReset(email);
++      setSent(true);
++    } catch (error) {
++      setErr(apiErrorMessage(error));
++    } finally {
++      setSubmitting(false);
++    }
++  };
++
++  return (
++    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
++      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 24, paddingHorizontal: 28 }}>
++        <Pressable accessibilityLabel="Back" onPress={() => router.back()} style={{ width: 40, height: 40, marginLeft: -10, marginBottom: 28, alignItems: "center", justifyContent: "center" }}>
++          <Icon name="chevron-back" size={24} color={c.tx} />
++        </Pressable>
++        <Txt s={30} w={650} ls={-0.04} style={{ marginBottom: 6 }}>Reset your password</Txt>
++        <Txt s={15} c={c.mu} style={{ marginBottom: 28 }}>We&apos;ll email you a link and remind you of your username.</Txt>
++        {sent ? (
++          <View style={{ gap: 18 }}>
++            <Txt s={15} lh={1.5} c={c.tx2}>If an account uses {email.trim()}, a reset link is on its way. It expires in 30 minutes. Check your spam folder too.</Txt>
++            <Button label="Back to sign in" onPress={() => router.back()} bg={c.pr} color="#fff" />
++          </View>
++        ) : (
++          <View style={{ gap: 14 }}>
++            <Field label="Email">
++              <TextInput value={email} onChangeText={setEmail} placeholder="you@example.com" placeholderTextColor={c.mu} keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} onSubmitEditing={submit} style={inputStyle(c)} />
++            </Field>
++            {!!err && <ErrorBox msg={err} />}
++            <Button label={submitting ? "Sending…" : "Email me a link"} onPress={submit} disabled={submitting} bg={c.pr} color="#fff" style={{ marginTop: 6 }} />
++          </View>
++        )}
++      </ScrollView>
++    </KeyboardAvoidingView>
++  );
++}
+diff --git a/App-frontend/Pryzm-mobile-app/app/index.tsx b/App-frontend/Pryzm-mobile-app/app/index.tsx
+index 019efdf..f90db46 100644
+--- a/App-frontend/Pryzm-mobile-app/app/index.tsx
++++ b/App-frontend/Pryzm-mobile-app/app/index.tsx
+@@ -87,6 +87,7 @@ export default function Login() {
+           <Field label="Password">
+             <TextInput value={lp} onChangeText={setLp} placeholder="Enter your password" placeholderTextColor={c.mu} secureTextEntry onSubmitEditing={doLogin} style={inputStyle(c)} />
+           </Field>
++          <Txt s={13} w={550} c={c.pr} onPress={() => router.push("/forgot-password")} style={{ alignSelf: "flex-end" }}>Forgot username or password?</Txt>
+           <Field label="Administrator MFA code (if required)">
+             <TextInput
+               value={mfaCode}
+diff --git a/App-frontend/Pryzm-mobile-app/app/settings.tsx b/App-frontend/Pryzm-mobile-app/app/settings.tsx
+index 970c347..5985ecd 100644
+--- a/App-frontend/Pryzm-mobile-app/app/settings.tsx
++++ b/App-frontend/Pryzm-mobile-app/app/settings.tsx
+@@ -1,6 +1,7 @@
+ import { router } from "expo-router";
+ import { ReactNode } from "react";
+ import { Pressable, ScrollView, View } from "react-native";
++import { ChangePasswordRow, EmailVerificationRow } from "../src/components/AccountSecurity";
+ import { Button, PageScreen, Segmented, Toggle, Txt } from "../src/components/ui";
+ import { Prefs, useStore } from "../src/store/AppStore";
+ import { Palette } from "../src/theme";
+@@ -60,6 +61,11 @@ export default function Settings() {
+           {kv("Roles", session?.roles.join(", ") || "Unavailable", true)}
+         </SettingsSection>
+ 
++        <SettingsSection c={c} title="Sign-in">
++          <EmailVerificationRow />
++          <ChangePasswordRow />
++        </SettingsSection>
++
+         <SettingsSection c={c} title="Appearance">
+           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, paddingHorizontal: 14 }}>
+             <Txt s={14.5} w={550}>Theme</Txt>
+diff --git a/App-frontend/Pryzm-mobile-app/src/components/AccountSecurity.tsx b/App-frontend/Pryzm-mobile-app/src/components/AccountSecurity.tsx
+new file mode 100644
+index 0000000..b04853e
+--- /dev/null
++++ b/App-frontend/Pryzm-mobile-app/src/components/AccountSecurity.tsx
+@@ -0,0 +1,109 @@
++import { useState } from "react";
++import { Pressable, TextInput, View } from "react-native";
++import { changePassword, resendVerification } from "../features/auth/authService";
++import { apiErrorMessage } from "../services/api/client";
++import { useStore } from "../store/AppStore";
++import { ErrorBox, Field, inputStyle } from "./forms";
++import { Button, Txt } from "./ui";
++
++const row = { flexDirection: "row", alignItems: "center", gap: 12 } as const;
++
++export function EmailVerificationRow() {
++  const { c, session, flash } = useStore();
++  const [busy, setBusy] = useState(false);
++  const [err, setErr] = useState("");
++  if (!session?.email) return null;
++
++  const resend = async () => {
++    if (busy) return;
++    setErr("");
++    setBusy(true);
++    try {
++      await resendVerification();
++      flash("Confirmation link sent");
++    } catch (error) {
++      setErr(apiErrorMessage(error));
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  return (
++    <View style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 10, borderBottomWidth: 1, borderBottomColor: c.bd }}>
++      <View style={row}>
++        <View style={{ flex: 1 }}>
++          <Txt s={14.5} w={550}>Email</Txt>
++          <Txt s={12} c={c.mu} style={{ marginTop: 1 }}>{session.email}</Txt>
++        </View>
++        {session.emailVerified
++          ? <Txt s={13} w={600} c={c.yes}>Verified</Txt>
++          : <Pressable onPress={resend} disabled={busy} hitSlop={10}><Txt s={13} w={600} c={c.pr}>{busy ? "Sending…" : "Send link"}</Txt></Pressable>}
++      </View>
++      {!!err && <ErrorBox msg={err} />}
++    </View>
++  );
++}
++
++export function ChangePasswordRow() {
++  const { c, flash } = useStore();
++  const [open, setOpen] = useState(false);
++  const [current, setCurrent] = useState("");
++  const [next, setNext] = useState("");
++  const [confirm, setConfirm] = useState("");
++  const [err, setErr] = useState("");
++  const [busy, setBusy] = useState(false);
++
++  const reset = (show: boolean) => {
++    setOpen(show);
++    setCurrent("");
++    setNext("");
++    setConfirm("");
++    setErr("");
++  };
++
++  const save = async () => {
++    if (busy) return;
++    const problem = !current ? "Enter your current password."
++      : next.length < 10 ? "New password must be at least 10 characters."
++      : next !== confirm ? "New passwords don't match." : "";
++    if (problem) { setErr(problem); return; }
++    setErr("");
++    setBusy(true);
++    try {
++      await changePassword(current, next);
++      reset(false);
++      flash("Password changed");
++    } catch (error) {
++      setErr(apiErrorMessage(error));
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const field = (label: string, value: string, onChange: (v: string) => void, isNew: boolean) => (
++    <Field label={label}>
++      <TextInput value={value} onChangeText={onChange} secureTextEntry autoCapitalize="none" maxLength={isNew ? 72 : 128} textContentType={isNew ? "newPassword" : "password"} autoComplete={isNew ? "new-password" : "current-password"} style={inputStyle(c)} />
++    </Field>
++  );
++
++  return (
++    <View style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 14 }}>
++      <View style={row}>
++        <View style={{ flex: 1 }}>
++          <Txt s={14.5} w={550}>Password</Txt>
++          <Txt s={12} c={c.mu} style={{ marginTop: 1 }}>Changing it signs you out on your other devices</Txt>
++        </View>
++        <Pressable onPress={() => reset(!open)} hitSlop={10}><Txt s={13} w={600} c={c.pr}>{open ? "Cancel" : "Change"}</Txt></Pressable>
++      </View>
++      {open && (
++        <>
++          {field("Current password", current, setCurrent, false)}
++          {field("New password", next, setNext, true)}
++          {field("Confirm new password", confirm, setConfirm, true)}
++          {!!err && <ErrorBox msg={err} />}
++          <Button label={busy ? "Saving…" : "Save password"} onPress={save} disabled={busy} bg={c.pr} color="#fff" />
++        </>
++      )}
++    </View>
++  );
++}
+diff --git a/App-frontend/Pryzm-mobile-app/src/features/auth/authService.ts b/App-frontend/Pryzm-mobile-app/src/features/auth/authService.ts
+index 3a28908..c8d4a40 100644
+--- a/App-frontend/Pryzm-mobile-app/src/features/auth/authService.ts
++++ b/App-frontend/Pryzm-mobile-app/src/features/auth/authService.ts
+@@ -97,4 +97,31 @@ export async function logout(): Promise<void> {
+     // account token version changes; logout always removes the local credential.
+     await clearToken();
+   }
+-}
+\ No newline at end of file
++}
++
++/** The emailed link opens the web app, where the new password is set. */
++export async function requestPasswordReset(email: string): Promise<void> {
++  if (FIXTURE_DATA_ENABLED) return;
++  await apiClient.post<unknown>("/auth/forgot-password", { email: email.trim() }, {
++    auth: "none",
++    headers: { "X-Auth-Mode": "bearer" },
++  });
++}
++
++export async function resendVerification(): Promise<void> {
++  if (FIXTURE_DATA_ENABLED) return;
++  await apiClient.post<void>("/auth/resend-verification", undefined, { auth: "required" });
++}
++
++/** Other devices are signed out; the returned token keeps this one signed in. */
++export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
++  if (FIXTURE_DATA_ENABLED) return;
++  const data = await apiClient.post<AuthResponse>("/auth/change-password", {
++    currentPassword,
++    newPassword,
++  }, {
++    auth: "required",
++    headers: { "X-Auth-Mode": "bearer" },
++  });
++  await persistBearerResponse(data);
++}
+diff --git a/App-frontend/Pryzm-mobile-app/src/types/api.ts b/App-frontend/Pryzm-mobile-app/src/types/api.ts
+index 59e4b0b..f3fb584 100644
+--- a/App-frontend/Pryzm-mobile-app/src/types/api.ts
++++ b/App-frontend/Pryzm-mobile-app/src/types/api.ts
+@@ -19,6 +19,8 @@ export type MeResponse = {
+   userId: number | null;
+   username: string | null;
+   roles: string[];
++  email?: string | null;
++  emailVerified?: boolean;
+ };
+ 
+ export type AuthResponse = {
+diff --git a/App-frontend/betting-frontend/src/App.jsx b/App-frontend/betting-frontend/src/App.jsx
+index c7bc8a6..edcc28d 100644
+--- a/App-frontend/betting-frontend/src/App.jsx
++++ b/App-frontend/betting-frontend/src/App.jsx
+@@ -2,6 +2,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
+ import { AuthProvider } from './auth/AuthContext.jsx';
+ import Login from './auth/Login.jsx';
+ import Signup from './auth/Signup.jsx';
++import ForgotPassword from './auth/ForgotPassword.jsx';
++import ResetPassword from './auth/ResetPassword.jsx';
++import VerifyEmail from './auth/VerifyEmail.jsx';
+ import Dashboard from './dashboard/Dashboard.jsx';
+ import ProtectedRoute from './components/ProtectedRoute.jsx';
+ import { AdminRoute, GuestRoute } from './components/ProtectedRoute.jsx';
+@@ -49,6 +52,10 @@ export default function App() {
+           <Route path="/" element={<HomeRoute />} />
+           <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
+           <Route path="/signup" element={<GuestRoute><Signup /></GuestRoute>} />
++          <Route path="/forgot-password" element={<ForgotPassword />} />
++          {/* Emailed links: must also work while signed in. */}
++          <Route path="/reset-password" element={<ResetPassword />} />
++          <Route path="/verify-email" element={<VerifyEmail />} />
+           <Route
+             path="/dashboard"
+             element={
+diff --git a/App-frontend/betting-frontend/src/auth/AuthContext.jsx b/App-frontend/betting-frontend/src/auth/AuthContext.jsx
+index c235b12..147581d 100644
+--- a/App-frontend/betting-frontend/src/auth/AuthContext.jsx
++++ b/App-frontend/betting-frontend/src/auth/AuthContext.jsx
+@@ -31,6 +31,7 @@ useEffect(() => { refresh() }, [refresh])
+ const value = {
+ user,
+ loading,
++refresh,
+ login: async (username, password, mfaCode) => {
+ const res = await api.login({ username, password, ...(mfaCode ? { mfaCode } : {}) })
+ return await refresh() ?? res
+diff --git a/App-frontend/betting-frontend/src/auth/ForgotPassword.jsx b/App-frontend/betting-frontend/src/auth/ForgotPassword.jsx
+new file mode 100644
+index 0000000..b9da99c
+--- /dev/null
++++ b/App-frontend/betting-frontend/src/auth/ForgotPassword.jsx
+@@ -0,0 +1,49 @@
++import { useState } from 'react';
++import { Link } from 'react-router-dom';
++import AuthShell from '../components/AuthShell.jsx';
++import { Field, Notice, btnPrimary, inputCls } from '../components/ui.jsx';
++import { api } from '../lib/api.js';
++
++export default function ForgotPassword() {
++  const [email, setEmail] = useState('');
++  const [sent, setSent] = useState(false);
++  const [error, setError] = useState('');
++  const [loading, setLoading] = useState(false);
++
++  const submit = async (e) => {
++    e.preventDefault();
++    setError('');
++    setLoading(true);
++    try {
++      await api.forgotPassword(email.trim());
++      setSent(true);
++    } catch (err) {
++      setError(err.message || 'Could not request a reset link. Please try again.');
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  return (
++    <AuthShell title="Reset your password" subtitle="We'll email you a link and remind you of your username.">
++      {sent ? (
++        <Notice>
++          If an account uses <strong>{email.trim()}</strong>, a reset link is on its way. It expires in 30 minutes. Check your spam folder too.
++        </Notice>
++      ) : (
++        <form onSubmit={submit} className="flex flex-col gap-4">
++          <Field label="Email" htmlFor="fp-email">
++            <input id="fp-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className={inputCls} />
++          </Field>
++          {error && <Notice kind="err">{error}</Notice>}
++          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-[11px] !text-[15px] mt-1`}>
++            {loading ? 'Sending…' : 'Email me a link'}
++          </button>
++        </form>
++      )}
++      <p className="mt-6 text-[14px] text-mu text-center">
++        <Link to="/login" className="text-pr hover:text-prh font-medium">Back to sign in</Link>
++      </p>
++    </AuthShell>
++  );
++}
+diff --git a/App-frontend/betting-frontend/src/auth/Login.jsx b/App-frontend/betting-frontend/src/auth/Login.jsx
+index 2ae3b39..7ebb6ad 100644
+--- a/App-frontend/betting-frontend/src/auth/Login.jsx
++++ b/App-frontend/betting-frontend/src/auth/Login.jsx
+@@ -56,6 +56,7 @@ export default function Login() {
+             className={inputCls}
+           />
+         </Field>
++        <Link to="/forgot-password" className="self-end -mt-1.5 text-[13px] text-pr hover:text-prh">Forgot username or password?</Link>
+         <Field label="Administrator MFA code (if required)" htmlFor="login-mfa">
+           <input
+             id="login-mfa"
+diff --git a/App-frontend/betting-frontend/src/auth/ResetPassword.jsx b/App-frontend/betting-frontend/src/auth/ResetPassword.jsx
+new file mode 100644
+index 0000000..4eacf5f
+--- /dev/null
++++ b/App-frontend/betting-frontend/src/auth/ResetPassword.jsx
+@@ -0,0 +1,68 @@
++import { useState } from 'react';
++import { Link, useLocation } from 'react-router-dom';
++import { useAuth } from './AuthContext.jsx';
++import AuthShell from '../components/AuthShell.jsx';
++import { Field, Notice, btnPrimary, inputCls } from '../components/ui.jsx';
++import { api } from '../lib/api.js';
++import { linkToken } from '../lib/linkToken.js';
++
++export default function ResetPassword() {
++  const token = linkToken(useLocation().hash);
++  const { refresh } = useAuth();
++  const [form, setForm] = useState({ password: '', confirm: '' });
++  const [done, setDone] = useState(false);
++  const [error, setError] = useState('');
++  const [loading, setLoading] = useState(false);
++
++  const submit = async (e) => {
++    e.preventDefault();
++    setError('');
++    if (form.password !== form.confirm) {
++      setError("Passwords don't match.");
++      return;
++    }
++    setLoading(true);
++    try {
++      await api.resetPassword(token, form.password);
++      setDone(true);
++      await refresh(); // Any session in this browser was just signed out.
++    } catch (err) {
++      setError(err.message || 'Could not reset your password. Please try again.');
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
++
++  return (
++    <AuthShell title="Choose a new password" subtitle="This signs you out on every device.">
++      {done ? (
++        <>
++          <Notice>Your password has been changed.</Notice>
++          <Link to="/login" className={`${btnPrimary} w-full !h-12 !rounded-[11px] !text-[15px] mt-5`}>Sign in</Link>
++        </>
++      ) : !token ? (
++        <Notice kind="err">This link is incomplete. Open it again from your email or request a new one.</Notice>
++      ) : (
++        <form onSubmit={submit} className="flex flex-col gap-4">
++          <Field label="New password" hint="At least 10 characters" htmlFor="rp-password">
++            <input id="rp-password" type="password" autoComplete="new-password" minLength={10} maxLength={72} value={form.password} onChange={set('password')} required className={inputCls} />
++          </Field>
++          <Field label="Confirm new password" htmlFor="rp-confirm">
++            <input id="rp-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} required className={inputCls} />
++          </Field>
++          {error && <Notice kind="err">{error}</Notice>}
++          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-[11px] !text-[15px] mt-1`}>
++            {loading ? 'Saving…' : 'Change password'}
++          </button>
++        </form>
++      )}
++      {!done && (
++        <p className="mt-6 text-[14px] text-mu text-center">
++          <Link to="/forgot-password" className="text-pr hover:text-prh font-medium">Request a new link</Link>
++        </p>
++      )}
++    </AuthShell>
++  );
++}
+diff --git a/App-frontend/betting-frontend/src/auth/Signup.jsx b/App-frontend/betting-frontend/src/auth/Signup.jsx
+index 576c228..f405700 100644
+--- a/App-frontend/betting-frontend/src/auth/Signup.jsx
++++ b/App-frontend/betting-frontend/src/auth/Signup.jsx
+@@ -20,7 +20,7 @@ export default function Signup() {
+     }
+     setLoading(true);
+     try {
+-      await signup(form.username.trim(), form.email.trim() || null, form.password);
++      await signup(form.username.trim(), form.email.trim(), form.password);
+       nav('/dashboard');
+     } catch (err) {
+       setError(err.message || 'Signup failed. Please try again.');
+@@ -37,11 +37,11 @@ export default function Signup() {
+         <Field label="Username" htmlFor="su-username">
+           <input id="su-username" type="text" autoComplete="username" placeholder="Choose a username" value={form.username} onChange={set('username')} required className={inputCls} />
+         </Field>
+-        <Field label={<>Email <span className="text-mu font-normal">(optional)</span></>} htmlFor="su-email">
+-          <input id="su-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} className={inputCls} />
++        <Field label="Email" hint="We'll send a link to confirm it. It's also how you recover your account." htmlFor="su-email">
++          <input id="su-email" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={set('email')} required className={inputCls} />
+         </Field>
+         <Field label="Password" htmlFor="su-password">
+-          <input id="su-password" type="password" autoComplete="new-password" placeholder="Create a password" value={form.password} onChange={set('password')} required className={inputCls} />
++          <input id="su-password" type="password" autoComplete="new-password" placeholder="At least 10 characters" minLength={10} maxLength={72} value={form.password} onChange={set('password')} required className={inputCls} />
+         </Field>
+         <Field label="Confirm password" htmlFor="su-confirm">
+           <input id="su-confirm" type="password" autoComplete="new-password" placeholder="Repeat your password" value={form.confirm} onChange={set('confirm')} required className={inputCls} />
+diff --git a/App-frontend/betting-frontend/src/auth/VerifyEmail.jsx b/App-frontend/betting-frontend/src/auth/VerifyEmail.jsx
+new file mode 100644
+index 0000000..7b69fb0
+--- /dev/null
++++ b/App-frontend/betting-frontend/src/auth/VerifyEmail.jsx
+@@ -0,0 +1,55 @@
++import { useState } from 'react';
++import { Link, useLocation } from 'react-router-dom';
++import { useAuth } from './AuthContext.jsx';
++import AuthShell from '../components/AuthShell.jsx';
++import { Notice, btnPrimary } from '../components/ui.jsx';
++import { api } from '../lib/api.js';
++import { linkToken } from '../lib/linkToken.js';
++
++/**
++ * Needs a click on purpose: email security scanners open links automatically
++ * and would otherwise use up the single-use token before the person does.
++ */
++export default function VerifyEmail() {
++  const token = linkToken(useLocation().hash);
++  const { user, refresh } = useAuth();
++  const [done, setDone] = useState(false);
++  const [error, setError] = useState('');
++  const [loading, setLoading] = useState(false);
++
++  const confirm = async () => {
++    setError('');
++    setLoading(true);
++    try {
++      await api.verifyEmail(token);
++      setDone(true);
++      await refresh();
++    } catch (err) {
++      setError(err.message || 'Could not confirm your email. Please try again.');
++    } finally {
++      setLoading(false);
++    }
++  };
++
++  const big = `${btnPrimary} w-full !h-12 !rounded-[11px] !text-[15px]`;
++
++  return (
++    <AuthShell title="Confirm your email" subtitle="One click and you're done.">
++      <div className="flex flex-col gap-5">
++        {done ? (
++          <>
++            <Notice>Your email is confirmed.</Notice>
++            <Link to={user ? '/dashboard' : '/login'} className={big}>{user ? 'Go to dashboard' : 'Sign in'}</Link>
++          </>
++        ) : !token ? (
++          <Notice kind="err">This link is incomplete. Open it again from your email.</Notice>
++        ) : (
++          <>
++            {error && <Notice kind="err">{error} You can send another from Settings.</Notice>}
++            <button onClick={confirm} disabled={loading} className={big}>{loading ? 'Confirming…' : 'Confirm email'}</button>
++          </>
++        )}
++      </div>
++    </AuthShell>
++  );
++}
+diff --git a/App-frontend/betting-frontend/src/components/Navbar.jsx b/App-frontend/betting-frontend/src/components/Navbar.jsx
+index 74e16f6..1032596 100644
+--- a/App-frontend/betting-frontend/src/components/Navbar.jsx
++++ b/App-frontend/betting-frontend/src/components/Navbar.jsx
+@@ -20,6 +20,9 @@ const GUEST_LINKS = [
+   { to: "/blog", label: "Blog" },
+ ];
+ 
++// These render their own header through AuthShell.
++const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"];
++
+ const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/");
+ 
+ function SearchBox() {
+@@ -111,7 +114,7 @@ export default function Navbar() {
+   const roles = user?.roles ?? [];
+   const isAdmin = roles.includes("ROLE_ADMIN") || roles.includes("ADMIN");
+ 
+-  if (pathname === "/login" || pathname === "/signup") return null;
++  if (AUTH_PAGES.includes(pathname)) return null;
+   if (pathname.startsWith("/admin")) return null;
+ 
+   const onLogout = async () => {
+diff --git a/App-frontend/betting-frontend/src/dashboard/AccountSecurity.jsx b/App-frontend/betting-frontend/src/dashboard/AccountSecurity.jsx
+new file mode 100644
+index 0000000..67ac696
+--- /dev/null
++++ b/App-frontend/betting-frontend/src/dashboard/AccountSecurity.jsx
+@@ -0,0 +1,105 @@
++import { useState } from "react";
++import { useAuth } from "../auth/AuthContext.jsx";
++import { Field, Notice, btnPrimary, btnSecondary, inputCls } from "../components/ui.jsx";
++import { api } from "../lib/api.js";
++
++const EMPTY = { current: "", next: "", confirm: "" };
++
++export function EmailVerification() {
++  const { user } = useAuth();
++  const [state, setState] = useState({ busy: false, sent: false, error: "" });
++  if (!user?.email) return null;
++
++  const resend = async () => {
++    setState({ busy: true, sent: false, error: "" });
++    try {
++      await api.resendVerification();
++      setState({ busy: false, sent: true, error: "" });
++    } catch (err) {
++      setState({ busy: false, sent: false, error: err.message || "Could not send the email." });
++    }
++  };
++
++  return (
++    <div className="py-4 border-b border-bd flex flex-col gap-3">
++      <div className="flex items-center justify-between gap-6">
++        <div className="min-w-0">
++          <div className="text-[14.5px] font-[550]">Email verification</div>
++          <div className="text-[13px] text-mu mt-0.5">
++            {user.emailVerified ? "Your email is confirmed" : "Confirm your email so you can always recover your account"}
++          </div>
++        </div>
++        {user.emailVerified
++          ? <span className="text-[13px] font-semibold text-yes">Verified</span>
++          : <button onClick={resend} disabled={state.busy} className={`${btnSecondary} flex-none`}>{state.busy ? "Sending…" : "Send link"}</button>}
++      </div>
++      {state.sent && <Notice>Link sent to {user.email}. It expires in 24 hours.</Notice>}
++      {state.error && <Notice kind="err">{state.error}</Notice>}
++    </div>
++  );
++}
++
++export function ChangePassword() {
++  const { refresh } = useAuth();
++  const [open, setOpen] = useState(false);
++  const [form, setForm] = useState(EMPTY);
++  const [busy, setBusy] = useState(false);
++  const [done, setDone] = useState(false);
++  const [error, setError] = useState("");
++
++  const toggle = () => {
++    setOpen(!open);
++    setForm(EMPTY);
++    setError("");
++    setDone(false);
++  };
++
++  const submit = async (e) => {
++    e.preventDefault();
++    setError("");
++    if (form.next !== form.confirm) {
++      setError("New passwords don't match.");
++      return;
++    }
++    setBusy(true);
++    try {
++      await api.changePassword(form.current, form.next);
++      setForm(EMPTY);
++      setOpen(false);
++      setDone(true);
++      await refresh();
++    } catch (err) {
++      setError(err.message || "Could not change your password.");
++    } finally {
++      setBusy(false);
++    }
++  };
++
++  const input = (key, label, autoComplete, extra = {}) => (
++    <Field label={label} htmlFor={`cp-${key}`}>
++      <input id={`cp-${key}`} type="password" autoComplete={autoComplete} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} required className={inputCls} {...extra} />
++    </Field>
++  );
++
++  return (
++    <div className="py-4 flex flex-col gap-4">
++      <div className="flex items-center justify-between gap-6">
++        <div className="min-w-0">
++          <div className="text-[14.5px] font-[550]">Password</div>
++          <div className="text-[13px] text-mu mt-0.5">Changing it signs you out on your other devices</div>
++        </div>
++        <button onClick={toggle} className={`${btnSecondary} flex-none`}>{open ? "Cancel" : "Change password"}</button>
++      </div>
++      {done && <Notice>Your password has been changed.</Notice>}
++      {open && (
++        <form onSubmit={submit} className="flex flex-col gap-4 sm:max-w-sm">
++          {input("current", "Current password", "current-password")}
++          {input("next", "New password (at least 10 characters)", "new-password", { minLength: 10, maxLength: 72 })}
++          {input("confirm", "Confirm new password", "new-password")}
++          {error && <Notice kind="err">{error}</Notice>}
++          <button type="submit" disabled={busy} className={btnPrimary}>{busy ? "Saving…" : "Save password"}</button>
++        </form>
++      )}
++    </div>
++  );
++}
+diff --git a/App-frontend/betting-frontend/src/dashboard/Settings.jsx b/App-frontend/betting-frontend/src/dashboard/Settings.jsx
+index 2cefccd..09cac1e 100644
+--- a/App-frontend/betting-frontend/src/dashboard/Settings.jsx
++++ b/App-frontend/betting-frontend/src/dashboard/Settings.jsx
+@@ -1,6 +1,7 @@
+ import { useState } from "react";
+ import { useAuth } from "../auth/AuthContext.jsx";
+ import { useTheme } from "../lib/theme.jsx";
++import { ChangePassword, EmailVerification } from "./AccountSecurity.jsx";
+ import { fmtDate } from "../lib/format.js";
+ import { Page, PageHeader, Segmented, Toggle, btnDanger, btnSecondary, card, inputCls } from "../components/ui.jsx";
+ 
+@@ -97,9 +98,8 @@ export default function Settings() {
+         <ToggleRow label="Two-factor authentication" description="Add an extra layer of security to your account" on={twoFactorAuth} onChange={setTwoFactorAuth} />
+         <ToggleRow label="Public profile" description="Allow others to view your trading history" on={publicProfile} onChange={setPublicProfile} />
+         <ToggleRow label="Show statistics" description="Display your win rate and stats on your profile" on={showStats} onChange={setShowStats} />
+-        <Row label="Password" description="Change the password you use to sign in">
+-          <button className={btnSecondary}>Change password</button>
+-        </Row>
++        <EmailVerification />
++        <ChangePassword />
+       </Section>
+ 
+       <Section title="Trading preferences">
+diff --git a/App-frontend/betting-frontend/src/lib/api.js b/App-frontend/betting-frontend/src/lib/api.js
+index fd0969e..7a44d78 100644
+--- a/App-frontend/betting-frontend/src/lib/api.js
++++ b/App-frontend/betting-frontend/src/lib/api.js
+@@ -77,5 +77,10 @@ export const api = {
+ 	signup: (payload) => authRequest('/auth/signup', { method: 'POST', body: payload }),
+ 	login: (payload) => authRequest('/auth/login', { method: 'POST', body: payload }),
+ 	logout: () => authRequest('/auth/logout', { method: 'POST' }),
++	forgotPassword: (email) => request('/auth/forgot-password', { method: 'POST', body: { email } }),
++	resetPassword: (token, password) => authRequest('/auth/reset-password', { method: 'POST', body: { token, password } }),
++	verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: { token } }),
++	resendVerification: () => request('/auth/resend-verification', { method: 'POST' }),
++	changePassword: (currentPassword, newPassword) => authRequest('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+ 	me: () => request('/auth/me'),
+ }
+diff --git a/App-frontend/betting-frontend/src/lib/linkToken.js b/App-frontend/betting-frontend/src/lib/linkToken.js
+new file mode 100644
+index 0000000..ffeb8c2
+--- /dev/null
++++ b/App-frontend/betting-frontend/src/lib/linkToken.js
+@@ -0,0 +1,4 @@
++/** Emailed links carry the token in the fragment so it never reaches server logs. */
++export function linkToken(hash) {
++	return new URLSearchParams(hash.replace(/^#/, '')).get('token') || ''
++}
+diff --git a/App/docs/security-production-runbook.md b/App/docs/security-production-runbook.md
+index 69be44b..ff707d9 100644
+--- a/App/docs/security-production-runbook.md
++++ b/App/docs/security-production-runbook.md
+@@ -17,13 +17,28 @@ Set these values in the Render service and never commit them:
+ | `MFA_ENCRYPTION_KEY` | Independent random value of at least 32 bytes |
+ | `JWT_ISSUER` | Stable production issuer, for example `pryzm-api` |
+ | `JWT_AUDIENCE` | Stable browser-client audience, for example `pryzm-web` |
++| `MAIL_ENABLED` | `true` to send email. While `false`, password reset and verification return 503 |
++| `MAIL_USERNAME`, `MAIL_PASSWORD` | Brevo SMTP login and key; required when mail is enabled |
++| `MAIL_FROM` | Sender address verified in Brevo, preferably on an authenticated `pryzm.ca` domain |
++| `APP_WEB_BASE_URL` | HTTPS origin of the web app used in emailed links; defaults to `https://pryzm.ca` |
+ | `PORT` | Supplied by Render; defaults to `8080` |
+ | `SIGNUP_BONUS_ENABLED` | Keep `false` unless granting transferable signup credit is explicitly approved |
+ | `SIGNUP_BONUS_CENTS` | Positive amount no greater than `1000000`; ignored while the bonus is disabled |
+ 
+ `REDIS_URL` is required because production rate limiting is enabled and login and financial
+ operations fail closed when Redis is unavailable. Mail and news credentials are optional while
+-their integrations are disabled.
++their integrations are disabled. `MAIL_ENABLED=true` also turns on fund-request notifications.
++
++## Account recovery
++
++- V9 adds `users.email_verified_at` and `account_tokens`. Existing accounts start unverified and
++  keep full access; verification is recorded but does not gate login or trading.
++- Links are single use and stored only as SHA-256 hashes. Reset links last 30 minutes and
++  verification links 24 hours. A new link replaces the previous one.
++- Resetting or changing a password signs out every other session. Administrators still need their
++  MFA code to log in after a reset.
++- After enabling mail, reset the password of a test account end to end from a real inbox. Confirm
++  that Brevo click tracking, if enabled, preserves the `#token=` part of the link.
+ 
+ ## Schema bootstrap and upgrade paths
+ 
+diff --git a/App/src/main/java/com/betting/backend/auth/AuthController.java b/App/src/main/java/com/betting/backend/auth/AuthController.java
+index 5134ee0..32114e3 100644
+--- a/App/src/main/java/com/betting/backend/auth/AuthController.java
++++ b/App/src/main/java/com/betting/backend/auth/AuthController.java
+@@ -8,8 +8,6 @@ import org.springframework.security.core.Authentication;
+ import org.springframework.security.web.csrf.CsrfToken;
+ import com.betting.backend.auth.dto.*;
+ import com.betting.backend.user.User;
+-import org.springframework.http.CacheControl;
+-import org.springframework.http.HttpHeaders;
+ import org.springframework.http.ResponseCookie;
+ import org.springframework.http.ResponseEntity;
+ import org.springframework.security.authentication.*;
+@@ -69,38 +67,29 @@ public class AuthController {
+                 .map(GrantedAuthority::getAuthority) // e.g. "ROLE_USER", "ROLE_ADMIN"
+                 .toList();
+ 
+-        Long userId = null;
+         if (auth.getPrincipal() instanceof User user) {
+-            userId = user.getId();
++            return ResponseEntity.ok(new MeResponse(
++                    user.getId(), username, roles, user.getEmail(), user.isEmailVerified()));
+         }
+ 
+-        return ResponseEntity.ok(new MeResponse(userId, username, roles));
++        return ResponseEntity.ok(new MeResponse(null, username, roles));
+     }
+   @PostMapping("/signup")
+     public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest req,
+                                     HttpServletRequest request) {
+       rateLimiter.checkSignup(request.getRemoteAddr());
+-      boolean bearerMode = requireSupportedAuthMode(request);
++      boolean bearerMode = AuthSessions.bearerRequested(request);
+ 
+     User u = signupService.signup(req);
+     String token = jwt.generate(u);
+-    if (bearerMode) {
+-      return ResponseEntity.ok()
+-        .cacheControl(CacheControl.noStore())
+-        .body(AuthResponse.bearer(
+-            u.getUsername(), token, securityProperties.getJwtLifetime()));
+-    }
+-    return ResponseEntity.ok()
+-      .cacheControl(CacheControl.noStore())
+-      .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
+-      .body(new AuthResponse(u.getUsername()));
++    return AuthSessions.respond(u, token, bearerMode, securityProperties);
+   }
+ 
+   @PostMapping("/login")
+   public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req,
+                                  HttpServletRequest request) {
+     rateLimiter.checkLogin(request.getRemoteAddr(), req.username());
+-    boolean bearerMode = requireSupportedAuthMode(request);
++    boolean bearerMode = AuthSessions.bearerRequested(request);
+ 
+     // Clear existing authentication before logging in new user
+     SecurityContextHolder.clearContext();
+@@ -125,33 +114,13 @@ public class AuthController {
+       }
+       rateLimiter.clearLoginFailures(req.username());
+       String token = jwt.generate(user);
+-      if (bearerMode) {
+-        return ResponseEntity.ok()
+-          .cacheControl(CacheControl.noStore())
+-          .body(AuthResponse.bearer(
+-              user.getUsername(), token, securityProperties.getJwtLifetime()));
+-      }
+-      return ResponseEntity.ok()
+-        .cacheControl(CacheControl.noStore())
+-        .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
+-        .body(new AuthResponse(user.getUsername()));
++      return AuthSessions.respond(user, token, bearerMode, securityProperties);
+     } catch (AuthenticationException ex) {
+       rateLimiter.recordLoginFailure(req.username());
+       throw ex;
+     }
+   }
+ 
+-  private boolean requireSupportedAuthMode(HttpServletRequest request) {
+-    String mode = request.getHeader(AUTH_MODE_HEADER);
+-    if (mode == null || mode.isBlank()) {
+-      return false;
+-    }
+-    if (BEARER_AUTH_MODE.equalsIgnoreCase(mode.trim())) {
+-      return true;
+-    }
+-    throw new IllegalArgumentException("Unsupported " + AUTH_MODE_HEADER);
+-  }
+-
+   private boolean isAdministrator(User user) {
+     return user.getAuthorities().stream()
+         .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+@@ -172,15 +141,4 @@ public class AuthController {
+       .build();
+   }
+ 
+-
+-
+-  private ResponseCookie authCookie(String token) {
+-    return ResponseCookie.from(securityProperties.getCookieName(), token)
+-      .httpOnly(true)
+-      .secure(securityProperties.isCookieSecure())
+-      .sameSite(securityProperties.getCookieSameSite())
+-      .path("/")
+-      .maxAge(securityProperties.getJwtLifetime())
+-      .build();
+-  }
+ }
+diff --git a/App/src/main/java/com/betting/backend/auth/AuthSessions.java b/App/src/main/java/com/betting/backend/auth/AuthSessions.java
+new file mode 100644
+index 0000000..99c7c14
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/AuthSessions.java
+@@ -0,0 +1,50 @@
++package com.betting.backend.auth;
++
++import org.springframework.http.CacheControl;
++import org.springframework.http.HttpHeaders;
++import org.springframework.http.ResponseCookie;
++import org.springframework.http.ResponseEntity;
++
++import com.betting.backend.auth.dto.AuthResponse;
++import com.betting.backend.config.SecurityProperties;
++import com.betting.backend.user.User;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++/** Delivers a new session as a bearer token (mobile) or an HTTP-only cookie (web). */
++public final class AuthSessions {
++
++    private AuthSessions() {}
++
++    public static boolean bearerRequested(HttpServletRequest request) {
++        String mode = request.getHeader(AuthController.AUTH_MODE_HEADER);
++        if (mode == null || mode.isBlank()) {
++            return false;
++        }
++        if (AuthController.BEARER_AUTH_MODE.equalsIgnoreCase(mode.trim())) {
++            return true;
++        }
++        throw new IllegalArgumentException("Unsupported " + AuthController.AUTH_MODE_HEADER);
++    }
++
++    public static ResponseEntity<AuthResponse> respond(
++            User user, String token, boolean bearer, SecurityProperties properties) {
++        if (bearer) {
++            return ResponseEntity.ok()
++                    .cacheControl(CacheControl.noStore())
++                    .body(AuthResponse.bearer(
++                            user.getUsername(), token, properties.getJwtLifetime()));
++        }
++        ResponseCookie cookie = ResponseCookie.from(properties.getCookieName(), token)
++                .httpOnly(true)
++                .secure(properties.isCookieSecure())
++                .sameSite(properties.getCookieSameSite())
++                .path("/")
++                .maxAge(properties.getJwtLifetime())
++                .build();
++        return ResponseEntity.ok()
++                .cacheControl(CacheControl.noStore())
++                .header(HttpHeaders.SET_COOKIE, cookie.toString())
++                .body(new AuthResponse(user.getUsername()));
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/MeResponse.java b/App/src/main/java/com/betting/backend/auth/MeResponse.java
+index 60047b6..59ed80e 100644
+--- a/App/src/main/java/com/betting/backend/auth/MeResponse.java
++++ b/App/src/main/java/com/betting/backend/auth/MeResponse.java
+@@ -6,6 +6,8 @@ public class MeResponse {
+     private Long userId;
+     private String username;
+     private List<String> roles;
++    private String email;
++    private boolean emailVerified;
+ 
+     public MeResponse(Long userId, String username, List<String> roles) {
+         this.userId = userId;
+@@ -13,7 +15,16 @@ public class MeResponse {
+         this.roles = roles;
+     }
+ 
++    public MeResponse(Long userId, String username, List<String> roles,
++                      String email, boolean emailVerified) {
++        this(userId, username, roles);
++        this.email = email;
++        this.emailVerified = emailVerified;
++    }
++
+     public Long getUserId() { return userId; }
+     public String getUsername() { return username; }
+     public List<String> getRoles() { return roles; }
++    public String getEmail() { return email; }
++    public boolean isEmailVerified() { return emailVerified; }
+ }
+diff --git a/App/src/main/java/com/betting/backend/auth/SignupService.java b/App/src/main/java/com/betting/backend/auth/SignupService.java
+index 2a2e2de..daa0d02 100644
+--- a/App/src/main/java/com/betting/backend/auth/SignupService.java
++++ b/App/src/main/java/com/betting/backend/auth/SignupService.java
+@@ -3,12 +3,14 @@ package com.betting.backend.auth;
+ import java.util.Locale;
+ import java.util.Set;
+ 
++import org.springframework.context.ApplicationEventPublisher;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ import org.springframework.web.server.ResponseStatusException;
+ 
++import com.betting.backend.auth.account.SignupCompletedEvent;
+ import com.betting.backend.auth.dto.SignupRequest;
+ import com.betting.backend.config.FinancialProperties;
+ import com.betting.backend.user.User;
+@@ -24,15 +26,18 @@ public class SignupService {
+     private final PasswordEncoder encoder;
+     private final WalletService walletService;
+     private final FinancialProperties financialProperties;
++    private final ApplicationEventPublisher events;
+ 
+     public SignupService(UserRepository users,
+                          PasswordEncoder encoder,
+                          WalletService walletService,
+-                         FinancialProperties financialProperties) {
++                         FinancialProperties financialProperties,
++                         ApplicationEventPublisher events) {
+         this.users = users;
+         this.encoder = encoder;
+         this.walletService = walletService;
+         this.financialProperties = financialProperties;
++        this.events = events;
+     }
+ 
+     @Transactional
+@@ -62,6 +67,8 @@ public class SignupService {
+                 SIGNUP_BONUS_REFERENCE + ":" + saved.getId(),
+                 SIGNUP_BONUS_REFERENCE);
+         }
++        // Handled after commit, so a rolled-back signup never sends an email.
++        events.publishEvent(new SignupCompletedEvent(saved.getId()));
+         return saved;
+     }
+ 
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountController.java b/App/src/main/java/com/betting/backend/auth/account/AccountController.java
+new file mode 100644
+index 0000000..70a69ce
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountController.java
+@@ -0,0 +1,119 @@
++package com.betting.backend.auth.account;
++
++import java.util.Map;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.security.core.annotation.AuthenticationPrincipal;
++import org.springframework.web.bind.annotation.PostMapping;
++import org.springframework.web.bind.annotation.RequestBody;
++import org.springframework.web.bind.annotation.RequestMapping;
++import org.springframework.web.bind.annotation.RestController;
++import org.springframework.web.server.ResponseStatusException;
++
++import com.betting.backend.auth.AuthSessions;
++import com.betting.backend.auth.JwtUtil;
++import com.betting.backend.auth.account.dto.ChangePasswordRequest;
++import com.betting.backend.auth.account.dto.ForgotPasswordRequest;
++import com.betting.backend.auth.account.dto.ResetPasswordRequest;
++import com.betting.backend.auth.account.dto.VerifyEmailRequest;
++import com.betting.backend.auth.dto.AuthResponse;
++import com.betting.backend.auth.ratelimit.AuthRateLimiter;
++import com.betting.backend.auth.ratelimit.RateLimitUnavailableException;
++import com.betting.backend.config.SecurityProperties;
++import com.betting.backend.user.User;
++
++import jakarta.servlet.http.HttpServletRequest;
++import jakarta.validation.Valid;
++
++@RestController
++@RequestMapping("/auth")
++public class AccountController {
++
++    private static final Logger log = LoggerFactory.getLogger(AccountController.class);
++
++    private final AccountService accounts;
++    private final AccountEmailDispatcher emails;
++    private final AccountEmailSender emailSender;
++    private final AuthRateLimiter rateLimiter;
++    private final JwtUtil jwt;
++    private final SecurityProperties securityProperties;
++
++    public AccountController(AccountService accounts,
++                             AccountEmailDispatcher emails,
++                             AccountEmailSender emailSender,
++                             AuthRateLimiter rateLimiter,
++                             JwtUtil jwt,
++                             SecurityProperties securityProperties) {
++        this.accounts = accounts;
++        this.emails = emails;
++        this.emailSender = emailSender;
++        this.rateLimiter = rateLimiter;
++        this.jwt = jwt;
++        this.securityProperties = securityProperties;
++    }
++
++    @PostMapping("/forgot-password")
++    public ResponseEntity<Map<String, String>> forgotPassword(
++            @Valid @RequestBody ForgotPasswordRequest body, HttpServletRequest request) {
++        rateLimiter.checkPasswordResetRequest(request.getRemoteAddr(), body.email());
++        requireEmailAvailable();
++        emails.requestPasswordReset(body.email());
++        // Identical for known and unknown addresses.
++        return ResponseEntity.accepted().body(Map.of("message",
++                "If an account uses that email, a reset link is on its way."));
++    }
++
++    @PostMapping("/reset-password")
++    public ResponseEntity<Void> resetPassword(
++            @Valid @RequestBody ResetPasswordRequest body, HttpServletRequest request) {
++        rateLimiter.checkAccountLink(request.getRemoteAddr());
++        User user = accounts.resetPassword(body.token(), body.password());
++        try {
++            // Failed attempts that led to the reset must not block the next login.
++            rateLimiter.clearLoginFailures(user.getUsername());
++        } catch (RateLimitUnavailableException exception) {
++            log.warn("Password reset for userId={} but login failures were not cleared",
++                    user.getId());
++        }
++        return ResponseEntity.noContent().build();
++    }
++
++    @PostMapping("/verify-email")
++    public ResponseEntity<Void> verifyEmail(
++            @Valid @RequestBody VerifyEmailRequest body, HttpServletRequest request) {
++        rateLimiter.checkAccountLink(request.getRemoteAddr());
++        accounts.verifyEmail(body.token());
++        return ResponseEntity.noContent().build();
++    }
++
++    @PostMapping("/resend-verification")
++    public ResponseEntity<Void> resendVerification(@AuthenticationPrincipal User user) {
++        rateLimiter.checkVerificationResend(user.getId());
++        requireEmailAvailable();
++        emails.requestEmailVerification(user.getId());
++        return ResponseEntity.accepted().build();
++    }
++
++    /** Signs out every other session and returns a fresh one for the caller. */
++    @PostMapping("/change-password")
++    public ResponseEntity<AuthResponse> changePassword(
++            @Valid @RequestBody ChangePasswordRequest body,
++            @AuthenticationPrincipal User principal,
++            HttpServletRequest request) {
++        boolean bearer = AuthSessions.bearerRequested(request);
++        rateLimiter.checkPasswordChange(principal.getId());
++        User user = accounts.changePassword(
++                principal.getId(), body.currentPassword(), body.newPassword());
++        return AuthSessions.respond(user, jwt.generate(user), bearer, securityProperties);
++    }
++
++    private void requireEmailAvailable() {
++        if (!emailSender.isAvailable()) {
++            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
++                    "Email is not available right now. Contact support.");
++        }
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountEmailDispatcher.java b/App/src/main/java/com/betting/backend/auth/account/AccountEmailDispatcher.java
+new file mode 100644
+index 0000000..5514e21
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountEmailDispatcher.java
+@@ -0,0 +1,74 @@
++package com.betting.backend.auth.account;
++
++import java.util.concurrent.LinkedBlockingQueue;
++import java.util.concurrent.RejectedExecutionException;
++import java.util.concurrent.ThreadPoolExecutor;
++import java.util.concurrent.TimeUnit;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.DisposableBean;
++import org.springframework.stereotype.Component;
++import org.springframework.transaction.event.TransactionPhase;
++import org.springframework.transaction.event.TransactionalEventListener;
++
++/**
++ * Looks up accounts and sends links off the request thread. Password-reset
++ * requests therefore take the same time whether or not the address exists, and
++ * a slow mail server cannot stall signup.
++ */
++@Component
++public class AccountEmailDispatcher implements DisposableBean {
++
++    private static final Logger log = LoggerFactory.getLogger(AccountEmailDispatcher.class);
++
++    private final AccountService accounts;
++    private final AccountEmailSender sender;
++    private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
++            2, 2, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(200),
++            runnable -> new Thread(runnable, "account-email"));
++
++    public AccountEmailDispatcher(AccountService accounts, AccountEmailSender sender) {
++        this.accounts = accounts;
++        this.sender = sender;
++    }
++
++    public void requestPasswordReset(String email) {
++        submit("password reset", () ->
++                accounts.issuePasswordReset(email).ifPresent(sender::sendPasswordReset));
++    }
++
++    public void requestEmailVerification(Long userId) {
++        submit("email verification", () ->
++                accounts.issueEmailVerification(userId).ifPresent(sender::sendEmailVerification));
++    }
++
++    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
++    public void onSignupCompleted(SignupCompletedEvent event) {
++        if (sender.isAvailable()) {
++            requestEmailVerification(event.userId());
++        }
++    }
++
++    private void submit(String description, Runnable task) {
++        try {
++            executor.execute(() -> {
++                try {
++                    task.run();
++                } catch (RuntimeException exception) {
++                    log.error("Could not send {} email", description, exception);
++                }
++            });
++        } catch (RejectedExecutionException exception) {
++            log.error("Dropped {} email: queue is full or shutting down", description);
++        }
++    }
++
++    @Override
++    public void destroy() throws InterruptedException {
++        executor.shutdown();
++        if (!executor.awaitTermination(10, TimeUnit.SECONDS)) {
++            executor.shutdownNow();
++        }
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountEmailSender.java b/App/src/main/java/com/betting/backend/auth/account/AccountEmailSender.java
+new file mode 100644
+index 0000000..763f9d6
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountEmailSender.java
+@@ -0,0 +1,96 @@
++package com.betting.backend.auth.account;
++
++import java.nio.charset.StandardCharsets;
++
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Value;
++import org.springframework.mail.MailPreparationException;
++import org.springframework.mail.javamail.JavaMailSender;
++import org.springframework.mail.javamail.MimeMessageHelper;
++import org.springframework.stereotype.Component;
++import org.springframework.web.util.HtmlUtils;
++
++import jakarta.mail.MessagingException;
++import jakarta.mail.internet.MimeMessage;
++
++@Component
++public class AccountEmailSender {
++
++    private static final Logger log = LoggerFactory.getLogger(AccountEmailSender.class);
++
++    private final JavaMailSender mailSender;
++    private final AccountProperties properties;
++    private final boolean mailEnabled;
++    private final String from;
++
++    public AccountEmailSender(JavaMailSender mailSender,
++                              AccountProperties properties,
++                              @Value("${app.mail.enabled:false}") boolean mailEnabled,
++                              @Value("${app.mail.from:pryzmcompany@gmail.com}") String from) {
++        this.mailSender = mailSender;
++        this.properties = properties;
++        this.mailEnabled = mailEnabled;
++        this.from = from;
++    }
++
++    /** False when a link would go nowhere, so callers can say so instead of claiming it was sent. */
++    public boolean isAvailable() {
++        return mailEnabled || properties.isLogLinks();
++    }
++
++    public void sendPasswordReset(IssuedLink link) {
++        send(link, "Reset your Pryzm password", "Reset password", "/reset-password",
++                "Someone asked to reset the password for your Pryzm account. Your username is "
++                        + link.username() + ".",
++                "This link works once and expires in "
++                        + properties.getPasswordResetLifetime().toMinutes()
++                        + " minutes. If this wasn't you, ignore this email; "
++                        + "your password has not changed.");
++    }
++
++    public void sendEmailVerification(IssuedLink link) {
++        send(link, "Confirm your email for Pryzm", "Confirm email", "/verify-email",
++                "Confirm that this address belongs to the Pryzm account "
++                        + link.username() + ".",
++                "This link works once and expires in "
++                        + properties.getEmailVerificationLifetime().toHours()
++                        + " hours. If you didn't create this account, ignore this email.");
++    }
++
++    private void send(IssuedLink link, String subject, String action, String path,
++                      String intro, String outro) {
++        // The token goes in the fragment, which browsers never send to servers,
++        // so it stays out of access logs and Referer headers.
++        String url = properties.getWebBaseUrl().replaceAll("/+$", "")
++                + path + "#token=" + link.rawToken();
++        if (!mailEnabled) {
++            if (properties.isLogLinks()) {
++                log.warn("Mail disabled; {} link for userId={}: {}", action, link.userId(), url);
++            }
++            return;
++        }
++
++        String text = intro + "\n\n" + action + ": " + url + "\n\n" + outro + "\n";
++        String html = """
++                <div style="font-family:Arial,sans-serif;max-width:480px;padding:24px;color:#1b1730">
++                  <p style="font-size:16px;line-height:1.5">%s</p>
++                  <p style="margin:24px 0"><a href="%s" style="background:#6A5AE0;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">%s</a></p>
++                  <p style="font-size:13px;line-height:1.5;color:#666">%s</p>
++                </div>
++                """.formatted(HtmlUtils.htmlEscape(intro), HtmlUtils.htmlEscape(url),
++                        action, HtmlUtils.htmlEscape(outro));
++        try {
++            MimeMessage message = mailSender.createMimeMessage();
++            MimeMessageHelper helper = new MimeMessageHelper(
++                    message, true, StandardCharsets.UTF_8.name());
++            helper.setFrom(from);
++            helper.setTo(link.email());
++            helper.setSubject(subject);
++            helper.setText(text, html);
++            mailSender.send(message);
++        } catch (MessagingException exception) {
++            throw new MailPreparationException("Could not prepare account email", exception);
++        }
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountProperties.java b/App/src/main/java/com/betting/backend/auth/account/AccountProperties.java
+new file mode 100644
+index 0000000..076359e
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountProperties.java
+@@ -0,0 +1,50 @@
++package com.betting.backend.auth.account;
++
++import java.time.Duration;
++
++import org.springframework.boot.context.properties.ConfigurationProperties;
++import org.springframework.stereotype.Component;
++
++@Component
++@ConfigurationProperties(prefix = "app.account")
++public class AccountProperties {
++
++    /** Origin of the web app that serves /reset-password and /verify-email. */
++    private String webBaseUrl = "http://localhost:5173";
++    private Duration passwordResetLifetime = Duration.ofMinutes(30);
++    private Duration emailVerificationLifetime = Duration.ofHours(24);
++    /** Local development only: logs working links when mail is disabled. */
++    private boolean logLinks;
++
++    public String getWebBaseUrl() {
++        return webBaseUrl;
++    }
++
++    public void setWebBaseUrl(String webBaseUrl) {
++        this.webBaseUrl = webBaseUrl;
++    }
++
++    public Duration getPasswordResetLifetime() {
++        return passwordResetLifetime;
++    }
++
++    public void setPasswordResetLifetime(Duration passwordResetLifetime) {
++        this.passwordResetLifetime = passwordResetLifetime;
++    }
++
++    public Duration getEmailVerificationLifetime() {
++        return emailVerificationLifetime;
++    }
++
++    public void setEmailVerificationLifetime(Duration emailVerificationLifetime) {
++        this.emailVerificationLifetime = emailVerificationLifetime;
++    }
++
++    public boolean isLogLinks() {
++        return logLinks;
++    }
++
++    public void setLogLinks(boolean logLinks) {
++        this.logLinks = logLinks;
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountService.java b/App/src/main/java/com/betting/backend/auth/account/AccountService.java
+new file mode 100644
+index 0000000..7f567cf
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountService.java
+@@ -0,0 +1,150 @@
++package com.betting.backend.auth.account;
++
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.security.SecureRandom;
++import java.time.Duration;
++import java.time.Instant;
++import java.util.Base64;
++import java.util.HexFormat;
++import java.util.Optional;
++
++import org.springframework.security.crypto.password.PasswordEncoder;
++import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
++
++import com.betting.backend.audit.AuditService;
++import com.betting.backend.user.User;
++import com.betting.backend.user.UserRepository;
++import com.betting.backend.wallet.Exceptions.BusinessValidationException;
++
++/**
++ * Password reset, password change and email verification.
++ *
++ * <p>Every write locks the user row before touching account_tokens, so
++ * concurrent requests for one account serialize instead of deadlocking.
++ * Changing the password hash bumps the token version, which signs out every
++ * existing session.
++ */
++@Service
++public class AccountService {
++
++    private static final int TOKEN_BYTES = 32;
++
++    private final UserRepository users;
++    private final AccountTokenRepository tokens;
++    private final PasswordEncoder encoder;
++    private final AuditService audit;
++    private final AccountProperties properties;
++    private final SecureRandom random = new SecureRandom();
++
++    public AccountService(UserRepository users,
++                          AccountTokenRepository tokens,
++                          PasswordEncoder encoder,
++                          AuditService audit,
++                          AccountProperties properties) {
++        this.users = users;
++        this.tokens = tokens;
++        this.encoder = encoder;
++        this.audit = audit;
++        this.properties = properties;
++    }
++
++    /** Empty when no enabled account uses the address; callers must not reveal which. */
++    @Transactional
++    public Optional<IssuedLink> issuePasswordReset(String email) {
++        return users.findByEmailIgnoreCase(email.trim())
++                .flatMap(match -> users.findByIdForUpdate(match.getId()))
++                .filter(User::isEnabled)
++                .map(user -> issue(user, AccountTokenPurpose.PASSWORD_RESET,
++                        properties.getPasswordResetLifetime()));
++    }
++
++    @Transactional
++    public Optional<IssuedLink> issueEmailVerification(Long userId) {
++        return users.findByIdForUpdate(userId)
++                .filter(User::isEnabled)
++                .filter(user -> !user.isEmailVerified())
++                .map(user -> issue(user, AccountTokenPurpose.EMAIL_VERIFICATION,
++                        properties.getEmailVerificationLifetime()));
++    }
++
++    @Transactional
++    public User resetPassword(String rawToken, String newPassword) {
++        User user = consume(rawToken, AccountTokenPurpose.PASSWORD_RESET);
++        user.setPasswordHash(encoder.encode(newPassword));
++        // The link was only ever sent to this address, so using it proves ownership.
++        user.markEmailVerified(Instant.now());
++        audit.successInTransaction(
++                user.getId(), "PASSWORD_RESET", "USER", user.getId().toString());
++        return user;
++    }
++
++    @Transactional
++    public void verifyEmail(String rawToken) {
++        User user = consume(rawToken, AccountTokenPurpose.EMAIL_VERIFICATION);
++        user.markEmailVerified(Instant.now());
++        audit.successInTransaction(
++                user.getId(), "EMAIL_VERIFY", "USER", user.getId().toString());
++    }
++
++    @Transactional
++    public User changePassword(Long userId, String currentPassword, String newPassword) {
++        User user = users.findByIdForUpdate(userId)
++                .filter(User::isEnabled)
++                .orElseThrow(() -> new IllegalStateException("Account is unavailable"));
++        // 400 rather than 401: clients treat 401 as an expired session.
++        if (!encoder.matches(currentPassword, user.getPasswordHash())) {
++            throw new BusinessValidationException(
++                    "CURRENT_PASSWORD_INCORRECT", "Current password is incorrect");
++        }
++        if (currentPassword.equals(newPassword)) {
++            throw new BusinessValidationException(
++                    "PASSWORD_UNCHANGED", "New password must be different");
++        }
++        user.setPasswordHash(encoder.encode(newPassword));
++        tokens.revoke(user.getId(), AccountTokenPurpose.PASSWORD_RESET);
++        audit.successInTransaction(
++                user.getId(), "PASSWORD_CHANGE", "USER", user.getId().toString());
++        return user;
++    }
++
++    private IssuedLink issue(User user, AccountTokenPurpose purpose, Duration lifetime) {
++        byte[] bytes = new byte[TOKEN_BYTES];
++        random.nextBytes(bytes);
++        String rawToken = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
++        Instant now = Instant.now();
++
++        tokens.revoke(user.getId(), purpose);
++        tokens.save(new AccountToken(
++                user.getId(), purpose, hash(rawToken), now, now.plus(lifetime)));
++        return new IssuedLink(user.getId(), user.getUsername(), user.getEmail(), rawToken);
++    }
++
++    private User consume(String rawToken, AccountTokenPurpose purpose) {
++        String hash = hash(rawToken);
++        User user = tokens.findOwnerId(hash, purpose)
++                .flatMap(users::findByIdForUpdate)
++                .filter(User::isEnabled)
++                .orElseThrow(AccountService::invalidLink);
++        if (tokens.consume(hash, purpose, Instant.now()) != 1) {
++            throw invalidLink();
++        }
++        return user;
++    }
++
++    private static BusinessValidationException invalidLink() {
++        return new BusinessValidationException(
++                "ACCOUNT_LINK_INVALID", "This link is invalid or has expired. Request a new one.");
++    }
++
++    static String hash(String rawToken) {
++        try {
++            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
++                    .digest(rawToken.getBytes(StandardCharsets.UTF_8)));
++        } catch (NoSuchAlgorithmException exception) {
++            throw new IllegalStateException("SHA-256 is not available", exception);
++        }
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountToken.java b/App/src/main/java/com/betting/backend/auth/account/AccountToken.java
+new file mode 100644
+index 0000000..e332f1a
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountToken.java
+@@ -0,0 +1,65 @@
++package com.betting.backend.auth.account;
++
++import java.time.Instant;
++
++import jakarta.persistence.Column;
++import jakarta.persistence.Entity;
++import jakarta.persistence.EnumType;
++import jakarta.persistence.Enumerated;
++import jakarta.persistence.GeneratedValue;
++import jakarta.persistence.GenerationType;
++import jakarta.persistence.Id;
++import jakarta.persistence.Table;
++
++/** A single-use emailed link. Rows are deleted when the link is used or replaced. */
++@Entity
++@Table(name = "account_tokens")
++public class AccountToken {
++
++    @Id
++    @GeneratedValue(strategy = GenerationType.IDENTITY)
++    private Long id;
++
++    @Column(name = "user_id", nullable = false)
++    private Long userId;
++
++    @Enumerated(EnumType.STRING)
++    @Column(nullable = false, length = 32)
++    private AccountTokenPurpose purpose;
++
++    @Column(name = "token_hash", nullable = false, length = 64)
++    private String tokenHash;
++
++    @Column(name = "created_at", nullable = false)
++    private Instant createdAt;
++
++    @Column(name = "expires_at", nullable = false)
++    private Instant expiresAt;
++
++    protected AccountToken() {}
++
++    public AccountToken(Long userId, AccountTokenPurpose purpose, String tokenHash,
++                        Instant createdAt, Instant expiresAt) {
++        this.userId = userId;
++        this.purpose = purpose;
++        this.tokenHash = tokenHash;
++        this.createdAt = createdAt;
++        this.expiresAt = expiresAt;
++    }
++
++    public Long getUserId() {
++        return userId;
++    }
++
++    public AccountTokenPurpose getPurpose() {
++        return purpose;
++    }
++
++    public String getTokenHash() {
++        return tokenHash;
++    }
++
++    public Instant getExpiresAt() {
++        return expiresAt;
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountTokenPurpose.java b/App/src/main/java/com/betting/backend/auth/account/AccountTokenPurpose.java
+new file mode 100644
+index 0000000..15690ac
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountTokenPurpose.java
+@@ -0,0 +1,6 @@
++package com.betting.backend.auth.account;
++
++public enum AccountTokenPurpose {
++    PASSWORD_RESET,
++    EMAIL_VERIFICATION
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/AccountTokenRepository.java b/App/src/main/java/com/betting/backend/auth/account/AccountTokenRepository.java
+new file mode 100644
+index 0000000..1fb3f78
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/AccountTokenRepository.java
+@@ -0,0 +1,40 @@
++package com.betting.backend.auth.account;
++
++import java.time.Instant;
++import java.util.Optional;
++
++import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Modifying;
++import org.springframework.data.jpa.repository.Query;
++import org.springframework.data.repository.query.Param;
++
++public interface AccountTokenRepository extends JpaRepository<AccountToken, Long> {
++
++    @Query("""
++            select token.userId
++            from AccountToken token
++            where token.tokenHash = :hash and token.purpose = :purpose
++            """)
++    Optional<Long> findOwnerId(@Param("hash") String hash,
++                               @Param("purpose") AccountTokenPurpose purpose);
++
++    /** Returns 1 only for the caller that actually spends the token. */
++    @Modifying
++    @Query("""
++            delete from AccountToken token
++            where token.tokenHash = :hash
++              and token.purpose = :purpose
++              and token.expiresAt > :now
++            """)
++    int consume(@Param("hash") String hash,
++                @Param("purpose") AccountTokenPurpose purpose,
++                @Param("now") Instant now);
++
++    @Modifying
++    @Query("""
++            delete from AccountToken token
++            where token.userId = :userId and token.purpose = :purpose
++            """)
++    void revoke(@Param("userId") Long userId,
++                @Param("purpose") AccountTokenPurpose purpose);
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/IssuedLink.java b/App/src/main/java/com/betting/backend/auth/account/IssuedLink.java
+new file mode 100644
+index 0000000..2dd7b67
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/IssuedLink.java
+@@ -0,0 +1,10 @@
++package com.betting.backend.auth.account;
++
++/** The only place a raw token exists on the server; never log or persist it. */
++public record IssuedLink(Long userId, String username, String email, String rawToken) {
++
++    @Override
++    public String toString() {
++        return "IssuedLink[userId=" + userId + "]";
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/SignupCompletedEvent.java b/App/src/main/java/com/betting/backend/auth/account/SignupCompletedEvent.java
+new file mode 100644
+index 0000000..4cc5665
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/SignupCompletedEvent.java
+@@ -0,0 +1,3 @@
++package com.betting.backend.auth.account;
++
++public record SignupCompletedEvent(Long userId) {}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/dto/ChangePasswordRequest.java b/App/src/main/java/com/betting/backend/auth/account/dto/ChangePasswordRequest.java
+new file mode 100644
+index 0000000..f506219
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/dto/ChangePasswordRequest.java
+@@ -0,0 +1,14 @@
++package com.betting.backend.auth.account.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record ChangePasswordRequest(
++    @NotBlank @Size(max = 128) String currentPassword,
++    @NotBlank @Size(min = 10, max = 72) String newPassword
++) {
++    @Override
++    public String toString() {
++        return "ChangePasswordRequest[redacted]";
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/dto/ForgotPasswordRequest.java b/App/src/main/java/com/betting/backend/auth/account/dto/ForgotPasswordRequest.java
+new file mode 100644
+index 0000000..77c7ea9
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/dto/ForgotPasswordRequest.java
+@@ -0,0 +1,9 @@
++package com.betting.backend.auth.account.dto;
++
++import jakarta.validation.constraints.Email;
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record ForgotPasswordRequest(
++    @NotBlank @Email @Size(max = 254) String email
++) {}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/dto/ResetPasswordRequest.java b/App/src/main/java/com/betting/backend/auth/account/dto/ResetPasswordRequest.java
+new file mode 100644
+index 0000000..6b184da
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/dto/ResetPasswordRequest.java
+@@ -0,0 +1,14 @@
++package com.betting.backend.auth.account.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record ResetPasswordRequest(
++    @NotBlank @Size(max = 128) String token,
++    @NotBlank @Size(min = 10, max = 72) String password
++) {
++    @Override
++    public String toString() {
++        return "ResetPasswordRequest[redacted]";
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/account/dto/VerifyEmailRequest.java b/App/src/main/java/com/betting/backend/auth/account/dto/VerifyEmailRequest.java
+new file mode 100644
+index 0000000..6c4a79b
+--- /dev/null
++++ b/App/src/main/java/com/betting/backend/auth/account/dto/VerifyEmailRequest.java
+@@ -0,0 +1,13 @@
++package com.betting.backend.auth.account.dto;
++
++import jakarta.validation.constraints.NotBlank;
++import jakarta.validation.constraints.Size;
++
++public record VerifyEmailRequest(
++    @NotBlank @Size(max = 128) String token
++) {
++    @Override
++    public String toString() {
++        return "VerifyEmailRequest[redacted]";
++    }
++}
+diff --git a/App/src/main/java/com/betting/backend/auth/ratelimit/AuthRateLimiter.java b/App/src/main/java/com/betting/backend/auth/ratelimit/AuthRateLimiter.java
+index 58deaa2..ea5a5d1 100644
+--- a/App/src/main/java/com/betting/backend/auth/ratelimit/AuthRateLimiter.java
++++ b/App/src/main/java/com/betting/backend/auth/ratelimit/AuthRateLimiter.java
+@@ -81,6 +81,41 @@ public class AuthRateLimiter {
+         }
+     }
+ 
++    /** Keyed on the submitted address, so limits behave the same for unknown emails. */
++    public void checkPasswordResetRequest(String clientIp, String email) {
++        consume("password-reset-ip", keys.passwordResetIp(clientIp),
++                properties.getPasswordResetIp());
++        consume("password-reset-account", keys.passwordResetAccount(email),
++                properties.getPasswordResetAccount());
++    }
++
++    public void checkAccountLink(String clientIp) {
++        consume("account-link", keys.accountLinkIp(clientIp), properties.getAccountLink());
++    }
++
++    public void checkVerificationResend(Long userId) {
++        consume("verification-resend", keys.verificationResendUser(userId),
++                properties.getVerificationResend());
++    }
++
++    public void checkPasswordChange(Long userId) {
++        consume("password-change", keys.passwordChangeUser(userId),
++                properties.getPasswordChange());
++    }
++
++    private void consume(String policy, String key, RateLimitProperties.Policy limit) {
++        if (!properties.isEnabled()) {
++            return;
++        }
++        try {
++            requireAllowed(policy, rateLimits.consume(key, limit.toPolicy()));
++        } catch (DataAccessException ex) {
++            log.error("Rate limiting for {} is unavailable; rejecting the request", policy, ex);
++            throw new RateLimitUnavailableException(
++                    "This operation is temporarily unavailable", ex);
++        }
++    }
++
+     private static void requireAllowed(String policy, RateLimitDecision decision) {
+         if (!decision.allowed()) {
+             throw new RateLimitExceededException(policy, decision.retryAfterSeconds());
+diff --git a/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitKeyFactory.java b/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitKeyFactory.java
+index 2dba5f8..77d73ac 100644
+--- a/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitKeyFactory.java
++++ b/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitKeyFactory.java
+@@ -36,6 +36,26 @@ public class RateLimitKeyFactory {
+         return key("signup:day:ip", normalizeAddress(clientIp));
+     }
+ 
++    public String passwordResetIp(String clientIp) {
++        return key("password-reset:ip", normalizeAddress(clientIp));
++    }
++
++    public String passwordResetAccount(String email) {
++        return key("password-reset:account", normalizeUsername(email));
++    }
++
++    public String accountLinkIp(String clientIp) {
++        return key("account-link:ip", normalizeAddress(clientIp));
++    }
++
++    public String verificationResendUser(Long userId) {
++        return key("verification-resend:user", requireUserId(userId));
++    }
++
++    public String passwordChangeUser(Long userId) {
++        return key("password-change:user", requireUserId(userId));
++    }
++
+     public String tradeUser(Long userId) {
+         return key("trade:user", requireUserId(userId));
+     }
+diff --git a/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitProperties.java b/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitProperties.java
+index 2a6d6b2..bc151ce 100644
+--- a/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitProperties.java
++++ b/App/src/main/java/com/betting/backend/auth/ratelimit/RateLimitProperties.java
+@@ -15,6 +15,11 @@ public class RateLimitProperties {
+     private Policy loginAccount = new Policy(5, 5, Duration.ofMinutes(15));
+     private Policy signupHour = new Policy(3, 3, Duration.ofHours(1));
+     private Policy signupDay = new Policy(10, 10, Duration.ofDays(1));
++    private Policy passwordResetIp = new Policy(10, 10, Duration.ofHours(1));
++    private Policy passwordResetAccount = new Policy(3, 3, Duration.ofHours(1));
++    private Policy accountLink = new Policy(10, 10, Duration.ofMinutes(1));
++    private Policy verificationResend = new Policy(3, 3, Duration.ofHours(1));
++    private Policy passwordChange = new Policy(5, 5, Duration.ofMinutes(15));
+     private Policy trade = new Policy(30, 30, Duration.ofMinutes(1));
+     private Policy withdraw = new Policy(3, 3, Duration.ofMinutes(1));
+     private Policy transfer = new Policy(10, 10, Duration.ofMinutes(1));
+@@ -74,6 +79,46 @@ public class RateLimitProperties {
+         this.signupDay = signupDay;
+     }
+ 
++    public Policy getPasswordResetIp() {
++        return passwordResetIp;
++    }
++
++    public void setPasswordResetIp(Policy passwordResetIp) {
++        this.passwordResetIp = passwordResetIp;
++    }
++
++    public Policy getPasswordResetAccount() {
++        return passwordResetAccount;
++    }
++
++    public void setPasswordResetAccount(Policy passwordResetAccount) {
++        this.passwordResetAccount = passwordResetAccount;
++    }
++
++    public Policy getAccountLink() {
++        return accountLink;
++    }
++
++    public void setAccountLink(Policy accountLink) {
++        this.accountLink = accountLink;
++    }
++
++    public Policy getVerificationResend() {
++        return verificationResend;
++    }
++
++    public void setVerificationResend(Policy verificationResend) {
++        this.verificationResend = verificationResend;
++    }
++
++    public Policy getPasswordChange() {
++        return passwordChange;
++    }
++
++    public void setPasswordChange(Policy passwordChange) {
++        this.passwordChange = passwordChange;
++    }
++
+     public Policy getTrade() {
+         return trade;
+     }
+diff --git a/App/src/main/java/com/betting/backend/config/SecurityConfig.java b/App/src/main/java/com/betting/backend/config/SecurityConfig.java
+index 89f64bd..963656e 100644
+--- a/App/src/main/java/com/betting/backend/config/SecurityConfig.java
++++ b/App/src/main/java/com/betting/backend/config/SecurityConfig.java
+@@ -78,7 +78,7 @@ public class SecurityConfig {
+ 
+     RequestMatcher mobileAuth = request ->
+       HttpMethod.POST.matches(request.getMethod())
+-        && Set.of("/auth/login", "/auth/signup").contains(request.getRequestURI())
++        && Set.of("/auth/login", "/auth/signup", "/auth/forgot-password").contains(request.getRequestURI())
+         && AuthController.BEARER_AUTH_MODE.equalsIgnoreCase(
+           request.getHeader(AuthController.AUTH_MODE_HEADER));
+     RequestMatcher bearerRequest = request ->
+@@ -92,7 +92,8 @@ public class SecurityConfig {
+       .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+       .authorizeHttpRequests(auth -> auth
+         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+-        .requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/logout").permitAll()
++        .requestMatchers(HttpMethod.POST, "/auth/signup", "/auth/login", "/auth/logout",
++            "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email").permitAll()
+         .requestMatchers(HttpMethod.GET, "/auth/me", "/auth/csrf").permitAll()
+ 
+         // Admin endpoints (must come before other /api/v1/** rules)
+diff --git a/App/src/main/java/com/betting/backend/user/User.java b/App/src/main/java/com/betting/backend/user/User.java
+index 3f217f0..a331fe6 100644
+--- a/App/src/main/java/com/betting/backend/user/User.java
++++ b/App/src/main/java/com/betting/backend/user/User.java
+@@ -34,6 +34,9 @@ public class User implements UserDetails {
+     @Column(nullable = false)
+     private String email;
+ 
++    @Column(name = "email_verified_at")
++    private Instant emailVerifiedAt;
++
+     @Column(name = "account_enabled", nullable = false)
+     private boolean accountEnabled = true;
+ 
+@@ -77,6 +80,14 @@ public class User implements UserDetails {
+         return email;
+     }
+ 
++    public Instant getEmailVerifiedAt() {
++        return emailVerifiedAt;
++    }
++
++    public boolean isEmailVerified() {
++        return emailVerifiedAt != null;
++    }
++
+     public Set<String> getRoles() {
+         return roles;
+     }
+@@ -124,9 +135,18 @@ public class User implements UserDetails {
+     }
+ 
+     public void setEmail(String email) {
++        if (!Objects.equals(this.email, email)) {
++            emailVerifiedAt = null; // Proof of ownership belongs to the old address.
++        }
+         this.email = email;
+     }
+ 
++    public void markEmailVerified(Instant verifiedAt) {
++        if (emailVerifiedAt == null) {
++            emailVerifiedAt = Objects.requireNonNull(verifiedAt, "Verification time is required");
++        }
++    }
++
+     public void setRoles(Set<String> roles) {
+         invalidateTokensWhenPersistedValueChanges(this.roles, roles);
+         this.roles = roles;
+diff --git a/App/src/main/java/com/betting/backend/user/UserRepository.java b/App/src/main/java/com/betting/backend/user/UserRepository.java
+index f77e9fa..18fd7f0 100644
+--- a/App/src/main/java/com/betting/backend/user/UserRepository.java
++++ b/App/src/main/java/com/betting/backend/user/UserRepository.java
+@@ -20,6 +20,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
+   Optional<User> findByIdAndAccountEnabledTrue(Long id);
+   boolean existsByUsernameIgnoreCase(String username);
+   boolean existsByEmailIgnoreCase(String email);
++  Optional<User> findByEmailIgnoreCase(String email);
+ 
+     @Lock(LockModeType.PESSIMISTIC_WRITE)
+     @Query("select user from User user where user.id = :id")
+diff --git a/App/src/main/java/com/betting/backend/wallet/Service/EmailServiceImpl.java b/App/src/main/java/com/betting/backend/wallet/Service/EmailServiceImpl.java
+index b7208ed..daa1ef8 100644
+--- a/App/src/main/java/com/betting/backend/wallet/Service/EmailServiceImpl.java
++++ b/App/src/main/java/com/betting/backend/wallet/Service/EmailServiceImpl.java
+@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.mail.javamail.JavaMailSender;
+ import org.springframework.mail.javamail.MimeMessageHelper;
+ import org.springframework.stereotype.Service;
++import org.springframework.web.util.HtmlUtils;
+ 
+ @Service
+ public class EmailServiceImpl implements EmailService {
+@@ -16,12 +17,14 @@ public class EmailServiceImpl implements EmailService {
+ 
+     private final JavaMailSender mailSender;
+     private final boolean mailEnabled;
+-    private static final String FROM_ADDRESS = "pryzmcompany@gmail.com";  // Verified sender
++    private final String from;
+ 
+     public EmailServiceImpl(JavaMailSender mailSender,
+-                            @Value("${app.mail.enabled:true}") boolean mailEnabled) {
++                            @Value("${app.mail.enabled:true}") boolean mailEnabled,
++                            @Value("${app.mail.from:pryzmcompany@gmail.com}") String from) {
+         this.mailSender = mailSender;
+         this.mailEnabled = mailEnabled;
++        this.from = from;
+     }
+ 
+     @Override
+@@ -35,7 +38,7 @@ public class EmailServiceImpl implements EmailService {
+             MimeMessage message = mailSender.createMimeMessage();
+             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+ 
+-            helper.setFrom(FROM_ADDRESS);
++            helper.setFrom(from);
+             helper.setTo("pryzmcompany@gmail.com");
+             helper.setSubject("📥 New Fund Request Submitted");
+ 
+@@ -70,7 +73,7 @@ public class EmailServiceImpl implements EmailService {
+                     </p>
+ 
+                 </div>
+-            """.formatted(userIdentifier, amountDollars, reason);
++            """.formatted(userIdentifier, amountDollars, HtmlUtils.htmlEscape(reason == null ? "" : reason));
+ 
+             helper.setText(htmlContent, true); // Enable HTML
+ 
+diff --git a/App/src/main/resources/application-prod.properties b/App/src/main/resources/application-prod.properties
+index b1f4813..58704a9 100644
+--- a/App/src/main/resources/application-prod.properties
++++ b/App/src/main/resources/application-prod.properties
+@@ -54,7 +54,11 @@ server.error.include-stacktrace=never
+ server.error.include-exception=false
+ server.error.whitelabel.enabled=false
+ 
+-app.mail.enabled=false
++app.mail.enabled=${MAIL_ENABLED:false}
++app.mail.from=${MAIL_FROM:pryzmcompany@gmail.com}
++app.account.web-base-url=${APP_WEB_BASE_URL:https://pryzm.ca}
++# Links are credentials: never write them to production logs.
++app.account.log-links=false
+ spring.mail.username=${MAIL_USERNAME:}
+ spring.mail.password=${MAIL_PASSWORD:}
+ news.api.key=${NEWS_API_KEY:}
+diff --git a/App/src/main/resources/application.properties b/App/src/main/resources/application.properties
+index 8335a55..4a9e510 100644
+--- a/App/src/main/resources/application.properties
++++ b/App/src/main/resources/application.properties
+@@ -60,6 +60,21 @@ app.rate-limit.signup-hour.refill-period=${RATE_LIMIT_SIGNUP_HOUR_REFILL_PERIOD:
+ app.rate-limit.signup-day.capacity=${RATE_LIMIT_SIGNUP_DAY_CAPACITY:10}
+ app.rate-limit.signup-day.refill-tokens=${RATE_LIMIT_SIGNUP_DAY_REFILL_TOKENS:10}
+ app.rate-limit.signup-day.refill-period=${RATE_LIMIT_SIGNUP_DAY_REFILL_PERIOD:1d}
++app.rate-limit.password-reset-ip.capacity=${RATE_LIMIT_PASSWORD_RESET_IP_CAPACITY:10}
++app.rate-limit.password-reset-ip.refill-tokens=${RATE_LIMIT_PASSWORD_RESET_IP_REFILL_TOKENS:10}
++app.rate-limit.password-reset-ip.refill-period=${RATE_LIMIT_PASSWORD_RESET_IP_REFILL_PERIOD:1h}
++app.rate-limit.password-reset-account.capacity=${RATE_LIMIT_PASSWORD_RESET_ACCOUNT_CAPACITY:3}
++app.rate-limit.password-reset-account.refill-tokens=${RATE_LIMIT_PASSWORD_RESET_ACCOUNT_REFILL_TOKENS:3}
++app.rate-limit.password-reset-account.refill-period=${RATE_LIMIT_PASSWORD_RESET_ACCOUNT_REFILL_PERIOD:1h}
++app.rate-limit.account-link.capacity=${RATE_LIMIT_ACCOUNT_LINK_CAPACITY:10}
++app.rate-limit.account-link.refill-tokens=${RATE_LIMIT_ACCOUNT_LINK_REFILL_TOKENS:10}
++app.rate-limit.account-link.refill-period=${RATE_LIMIT_ACCOUNT_LINK_REFILL_PERIOD:1m}
++app.rate-limit.verification-resend.capacity=${RATE_LIMIT_VERIFICATION_RESEND_CAPACITY:3}
++app.rate-limit.verification-resend.refill-tokens=${RATE_LIMIT_VERIFICATION_RESEND_REFILL_TOKENS:3}
++app.rate-limit.verification-resend.refill-period=${RATE_LIMIT_VERIFICATION_RESEND_REFILL_PERIOD:1h}
++app.rate-limit.password-change.capacity=${RATE_LIMIT_PASSWORD_CHANGE_CAPACITY:5}
++app.rate-limit.password-change.refill-tokens=${RATE_LIMIT_PASSWORD_CHANGE_REFILL_TOKENS:5}
++app.rate-limit.password-change.refill-period=${RATE_LIMIT_PASSWORD_CHANGE_REFILL_PERIOD:15m}
+ app.rate-limit.trade.capacity=${RATE_LIMIT_TRADE_CAPACITY:30}
+ app.rate-limit.trade.refill-tokens=${RATE_LIMIT_TRADE_REFILL_TOKENS:30}
+ app.rate-limit.trade.refill-period=${RATE_LIMIT_TRADE_REFILL_PERIOD:1m}
+@@ -101,7 +116,15 @@ app.jwt.secret=${JWT_SECRET:}
+ app.mfa.encryption-key=${MFA_ENCRYPTION_KEY:${JWT_SECRET:}}
+ 
+ # Set to true to send real emails via Brevo; false just logs them
+-app.mail.enabled=false
++app.mail.enabled=${MAIL_ENABLED:false}
++app.mail.from=${MAIL_FROM:pryzmcompany@gmail.com}
++
++# Password-reset and email-verification links open on this web origin.
++app.account.web-base-url=${APP_WEB_BASE_URL:http://localhost:5173}
++app.account.password-reset-lifetime=30m
++app.account.email-verification-lifetime=24h
++# Local only: with mail disabled, writes working links to the log.
++app.account.log-links=${LOG_ACCOUNT_LINKS:false}
+ 
+ # Mail (SMTP) settings - use dot notation in properties files
+ spring.mail.host=smtp-relay.brevo.com
+@@ -110,5 +133,9 @@ spring.mail.username=${MAIL_USERNAME:}
+ spring.mail.password=${MAIL_PASSWORD:}
+ spring.mail.properties.mail.smtp.auth=true
+ spring.mail.properties.mail.smtp.starttls.enable=true
++# JavaMail waits forever by default.
++spring.mail.properties.mail.smtp.connectiontimeout=5000
++spring.mail.properties.mail.smtp.timeout=10000
++spring.mail.properties.mail.smtp.writetimeout=10000
+ 
+ news.api.key=${NEWS_API_KEY:}
+\ No newline at end of file
+diff --git a/App/src/main/resources/db/migration/V9__account_recovery.sql b/App/src/main/resources/db/migration/V9__account_recovery.sql
+new file mode 100644
+index 0000000..d7582e2
+--- /dev/null
++++ b/App/src/main/resources/db/migration/V9__account_recovery.sql
+@@ -0,0 +1,40 @@
++-- Email ownership and single-use account links (password reset, email verification).
++
++-- NULL means the address has never been proven. Existing accounts start unverified.
++ALTER TABLE users
++    ADD COLUMN email_verified_at timestamp with time zone;
++
++CREATE TABLE account_tokens (
++    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
++    user_id bigint NOT NULL,
++    purpose varchar(32) NOT NULL,
++
++    -- SHA-256 of the emailed token. The raw token is never stored.
++    token_hash varchar(64) NOT NULL,
++
++    created_at timestamp with time zone NOT NULL DEFAULT now(),
++    expires_at timestamp with time zone NOT NULL,
++
++    CONSTRAINT account_tokens_user_fk
++        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
++    CONSTRAINT account_tokens_purpose_ck
++        CHECK (purpose IN ('PASSWORD_RESET', 'EMAIL_VERIFICATION')),
++    CONSTRAINT account_tokens_expiry_ck CHECK (expires_at > created_at),
++    CONSTRAINT account_tokens_hash_uq UNIQUE (token_hash),
++
++    -- Only the newest link of each kind works, which also bounds table growth.
++    CONSTRAINT account_tokens_user_purpose_uq UNIQUE (user_id, purpose)
++);
++
++-- V4's default privileges should also grant this; explicit grants keep the
++-- migration independently auditable.
++DO $$
++BEGIN
++    EXECUTE format(
++        'GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE account_tokens TO %I',
++        '${runtimeRole}');
++    EXECUTE format(
++        'GRANT USAGE, SELECT, UPDATE ON SEQUENCE account_tokens_id_seq TO %I',
++        '${runtimeRole}');
++END
++$$;
+diff --git a/App/src/test/java/com/betting/backend/auth/SignupServiceTest.java b/App/src/test/java/com/betting/backend/auth/SignupServiceTest.java
+index 0888da9..6cd855b 100644
+--- a/App/src/test/java/com/betting/backend/auth/SignupServiceTest.java
++++ b/App/src/test/java/com/betting/backend/auth/SignupServiceTest.java
+@@ -12,10 +12,12 @@ import java.util.Set;
+ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import org.mockito.ArgumentCaptor;
++import org.springframework.context.ApplicationEventPublisher;
+ import org.springframework.security.crypto.password.PasswordEncoder;
+ import org.springframework.transaction.annotation.Transactional;
+ import org.springframework.web.server.ResponseStatusException;
+ 
++import com.betting.backend.auth.account.SignupCompletedEvent;
+ import com.betting.backend.auth.dto.SignupRequest;
+ import com.betting.backend.config.FinancialProperties;
+ import com.betting.backend.user.User;
+@@ -28,6 +30,7 @@ class SignupServiceTest {
+     private PasswordEncoder encoder;
+     private WalletService walletService;
+     private FinancialProperties financialProperties;
++    private ApplicationEventPublisher events;
+     private SignupService service;
+ 
+     @BeforeEach
+@@ -36,7 +39,9 @@ class SignupServiceTest {
+         encoder = org.mockito.Mockito.mock(PasswordEncoder.class);
+         walletService = org.mockito.Mockito.mock(WalletService.class);
+         financialProperties = new FinancialProperties();
+-        service = new SignupService(users, encoder, walletService, financialProperties);
++        events = org.mockito.Mockito.mock(ApplicationEventPublisher.class);
++        service = new SignupService(
++                users, encoder, walletService, financialProperties, events);
+ 
+         when(encoder.encode("long-password")).thenReturn("encoded-password");
+         when(users.save(any(User.class))).thenAnswer(invocation -> {
+@@ -59,7 +64,9 @@ class SignupServiceTest {
+         assertThat(savedUser.getValue().getRoles()).isEqualTo(Set.of("ROLE_USER"));
+         assertThat(savedUser.getValue().isEnabled()).isTrue();
+         assertThat(savedUser.getValue().getTokenVersion()).isZero();
++        assertThat(savedUser.getValue().isEmailVerified()).isFalse();
+         assertThat(result).isSameAs(savedUser.getValue());
++        verify(events).publishEvent(new SignupCompletedEvent(42L));
+     }
+ 
+     @Test
+diff --git a/App/src/test/java/com/betting/backend/auth/account/AccountControllerTest.java b/App/src/test/java/com/betting/backend/auth/account/AccountControllerTest.java
+new file mode 100644
+index 0000000..90ebd8c
+--- /dev/null
++++ b/App/src/test/java/com/betting/backend/auth/account/AccountControllerTest.java
+@@ -0,0 +1,113 @@
++package com.betting.backend.auth.account;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.Mockito.doThrow;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.http.HttpHeaders;
++import org.springframework.web.server.ResponseStatusException;
++
++import com.betting.backend.auth.AuthController;
++import com.betting.backend.auth.JwtUtil;
++import com.betting.backend.auth.account.dto.ChangePasswordRequest;
++import com.betting.backend.auth.account.dto.ForgotPasswordRequest;
++import com.betting.backend.auth.account.dto.ResetPasswordRequest;
++import com.betting.backend.auth.ratelimit.AuthRateLimiter;
++import com.betting.backend.auth.ratelimit.RateLimitExceededException;
++import com.betting.backend.auth.ratelimit.RateLimitUnavailableException;
++import com.betting.backend.config.SecurityProperties;
++import com.betting.backend.user.User;
++
++import jakarta.servlet.http.HttpServletRequest;
++
++class AccountControllerTest {
++
++    private static final String IP = "203.0.113.10";
++
++    private AccountService accounts;
++    private AccountEmailDispatcher emails;
++    private AccountEmailSender sender;
++    private AuthRateLimiter limiter;
++    private JwtUtil jwt;
++    private HttpServletRequest request;
++    private AccountController controller;
++    private User user;
++
++    @BeforeEach
++    void setUp() {
++        accounts = mock(AccountService.class);
++        emails = mock(AccountEmailDispatcher.class);
++        sender = mock(AccountEmailSender.class);
++        limiter = mock(AuthRateLimiter.class);
++        jwt = mock(JwtUtil.class);
++        request = mock(HttpServletRequest.class);
++        when(request.getRemoteAddr()).thenReturn(IP);
++        when(sender.isAvailable()).thenReturn(true);
++        controller = new AccountController(
++                accounts, emails, sender, limiter, jwt, new SecurityProperties());
++        user = new User();
++        user.setId(7L);
++        user.setUsername("alice");
++    }
++
++    @Test
++    void forgotPasswordAcceptsAndDispatches() {
++        assertThat(controller.forgotPassword(new ForgotPasswordRequest("a@b.ca"), request)
++                .getStatusCode().value()).isEqualTo(202);
++        verify(emails).requestPasswordReset("a@b.ca");
++    }
++
++    @Test
++    void limitedForgotPasswordSendsNothing() {
++        doThrow(new RateLimitExceededException("password-reset-ip", 60))
++                .when(limiter).checkPasswordResetRequest(IP, "a@b.ca");
++
++        assertThatThrownBy(() -> controller.forgotPassword(
++                new ForgotPasswordRequest("a@b.ca"), request))
++                .isInstanceOf(RateLimitExceededException.class);
++        verifyNoInteractions(emails);
++    }
++
++    @Test
++    void disabledMailIsReportedInsteadOfPretendingToSend() {
++        when(sender.isAvailable()).thenReturn(false);
++
++        assertThatThrownBy(() -> controller.forgotPassword(
++                new ForgotPasswordRequest("a@b.ca"), request))
++                .isInstanceOf(ResponseStatusException.class);
++        verifyNoInteractions(emails);
++    }
++
++    @Test
++    void resetClearsTheLoginLockoutEvenIfThatFails() {
++        ResetPasswordRequest body = new ResetPasswordRequest("token", "new-password");
++        when(accounts.resetPassword("token", "new-password")).thenReturn(user);
++        doThrow(new RateLimitUnavailableException(new RuntimeException("offline")))
++                .when(limiter).clearLoginFailures("alice");
++
++        assertThat(controller.resetPassword(body, request).getStatusCode().value()).isEqualTo(204);
++        verify(limiter).clearLoginFailures("alice");
++    }
++
++    @Test
++    void changePasswordKeepsTheCallerSignedIn() {
++        ChangePasswordRequest body = new ChangePasswordRequest("old-password", "new-password");
++        when(accounts.changePassword(7L, "old-password", "new-password")).thenReturn(user);
++        when(jwt.generate(user)).thenReturn("fresh");
++
++        var web = controller.changePassword(body, user, request);
++        assertThat(web.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("betauth=fresh");
++        assertThat(web.getBody().accessToken()).isNull();
++
++        when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
++        var mobile = controller.changePassword(body, user, request);
++        assertThat(mobile.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
++        assertThat(mobile.getBody().accessToken()).isEqualTo("fresh");
++    }
++}
+diff --git a/App/src/test/java/com/betting/backend/auth/account/AccountEmailSenderTest.java b/App/src/test/java/com/betting/backend/auth/account/AccountEmailSenderTest.java
+new file mode 100644
+index 0000000..163d113
+--- /dev/null
++++ b/App/src/test/java/com/betting/backend/auth/account/AccountEmailSenderTest.java
+@@ -0,0 +1,55 @@
++package com.betting.backend.auth.account;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++import java.io.ByteArrayOutputStream;
++import java.nio.charset.StandardCharsets;
++
++import org.junit.jupiter.api.Test;
++import org.springframework.mail.javamail.JavaMailSender;
++
++import jakarta.mail.Session;
++import jakarta.mail.internet.MimeMessage;
++
++class AccountEmailSenderTest {
++
++    private final JavaMailSender mail = mock(JavaMailSender.class);
++    private final AccountProperties properties = new AccountProperties();
++    private final IssuedLink link =
++            new IssuedLink(7L, "<b>alice</b>", "alice@example.com", "raw-token");
++
++    @Test
++    void resetEmailCarriesFragmentTokenAndEscapesUsername() throws Exception {
++        MimeMessage message = new MimeMessage((Session) null);
++        when(mail.createMimeMessage()).thenReturn(message);
++        properties.setWebBaseUrl("https://pryzm.ca/");
++
++        new AccountEmailSender(mail, properties, true, "no-reply@pryzm.ca")
++                .sendPasswordReset(link);
++
++        verify(mail).send(message);
++        message.saveChanges();
++        ByteArrayOutputStream out = new ByteArrayOutputStream();
++        message.writeTo(out);
++        // Undo quoted-printable soft breaks and escaped equals signs.
++        String raw = out.toString(StandardCharsets.UTF_8)
++                .replace("=\r\n", "").replace("=3D", "=");
++        assertThat(message.getAllRecipients()[0]).hasToString("alice@example.com");
++        assertThat(raw).contains("https://pryzm.ca/reset-password#token=raw-token");
++        assertThat(raw).contains("&lt;b&gt;alice&lt;/b&gt;");
++    }
++
++    @Test
++    void disabledMailSendsNothingAndReportsUnavailable() {
++        AccountEmailSender sender = new AccountEmailSender(mail, properties, false, "x@pryzm.ca");
++
++        sender.sendEmailVerification(link);
++
++        assertThat(sender.isAvailable()).isFalse();
++        verifyNoInteractions(mail);
++    }
++}
+diff --git a/App/src/test/java/com/betting/backend/auth/account/AccountServiceTest.java b/App/src/test/java/com/betting/backend/auth/account/AccountServiceTest.java
+new file mode 100644
+index 0000000..6305c8d
+--- /dev/null
++++ b/App/src/test/java/com/betting/backend/auth/account/AccountServiceTest.java
+@@ -0,0 +1,193 @@
++package com.betting.backend.auth.account;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++import static org.mockito.ArgumentMatchers.any;
++import static org.mockito.ArgumentMatchers.anyString;
++import static org.mockito.ArgumentMatchers.eq;
++import static org.mockito.Mockito.inOrder;
++import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
++import static org.mockito.Mockito.verify;
++import static org.mockito.Mockito.verifyNoInteractions;
++import static org.mockito.Mockito.when;
++
++import java.time.Duration;
++import java.time.Instant;
++import java.util.Optional;
++import java.util.Set;
++
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.mockito.ArgumentCaptor;
++import org.mockito.InOrder;
++import org.springframework.security.crypto.password.PasswordEncoder;
++
++import com.betting.backend.audit.AuditService;
++import com.betting.backend.user.User;
++import com.betting.backend.user.UserRepository;
++import com.betting.backend.wallet.Exceptions.BusinessValidationException;
++
++class AccountServiceTest {
++
++    private UserRepository users;
++    private AccountTokenRepository tokens;
++    private PasswordEncoder encoder;
++    private AuditService audit;
++    private AccountService service;
++    private User user;
++
++    @BeforeEach
++    void setUp() {
++        users = mock(UserRepository.class);
++        tokens = mock(AccountTokenRepository.class);
++        encoder = mock(PasswordEncoder.class);
++        audit = mock(AuditService.class);
++        service = new AccountService(users, tokens, encoder, audit, new AccountProperties());
++
++        user = new User();
++        user.setUsername("alice");
++        user.setEmail("alice@example.com");
++        user.setPasswordHash("old-hash");
++        user.setRoles(Set.of("ROLE_USER"));
++        user.setId(7L);
++        when(users.findByEmailIgnoreCase("alice@example.com")).thenReturn(Optional.of(user));
++        when(users.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
++        when(encoder.encode("new-password")).thenReturn("new-hash");
++    }
++
++    @Test
++    void resetLinkStoresOnlyTheHashAndReplacesTheOldLink() {
++        IssuedLink link = service.issuePasswordReset(" alice@example.com ").orElseThrow();
++
++        ArgumentCaptor<AccountToken> saved = ArgumentCaptor.forClass(AccountToken.class);
++        InOrder order = inOrder(users, tokens);
++        order.verify(users).findByIdForUpdate(7L);
++        order.verify(tokens).revoke(7L, AccountTokenPurpose.PASSWORD_RESET);
++        order.verify(tokens).save(saved.capture());
++        assertThat(link.rawToken()).hasSize(43);
++        assertThat(saved.getValue().getTokenHash())
++                .isEqualTo(AccountService.hash(link.rawToken()))
++                .isNotEqualTo(link.rawToken());
++        assertThat(saved.getValue().getExpiresAt()).isBetween(
++                Instant.now().plus(Duration.ofMinutes(29)),
++                Instant.now().plus(Duration.ofMinutes(31)));
++        assertThat(link.toString()).doesNotContain(link.rawToken());
++    }
++
++    @Test
++    void unknownEmailIssuesNothing() {
++        assertThat(service.issuePasswordReset("nobody@example.com")).isEmpty();
++        verifyNoInteractions(tokens);
++    }
++
++    @Test
++    void disabledAccountIssuesNothing() {
++        user.setAccountEnabled(false);
++
++        assertThat(service.issuePasswordReset("alice@example.com")).isEmpty();
++        assertThat(service.issueEmailVerification(7L)).isEmpty();
++        verifyNoInteractions(tokens);
++    }
++
++    @Test
++    void verifiedAccountGetsNoVerificationLink() {
++        user.markEmailVerified(Instant.now());
++
++        assertThat(service.issueEmailVerification(7L)).isEmpty();
++        verify(tokens, never()).save(any());
++    }
++
++    @Test
++    void resetChangesPasswordRevokesSessionsAndVerifiesEmail() {
++        stubToken("raw", AccountTokenPurpose.PASSWORD_RESET, 1);
++        long version = user.getTokenVersion();
++
++        service.resetPassword("raw", "new-password");
++
++        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
++        assertThat(user.getTokenVersion()).isGreaterThan(version);
++        assertThat(user.isEmailVerified()).isTrue();
++        verify(audit).successInTransaction(7L, "PASSWORD_RESET", "USER", "7");
++    }
++
++    @Test
++    void expiredOrAlreadySpentLinkChangesNothing() {
++        stubToken("raw", AccountTokenPurpose.PASSWORD_RESET, 0);
++
++        assertInvalidLink(() -> service.resetPassword("raw", "new-password"));
++
++        assertThat(user.getPasswordHash()).isEqualTo("old-hash");
++        verifyNoInteractions(audit);
++    }
++
++    @Test
++    void verificationLinkCannotResetAPassword() {
++        stubToken("raw", AccountTokenPurpose.EMAIL_VERIFICATION, 1);
++
++        assertInvalidLink(() -> service.resetPassword("raw", "new-password"));
++        verify(tokens, never()).consume(anyString(), any(), any());
++    }
++
++    @Test
++    void verifyingEmailKeepsSessionsAlive() {
++        stubToken("raw", AccountTokenPurpose.EMAIL_VERIFICATION, 1);
++        long version = user.getTokenVersion();
++
++        service.verifyEmail("raw");
++
++        assertThat(user.isEmailVerified()).isTrue();
++        assertThat(user.getTokenVersion()).isEqualTo(version);
++    }
++
++    @Test
++    void changingEmailDropsVerification() {
++        user.markEmailVerified(Instant.now());
++
++        user.setEmail("alice@example.com");
++        assertThat(user.isEmailVerified()).isTrue();
++        user.setEmail("new@example.com");
++        assertThat(user.isEmailVerified()).isFalse();
++    }
++
++    @Test
++    void changePasswordRequiresTheCurrentOne() {
++        assertThatThrownBy(() -> service.changePassword(7L, "wrong", "new-password"))
++                .isInstanceOf(BusinessValidationException.class)
++                .hasFieldOrPropertyWithValue("code", "CURRENT_PASSWORD_INCORRECT");
++        assertThat(user.getPasswordHash()).isEqualTo("old-hash");
++    }
++
++    @Test
++    void changePasswordRejectsTheSamePassword() {
++        when(encoder.matches("same-password", "old-hash")).thenReturn(true);
++
++        assertThatThrownBy(() -> service.changePassword(7L, "same-password", "same-password"))
++                .hasFieldOrPropertyWithValue("code", "PASSWORD_UNCHANGED");
++    }
++
++    @Test
++    void changePasswordRevokesSessionsAndPendingResetLinks() {
++        when(encoder.matches("old-password", "old-hash")).thenReturn(true);
++        long version = user.getTokenVersion();
++
++        User changed = service.changePassword(7L, "old-password", "new-password");
++
++        assertThat(changed.getPasswordHash()).isEqualTo("new-hash");
++        assertThat(changed.getTokenVersion()).isGreaterThan(version);
++        verify(tokens).revoke(7L, AccountTokenPurpose.PASSWORD_RESET);
++        verify(audit).successInTransaction(7L, "PASSWORD_CHANGE", "USER", "7");
++    }
++
++    private void stubToken(String raw, AccountTokenPurpose purpose, int consumed) {
++        String hash = AccountService.hash(raw);
++        when(tokens.findOwnerId(hash, purpose)).thenReturn(Optional.of(7L));
++        when(tokens.consume(eq(hash), eq(purpose), any())).thenReturn(consumed);
++    }
++
++    private static void assertInvalidLink(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
++        assertThatThrownBy(call)
++                .isInstanceOf(BusinessValidationException.class)
++                .hasFieldOrPropertyWithValue("code", "ACCOUNT_LINK_INVALID");
++    }
++}
+diff --git a/App/src/test/java/com/betting/backend/auth/ratelimit/AuthRateLimiterTest.java b/App/src/test/java/com/betting/backend/auth/ratelimit/AuthRateLimiterTest.java
+index 9023470..b801499 100644
+--- a/App/src/test/java/com/betting/backend/auth/ratelimit/AuthRateLimiterTest.java
++++ b/App/src/test/java/com/betting/backend/auth/ratelimit/AuthRateLimiterTest.java
+@@ -91,6 +91,29 @@ class AuthRateLimiterTest {
+                 .isInstanceOf(RateLimitUnavailableException.class);
+     }
+ 
++    @Test
++    void passwordResetRequestIsLimitedByIpAndNormalizedEmail() {
++        limiter.checkPasswordResetRequest("203.0.113.10", " Alice@Example.com ");
++
++        verify(service).consume(keys.passwordResetIp("203.0.113.10"),
++                properties.getPasswordResetIp().toPolicy());
++        verify(service).consume(keys.passwordResetAccount("alice@example.com"),
++                properties.getPasswordResetAccount().toPolicy());
++    }
++
++    @Test
++    void accountOperationsFailClosedWhenRedisIsUnavailable() {
++        when(service.consume(anyString(), any()))
++                .thenThrow(new RedisConnectionFailureException("offline"));
++
++        assertThatThrownBy(() -> limiter.checkPasswordResetRequest("203.0.113.10", "a@b.ca"))
++                .isInstanceOf(RateLimitUnavailableException.class);
++        assertThatThrownBy(() -> limiter.checkAccountLink("203.0.113.10"))
++                .isInstanceOf(RateLimitUnavailableException.class);
++        assertThatThrownBy(() -> limiter.checkPasswordChange(7L))
++                .isInstanceOf(RateLimitUnavailableException.class);
++    }
++
+     @Test
+     void successfulLoginCanClearOnlyItsAccountFailureBucket() {
+         limiter.clearLoginFailures("Alice");
+diff --git a/App/src/test/java/com/betting/backend/config/ApiEndpointInventoryTest.java b/App/src/test/java/com/betting/backend/config/ApiEndpointInventoryTest.java
+index cce35b4..2a3d259 100644
+--- a/App/src/test/java/com/betting/backend/config/ApiEndpointInventoryTest.java
++++ b/App/src/test/java/com/betting/backend/config/ApiEndpointInventoryTest.java
+@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RequestMethod;
+ 
+ import com.betting.backend.auth.AuthController;
++import com.betting.backend.auth.account.AccountController;
+ import com.betting.backend.markets.MarketController;
+ import com.betting.backend.news.NewsController;
+ import com.betting.backend.positions.PositionController;
+@@ -38,12 +39,17 @@ class ApiEndpointInventoryTest {
+     record EndpointSpec(RequestMethod method, String path, Access access) {}
+ 
+     private static final Set<EndpointSpec> EXPECTED = Set.of(
+-            // Authentication: 5
++            // Authentication: 10
+             endpoint(GET, "/auth/csrf", Access.WEB_CSRF_ONLY),
+             endpoint(GET, "/auth/me", Access.PUBLIC),
+             endpoint(POST, "/auth/signup", Access.PUBLIC),
+             endpoint(POST, "/auth/login", Access.PUBLIC),
+             endpoint(POST, "/auth/logout", Access.PUBLIC),
++            endpoint(POST, "/auth/forgot-password", Access.PUBLIC),
++            endpoint(POST, "/auth/reset-password", Access.PUBLIC),
++            endpoint(POST, "/auth/verify-email", Access.PUBLIC),
++            endpoint(POST, "/auth/resend-verification", Access.USER_BEARER),
++            endpoint(POST, "/auth/change-password", Access.USER_BEARER),
+ 
+             // Markets and news: 10
+             endpoint(POST, "/api/v1/admin/markets", Access.ADMIN_BEARER),
+@@ -84,6 +90,7 @@ class ApiEndpointInventoryTest {
+     void controllerMappingsMatchReviewedMobileAccessInventory() {
+         Set<EndpointSpec> discovered = discoverMappings(
+                 AuthController.class,
++                AccountController.class,
+                 MarketController.class,
+                 NewsController.class,
+                 PositionController.class,
+@@ -94,7 +101,7 @@ class ApiEndpointInventoryTest {
+                 FundRequestAdminController.class);
+ 
+         assertThat(discovered)
+-                .hasSize(34)
++                .hasSize(39)
+                 .containsExactlyInAnyOrderElementsOf(EXPECTED);
+     }
+ 
+@@ -156,6 +163,9 @@ class ApiEndpointInventoryTest {
+         if ("/auth/csrf".equals(path)) {
+             return Access.WEB_CSRF_ONLY;
+         }
++        if ("/auth/resend-verification".equals(path) || "/auth/change-password".equals(path)) {
++            return Access.USER_BEARER;
++        }
+         if (path.startsWith("/auth/")
+                 || (method == GET && (path.startsWith("/api/v1/markets")
+                         || path.startsWith("/api/v1/news/")))) {
+diff --git a/App/src/test/java/com/betting/backend/config/SecurityConfigTest.java b/App/src/test/java/com/betting/backend/config/SecurityConfigTest.java
+index 058b76d..d987d4a 100644
+--- a/App/src/test/java/com/betting/backend/config/SecurityConfigTest.java
++++ b/App/src/test/java/com/betting/backend/config/SecurityConfigTest.java
+@@ -93,6 +93,26 @@ class SecurityConfigTest {
+                 .andExpect(status().isOk());
+     }
+ 
++    @Test
++    void accountRecoveryRoutesArePublicButStillRequireCsrfOnWeb() throws Exception {
++        for (String path : new String[] {
++                "/auth/forgot-password", "/auth/reset-password", "/auth/verify-email"}) {
++            mvc.perform(post(path).with(csrf())).andExpect(status().isOk());
++            mvc.perform(post(path)).andExpect(status().isForbidden());
++        }
++        mvc.perform(post("/auth/forgot-password")
++                        .header(AuthController.AUTH_MODE_HEADER, AuthController.BEARER_AUTH_MODE))
++                .andExpect(status().isOk());
++    }
++
++    @Test
++    void accountManagementRoutesRequireAuthentication() throws Exception {
++        mvc.perform(post("/auth/change-password").with(csrf()))
++                .andExpect(status().isUnauthorized());
++        mvc.perform(post("/auth/resend-verification").with(csrf()))
++                .andExpect(status().isUnauthorized());
++    }
++
+     @Test
+     void cookieAuthenticatedMutationStillRequiresCsrfToken() throws Exception {
+         stubAuthenticatedUser("cookie-token");
+@@ -311,6 +331,21 @@ class SecurityTestController {
+         return Map.of("status", "ok");
+     }
+ 
++    @PostMapping("/auth/forgot-password")
++    Map<String, String> forgotPassword() {
++        return Map.of("status", "ok");
++    }
++
++    @PostMapping("/auth/reset-password")
++    Map<String, String> resetPassword() {
++        return Map.of("status", "ok");
++    }
++
++    @PostMapping("/auth/verify-email")
++    Map<String, String> verifyEmail() {
++        return Map.of("status", "ok");
++    }
++
+     @GetMapping("/auth/me")
+     Map<String, String> me() {
+         return Map.of("status", "ok");
+diff --git a/App/src/test/java/com/betting/backend/security/AccountTokenMigrationIT.java b/App/src/test/java/com/betting/backend/security/AccountTokenMigrationIT.java
+new file mode 100644
+index 0000000..3b431fb
+--- /dev/null
++++ b/App/src/test/java/com/betting/backend/security/AccountTokenMigrationIT.java
+@@ -0,0 +1,91 @@
++package com.betting.backend.security;
++
++import static org.assertj.core.api.Assertions.assertThat;
++import static org.assertj.core.api.Assertions.assertThatThrownBy;
++
++import java.sql.Connection;
++import java.sql.DriverManager;
++import java.sql.ResultSet;
++import java.sql.SQLException;
++import java.sql.Statement;
++import java.util.Map;
++
++import org.flywaydb.core.Flyway;
++import org.junit.jupiter.api.BeforeAll;
++import org.junit.jupiter.api.Test;
++import org.testcontainers.containers.PostgreSQLContainer;
++import org.testcontainers.junit.jupiter.Container;
++import org.testcontainers.junit.jupiter.Testcontainers;
++
++/** V9 on a database that already holds users, exercised as the runtime role. */
++@Testcontainers
++class AccountTokenMigrationIT {
++
++    @Container
++    private static final PostgreSQLContainer<?> POSTGRES =
++            new PostgreSQLContainer<>("postgres:16-alpine");
++
++    @BeforeAll
++    static void migrate() throws SQLException {
++        try (Connection admin = connect(POSTGRES.getUsername(), POSTGRES.getPassword());
++                Statement sql = admin.createStatement()) {
++            sql.execute("CREATE ROLE account_owner LOGIN PASSWORD 'owner-password'");
++            sql.execute("CREATE ROLE account_runtime LOGIN PASSWORD 'runtime-password'");
++            sql.execute("ALTER SCHEMA public OWNER TO account_owner");
++        }
++        flyway("8").migrate();
++        try (Connection owner = connect("account_owner", "owner-password");
++                Statement sql = owner.createStatement()) {
++            sql.executeUpdate("""
++                    INSERT INTO users (id, username, email, password_hash)
++                    VALUES (100, 'legacy', 'legacy@example.com', 'hash')
++                    """);
++        }
++        flyway("9").migrate();
++    }
++
++    @Test
++    void existingUsersStayEnabledAndStartUnverified() throws SQLException {
++        try (Connection runtime = runtime(); Statement sql = runtime.createStatement();
++                ResultSet row = sql.executeQuery(
++                        "SELECT account_enabled, email_verified_at FROM users WHERE id = 100")) {
++            assertThat(row.next()).isTrue();
++            assertThat(row.getBoolean(1)).isTrue();
++            assertThat(row.getTimestamp(2)).isNull();
++        }
++    }
++
++    @Test
++    void runtimeRoleCanManageTokensAndOnlyOneOfEachKindExists() throws SQLException {
++        try (Connection runtime = runtime(); Statement sql = runtime.createStatement()) {
++            assertThat(sql.executeUpdate(insert("PASSWORD_RESET", "a", "1 hour"))).isOne();
++            assertThat(sql.executeUpdate(insert("EMAIL_VERIFICATION", "b", "1 hour"))).isOne();
++            assertThatThrownBy(() -> sql.executeUpdate(insert("PASSWORD_RESET", "c", "1 hour")))
++                    .hasMessageContaining("account_tokens_user_purpose_uq");
++            assertThatThrownBy(() -> sql.executeUpdate(insert("OTHER", "d", "1 hour")))
++                    .hasMessageContaining("account_tokens_purpose_ck");
++            assertThat(sql.executeUpdate("DELETE FROM account_tokens")).isEqualTo(2);
++        }
++    }
++
++    private static String insert(String purpose, String hash, String lifetime) {
++        return "INSERT INTO account_tokens (user_id, purpose, token_hash, expires_at) VALUES "
++                + "(100, '" + purpose + "', '" + hash + "', now() + interval '" + lifetime + "')";
++    }
++
++    private static Flyway flyway(String target) {
++        return Flyway.configure()
++                .dataSource(POSTGRES.getJdbcUrl(), "account_owner", "owner-password")
++                .placeholders(Map.of("runtimeRole", "account_runtime"))
++                .target(target)
++                .load();
++    }
++
++    private static Connection runtime() throws SQLException {
++        return connect("account_runtime", "runtime-password");
++    }
++
++    private static Connection connect(String user, String password) throws SQLException {
++        return DriverManager.getConnection(POSTGRES.getJdbcUrl(), user, password);
++    }
++}
+diff --git a/App/src/test/java/com/betting/backend/security/CleanBootstrapMigrationIT.java b/App/src/test/java/com/betting/backend/security/CleanBootstrapMigrationIT.java
+index 7268068..5eb22fa 100644
+--- a/App/src/test/java/com/betting/backend/security/CleanBootstrapMigrationIT.java
++++ b/App/src/test/java/com/betting/backend/security/CleanBootstrapMigrationIT.java
+@@ -32,6 +32,7 @@ class CleanBootstrapMigrationIT {
+     private static final String RUNTIME_ROLE = "bootstrap_runtime";
+     private static final String RUNTIME_PASSWORD = "bootstrap-runtime-password";
+     private static final Set<String> EXPECTED_TABLES = Set.of(
++            "account_tokens",
+             "admin_mfa_credentials",
+             "audit_events",
+             "fund_requests",
+-- 
+2.43.0
+

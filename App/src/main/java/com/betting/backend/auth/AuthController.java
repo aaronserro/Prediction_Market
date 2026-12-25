@@ -8,8 +8,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import com.betting.backend.auth.dto.*;
 import com.betting.backend.user.User;
-import org.springframework.http.CacheControl;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
@@ -69,38 +67,29 @@ public class AuthController {
                 .map(GrantedAuthority::getAuthority) // e.g. "ROLE_USER", "ROLE_ADMIN"
                 .toList();
 
-        Long userId = null;
         if (auth.getPrincipal() instanceof User user) {
-            userId = user.getId();
+            return ResponseEntity.ok(new MeResponse(
+                    user.getId(), username, roles, user.getEmail(), user.isEmailVerified()));
         }
 
-        return ResponseEntity.ok(new MeResponse(userId, username, roles));
+        return ResponseEntity.ok(new MeResponse(null, username, roles));
     }
   @PostMapping("/signup")
     public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest req,
                                     HttpServletRequest request) {
       rateLimiter.checkSignup(request.getRemoteAddr());
-      boolean bearerMode = requireSupportedAuthMode(request);
+      boolean bearerMode = AuthSessions.bearerRequested(request);
 
     User u = signupService.signup(req);
     String token = jwt.generate(u);
-    if (bearerMode) {
-      return ResponseEntity.ok()
-        .cacheControl(CacheControl.noStore())
-        .body(AuthResponse.bearer(
-            u.getUsername(), token, securityProperties.getJwtLifetime()));
-    }
-    return ResponseEntity.ok()
-      .cacheControl(CacheControl.noStore())
-      .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
-      .body(new AuthResponse(u.getUsername()));
+    return AuthSessions.respond(u, token, bearerMode, securityProperties);
   }
 
   @PostMapping("/login")
   public ResponseEntity<?> login(@Valid @RequestBody LoginRequest req,
                                  HttpServletRequest request) {
     rateLimiter.checkLogin(request.getRemoteAddr(), req.username());
-    boolean bearerMode = requireSupportedAuthMode(request);
+    boolean bearerMode = AuthSessions.bearerRequested(request);
 
     // Clear existing authentication before logging in new user
     SecurityContextHolder.clearContext();
@@ -125,31 +114,11 @@ public class AuthController {
       }
       rateLimiter.clearLoginFailures(req.username());
       String token = jwt.generate(user);
-      if (bearerMode) {
-        return ResponseEntity.ok()
-          .cacheControl(CacheControl.noStore())
-          .body(AuthResponse.bearer(
-              user.getUsername(), token, securityProperties.getJwtLifetime()));
-      }
-      return ResponseEntity.ok()
-        .cacheControl(CacheControl.noStore())
-        .header(HttpHeaders.SET_COOKIE, authCookie(token).toString())
-        .body(new AuthResponse(user.getUsername()));
+      return AuthSessions.respond(user, token, bearerMode, securityProperties);
     } catch (AuthenticationException ex) {
       rateLimiter.recordLoginFailure(req.username());
       throw ex;
     }
-  }
-
-  private boolean requireSupportedAuthMode(HttpServletRequest request) {
-    String mode = request.getHeader(AUTH_MODE_HEADER);
-    if (mode == null || mode.isBlank()) {
-      return false;
-    }
-    if (BEARER_AUTH_MODE.equalsIgnoreCase(mode.trim())) {
-      return true;
-    }
-    throw new IllegalArgumentException("Unsupported " + AUTH_MODE_HEADER);
   }
 
   private boolean isAdministrator(User user) {
@@ -172,15 +141,4 @@ public class AuthController {
       .build();
   }
 
-
-
-  private ResponseCookie authCookie(String token) {
-    return ResponseCookie.from(securityProperties.getCookieName(), token)
-      .httpOnly(true)
-      .secure(securityProperties.isCookieSecure())
-      .sameSite(securityProperties.getCookieSameSite())
-      .path("/")
-      .maxAge(securityProperties.getJwtLifetime())
-      .build();
-  }
 }

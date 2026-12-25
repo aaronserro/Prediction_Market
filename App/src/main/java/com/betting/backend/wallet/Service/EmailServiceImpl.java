@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 @Service
 public class EmailServiceImpl implements EmailService {
@@ -16,12 +17,14 @@ public class EmailServiceImpl implements EmailService {
 
     private final JavaMailSender mailSender;
     private final boolean mailEnabled;
-    private static final String FROM_ADDRESS = "pryzmcompany@gmail.com";  // Verified sender
+    private final String from;
 
     public EmailServiceImpl(JavaMailSender mailSender,
-                            @Value("${app.mail.enabled:true}") boolean mailEnabled) {
+                            @Value("${app.mail.enabled:true}") boolean mailEnabled,
+                            @Value("${app.mail.from:pryzmcompany@gmail.com}") String from) {
         this.mailSender = mailSender;
         this.mailEnabled = mailEnabled;
+        this.from = from;
     }
 
     @Override
@@ -35,7 +38,7 @@ public class EmailServiceImpl implements EmailService {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
 
-            helper.setFrom(FROM_ADDRESS);
+            helper.setFrom(from);
             helper.setTo("pryzmcompany@gmail.com");
             helper.setSubject("📥 New Fund Request Submitted");
 
@@ -70,7 +73,7 @@ public class EmailServiceImpl implements EmailService {
                     </p>
 
                 </div>
-            """.formatted(userIdentifier, amountDollars, reason);
+            """.formatted(userIdentifier, amountDollars, HtmlUtils.htmlEscape(reason == null ? "" : reason));
 
             helper.setText(htmlContent, true); // Enable HTML
 

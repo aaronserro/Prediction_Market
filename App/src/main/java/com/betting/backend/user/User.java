@@ -34,6 +34,9 @@ public class User implements UserDetails {
     @Column(nullable = false)
     private String email;
 
+    @Column(name = "email_verified_at")
+    private Instant emailVerifiedAt;
+
     @Column(name = "account_enabled", nullable = false)
     private boolean accountEnabled = true;
 
@@ -75,6 +78,14 @@ public class User implements UserDetails {
 
     public String getEmail() {
         return email;
+    }
+
+    public Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
+    }
+
+    public boolean isEmailVerified() {
+        return emailVerifiedAt != null;
     }
 
     public Set<String> getRoles() {
@@ -124,7 +135,16 @@ public class User implements UserDetails {
     }
 
     public void setEmail(String email) {
+        if (!Objects.equals(this.email, email)) {
+            emailVerifiedAt = null; // Proof of ownership belongs to the old address.
+        }
         this.email = email;
+    }
+
+    public void markEmailVerified(Instant verifiedAt) {
+        if (emailVerifiedAt == null) {
+            emailVerifiedAt = Objects.requireNonNull(verifiedAt, "Verification time is required");
+        }
     }
 
     public void setRoles(Set<String> roles) {

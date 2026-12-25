@@ -2,6 +2,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import Login from './auth/Login.jsx';
 import Signup from './auth/Signup.jsx';
+import ForgotPassword from './auth/ForgotPassword.jsx';
+import ResetPassword from './auth/ResetPassword.jsx';
+import VerifyEmail from './auth/VerifyEmail.jsx';
 import Dashboard from './dashboard/Dashboard.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AdminRoute, GuestRoute } from './components/ProtectedRoute.jsx';
@@ -49,6 +52,10 @@ export default function App() {
           <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
           <Route path="/signup" element={<GuestRoute><Signup /></GuestRoute>} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          {/* Emailed links: must also work while signed in. */}
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route
             path="/dashboard"
             element={
