@@ -12,9 +12,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.Instant;
+import java.util.UUID;
 
 import com.betting.backend.auth.AuthController;
-import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.auth.session.AuthSession;
 import com.betting.backend.auth.account.dto.ChangePasswordRequest;
 import com.betting.backend.auth.account.dto.ForgotPasswordRequest;
 import com.betting.backend.auth.account.dto.ResetPasswordRequest;
@@ -34,7 +36,6 @@ class AccountControllerTest {
     private AccountEmailDispatcher emails;
     private AccountEmailSender sender;
     private AuthRateLimiter limiter;
-    private JwtUtil jwt;
     private HttpServletRequest request;
     private AccountController controller;
     private User user;
@@ -45,12 +46,11 @@ class AccountControllerTest {
         emails = mock(AccountEmailDispatcher.class);
         sender = mock(AccountEmailSender.class);
         limiter = mock(AuthRateLimiter.class);
-        jwt = mock(JwtUtil.class);
         request = mock(HttpServletRequest.class);
         when(request.getRemoteAddr()).thenReturn(IP);
         when(sender.isAvailable()).thenReturn(true);
         controller = new AccountController(
-                accounts, emails, sender, limiter, jwt, new SecurityProperties());
+            accounts, emails, sender, limiter, new SecurityProperties());
         user = new User();
         user.setId(7L);
         user.setUsername("alice");
@@ -98,8 +98,10 @@ class AccountControllerTest {
     @Test
     void changePasswordKeepsTheCallerSignedIn() {
         ChangePasswordRequest body = new ChangePasswordRequest("old-password", "new-password");
-        when(accounts.changePassword(7L, "old-password", "new-password")).thenReturn(user);
-        when(jwt.generate(user)).thenReturn("fresh");
+        AuthSession session = new AuthSession(UUID.randomUUID(), 7L,
+            Instant.now(), Instant.now().plusSeconds(3600));
+        when(accounts.changePassword(7L, "old-password", "new-password"))
+            .thenReturn(new AccountService.PasswordChangeResult(user, session, "fresh"));
 
         var web = controller.changePassword(body, user, request);
         assertThat(web.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).contains("betauth=fresh");

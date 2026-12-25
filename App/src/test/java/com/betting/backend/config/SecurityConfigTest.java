@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
 
@@ -49,6 +50,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.betting.backend.auth.AuthController;
 import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 
@@ -71,6 +73,9 @@ class SecurityConfigTest {
 
     @MockitoBean
     private JwtUtil jwt;
+
+    @MockitoBean
+    private AuthSessionService sessions;
 
     @Test
     void stateChangingRequestWithoutCsrfTokenIsRejected() throws Exception {
@@ -387,6 +392,7 @@ class SecurityConfigTest {
     }
 
     private User stubAuthenticatedUser(String token, Set<String> roles) {
+        UUID sid = UUID.randomUUID();
         User user = new User();
         user.setId(7L);
         user.setUsername("alice");
@@ -396,7 +402,8 @@ class SecurityConfigTest {
         user.setTokenVersion(2L);
         user.setAccountEnabled(true);
         when(jwt.parseAndValidate(token)).thenReturn(new JwtUtil.JwtClaims(
-                7L, "alice", 2L, "pryzm-api", "pryzm-web", "jwt-id", null));
+            7L, "alice", 2L, "pryzm-api", "pryzm-web", "jwt-id", null, sid));
+        when(sessions.isSessionValid(sid, 7L)).thenReturn(true);
         when(users.findByIdAndAccountEnabledTrue(7L)).thenReturn(Optional.of(user));
         return user;
     }

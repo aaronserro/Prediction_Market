@@ -28,19 +28,20 @@ public final class AuthSessions {
     }
 
     public static ResponseEntity<AuthResponse> respond(
-            User user, String token, boolean bearer, SecurityProperties properties) {
+            User user, String token, boolean bearer, SecurityProperties properties,
+            java.time.Duration lifetime) {
         if (bearer) {
             return ResponseEntity.ok()
                     .cacheControl(CacheControl.noStore())
                     .body(AuthResponse.bearer(
-                            user.getUsername(), token, properties.getJwtLifetime()));
+                            user.getUsername(), token, lifetime));
         }
         ResponseCookie cookie = ResponseCookie.from(properties.getCookieName(), token)
                 .httpOnly(true)
                 .secure(properties.isCookieSecure())
                 .sameSite(properties.getCookieSameSite())
                 .path("/")
-                .maxAge(properties.getJwtLifetime())
+                .maxAge(lifetime)
                 .build();
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())

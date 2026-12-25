@@ -14,11 +14,11 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.betting.backend.auth.AuthSessions;
-import com.betting.backend.auth.JwtUtil;
 import com.betting.backend.auth.account.dto.ChangePasswordRequest;
 import com.betting.backend.auth.account.dto.ForgotPasswordRequest;
 import com.betting.backend.auth.account.dto.ResetPasswordRequest;
 import com.betting.backend.auth.account.dto.VerifyEmailRequest;
+import com.betting.backend.auth.session.AuthSession;
 import com.betting.backend.auth.dto.AuthResponse;
 import com.betting.backend.auth.ratelimit.AuthRateLimiter;
 import com.betting.backend.auth.ratelimit.RateLimitUnavailableException;
@@ -38,20 +38,17 @@ public class AccountController {
     private final AccountEmailDispatcher emails;
     private final AccountEmailSender emailSender;
     private final AuthRateLimiter rateLimiter;
-    private final JwtUtil jwt;
     private final SecurityProperties securityProperties;
 
     public AccountController(AccountService accounts,
                              AccountEmailDispatcher emails,
                              AccountEmailSender emailSender,
                              AuthRateLimiter rateLimiter,
-                             JwtUtil jwt,
                              SecurityProperties securityProperties) {
         this.accounts = accounts;
         this.emails = emails;
         this.emailSender = emailSender;
         this.rateLimiter = rateLimiter;
-        this.jwt = jwt;
         this.securityProperties = securityProperties;
     }
 
@@ -105,9 +102,14 @@ public class AccountController {
             HttpServletRequest request) {
         boolean bearer = AuthSessions.bearerRequested(request);
         rateLimiter.checkPasswordChange(principal.getId());
-        User user = accounts.changePassword(
+        AccountService.PasswordChangeResult result = accounts.changePassword(
                 principal.getId(), body.currentPassword(), body.newPassword());
-        return AuthSessions.respond(user, jwt.generate(user), bearer, securityProperties);
+        User user = result.user();
+        AuthSession session = result.session();
+        return AuthSessions.respond(user,
+            result.accessToken(), bearer,
+            securityProperties,
+            java.time.Duration.between(session.getCreatedAt(), session.getExpiresAt()));
     }
 
     private void requireEmailAvailable() {

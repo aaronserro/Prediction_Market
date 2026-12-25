@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import jakarta.servlet.http.Cookie;
 
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.betting.backend.config.CorsConfig;
 import com.betting.backend.config.SecurityConfig;
 import com.betting.backend.config.SecurityProperties;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 
@@ -66,6 +68,9 @@ class JwtSecurityTest {
     private UserRepository users;
 
     @MockitoBean
+    private AuthSessionService sessions;
+
+    @MockitoBean
     private UserDetailsService userDetailsService;
 
     @BeforeEach
@@ -79,7 +84,8 @@ class JwtSecurityTest {
     void tokenContainsAndValidatesRequiredClaims() {
         User user = user(41L, 3L, true);
 
-        String token = jwt.generate(user);
+        UUID sid = UUID.randomUUID();
+        String token = jwt.generate(user, sid, Instant.now().plus(Duration.ofMinutes(15)));
         JwtUtil.JwtClaims claims = jwt.parseAndValidate(token);
 
         assertThat(claims.userId()).isEqualTo(41L);
@@ -88,6 +94,7 @@ class JwtSecurityTest {
         assertThat(claims.issuer()).isEqualTo("pryzm-api");
         assertThat(claims.audience()).isEqualTo("pryzm-web");
         assertThat(claims.jwtId()).isNotBlank();
+        assertThat(claims.sessionId()).isEqualTo(sid);
         assertThat(claims.expiresAt().toInstant())
                 .isAfter(Instant.now().plus(Duration.ofMinutes(14)));
     }
@@ -114,7 +121,7 @@ class JwtSecurityTest {
     @Test
     void currentEnabledUserAndTokenVersionAuthenticate() throws Exception {
         User user = user(41L, 2L, true);
-        String token = jwt.generate(user);
+        String token = validToken(user);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
 
         mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
@@ -124,7 +131,7 @@ class JwtSecurityTest {
     @Test
     void currentEnabledUserAuthenticatesWithBearerToken() throws Exception {
         User user = user(41L, 2L, true);
-        String token = jwt.generate(user);
+        String token = validToken(user);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
 
         mvc.perform(get("/protected")
@@ -135,7 +142,7 @@ class JwtSecurityTest {
     @Test
     void bearerSchemeIsCaseInsensitive() throws Exception {
         User user = user(41L, 2L, true);
-        String token = jwt.generate(user);
+        String token = validToken(user);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
 
         mvc.perform(get("/protected")
@@ -146,7 +153,7 @@ class JwtSecurityTest {
     @Test
     void bearerAuthenticationUsesCurrentDatabaseAuthorities() throws Exception {
         User tokenUser = user(41L, 2L, true);
-        String token = jwt.generate(tokenUser);
+        String token = validToken(tokenUser);
         User currentUser = user(41L, 2L, true);
         currentUser.setRoles(Set.of("ROLE_ADMIN"));
         currentUser.setTokenVersion(2L);
@@ -161,7 +168,7 @@ class JwtSecurityTest {
             void bearerAuthenticationUsesCurrentDatabaseRoleRemoval() throws Exception {
             User tokenUser = user(41L, 2L, true);
             tokenUser.setRoles(Set.of("ROLE_ADMIN"));
-            String token = jwt.generate(tokenUser);
+            String token = validToken(tokenUser);
             User currentUser = user(41L, tokenUser.getTokenVersion(), true);
             when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(currentUser));
 
@@ -173,7 +180,7 @@ class JwtSecurityTest {
             @Test
             void bearerAuthenticationWorksAcrossStateChangingHttpMethods() throws Exception {
             User tokenUser = user(41L, 2L, true);
-            String token = jwt.generate(tokenUser);
+            String token = validToken(tokenUser);
             User currentUser = user(41L, 2L, true);
             currentUser.setRoles(Set.of("ROLE_ADMIN"));
             currentUser.setTokenVersion(2L);
@@ -209,9 +216,33 @@ class JwtSecurityTest {
     }
 
     @Test
+    void sidlessLegacyTokenIsRejectedForForcedRelogin() throws Exception {
+        User user = user(41L, 2L, true);
+        String token = jwt.generate(user);
+        when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
+
+        mvc.perform(get("/protected").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+    }
+
+    @Test
+    void absentOrExpiredPersistedSessionRejectsOtherwiseValidToken() throws Exception {
+        User user = user(41L, 2L, true);
+        UUID sid = UUID.randomUUID();
+        String token = jwt.generate(user, sid, Instant.now().plus(Duration.ofMinutes(15)));
+        when(sessions.isSessionValid(sid, 41L)).thenReturn(false);
+
+        mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void bearerTokenVersionChangeInvalidatesExistingToken() throws Exception {
         User original = user(41L, 2L, true);
-        String token = jwt.generate(original);
+        String token = validToken(original);
         User changed = user(41L, 3L, true);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(changed));
 
@@ -220,7 +251,7 @@ class JwtSecurityTest {
 
     @Test
     void disabledUserCannotAuthenticateWithBearerToken() throws Exception {
-        String token = jwt.generate(user(41L, 0L, true));
+        String token = validToken(user(41L, 0L, true));
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.empty());
 
         assertBearerUnauthorized("Bearer " + token);
@@ -229,7 +260,7 @@ class JwtSecurityTest {
     @Test
     void invalidBearerDoesNotFallBackToValidCookie() throws Exception {
         User user = user(41L, 2L, true);
-        String cookieToken = jwt.generate(user);
+        String cookieToken = validToken(user);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(user));
 
         mvc.perform(get("/protected")
@@ -243,7 +274,7 @@ class JwtSecurityTest {
     @Test
     void tokenVersionChangeInvalidatesExistingToken() throws Exception {
         User original = user(41L, 2L, true);
-        String token = jwt.generate(original);
+        String token = validToken(original);
         User changed = user(41L, 3L, true);
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.of(changed));
 
@@ -283,7 +314,7 @@ class JwtSecurityTest {
 
     @Test
     void disabledOrDeletedUserCannotAuthenticate() throws Exception {
-        String token = jwt.generate(user(41L, 0L, true));
+        String token = validToken(user(41L, 0L, true));
         when(users.findByIdAndAccountEnabledTrue(41L)).thenReturn(Optional.empty());
 
         mvc.perform(get("/protected").cookie(new Cookie("betauth", token)))
@@ -293,7 +324,7 @@ class JwtSecurityTest {
     @Test
     void deactivatedUserCannotAuthenticateWithExistingToken() throws Exception {
         User user = user(41L, 2L, true);
-        String token = jwt.generate(user);
+        String token = validToken(user);
 
         user.setAccountEnabled(false);
         user.markDeactivated(Instant.parse("2026-01-01T00:00:00Z"), 7L);
@@ -321,6 +352,12 @@ class JwtSecurityTest {
                 .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE,
                         "Bearer error=\"invalid_token\""));
+    }
+
+    private String validToken(User user) {
+        UUID sid = UUID.randomUUID();
+        when(sessions.isSessionValid(sid, user.getId())).thenReturn(true);
+        return jwt.generate(user, sid, Instant.now().plus(Duration.ofMinutes(15)));
     }
 
     private User user(Long id, long tokenVersion, boolean enabled) {

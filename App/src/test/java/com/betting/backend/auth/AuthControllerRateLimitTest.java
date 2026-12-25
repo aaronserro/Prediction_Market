@@ -10,9 +10,14 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+import jakarta.servlet.http.Cookie;
 
 import com.betting.backend.auth.dto.LoginRequest;
 import com.betting.backend.auth.dto.SignupRequest;
+import com.betting.backend.auth.session.AuthSession;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.auth.ratelimit.AuthRateLimiter;
 import com.betting.backend.auth.ratelimit.RateLimitExceededException;
 import com.betting.backend.auth.ratelimit.RateLimitUnavailableException;
@@ -39,6 +44,7 @@ class AuthControllerRateLimitTest {
     private AuthRateLimiter rateLimiter;
         private AdminMfaService adminMfaService;
         private AuditService auditService;
+        private AuthSessionService sessions;
     private HttpServletRequest request;
     private AuthController controller;
 
@@ -50,11 +56,20 @@ class AuthControllerRateLimitTest {
         rateLimiter = mock(AuthRateLimiter.class);
         adminMfaService = mock(AdminMfaService.class);
         auditService = mock(AuditService.class);
+        sessions = mock(AuthSessionService.class);
+        when(sessions.createSession(any(User.class))).thenAnswer(invocation -> {
+                User user = invocation.getArgument(0);
+                Duration lifetime = user.getRoles() != null && user.getRoles().contains("ROLE_ADMIN")
+                        ? Duration.ofHours(8) : Duration.ofDays(30);
+                Instant created = Instant.now();
+                return new AuthSession(UUID.randomUUID(), user.getId(), created, created.plus(lifetime));
+        });
+        when(jwt.generate(any(User.class), any(UUID.class), any(Instant.class))).thenReturn("token");
         request = mock(HttpServletRequest.class);
         when(request.getRemoteAddr()).thenReturn("203.0.113.10");
         controller = new AuthController(
                         authManager, jwt, signupService, rateLimiter, new SecurityProperties(),
-                        adminMfaService, auditService);
+                        adminMfaService, auditService, sessions);
     }
 
     @Test
@@ -76,7 +91,6 @@ class AuthControllerRateLimitTest {
                 user.setId(7L);
                 user.setUsername("alice");
                 when(signupService.signup(body)).thenReturn(user);
-                when(jwt.generate(user)).thenReturn("token");
 
                 ResponseEntity<?> response = controller.signup(body, request);
 
@@ -85,6 +99,9 @@ class AuthControllerRateLimitTest {
                 assertThat(response.getHeaders().getFirst("Set-Cookie"))
                                 .contains("betauth=token")
                                 .contains("HttpOnly");
+                verify(sessions).createSession(user);
+                verify(jwt).generate(org.mockito.ArgumentMatchers.eq(user),
+                        any(UUID.class), any(Instant.class));
                 AuthResponse responseBody = (AuthResponse) response.getBody();
                 assertThat(responseBody.tokenType()).isNull();
                 assertThat(responseBody.accessToken()).isNull();
@@ -99,12 +116,11 @@ class AuthControllerRateLimitTest {
                 user.setUsername("alice");
                 when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
                 when(signupService.signup(body)).thenReturn(user);
-                when(jwt.generate(user)).thenReturn("token");
 
                 ResponseEntity<?> response = controller.signup(body, request);
 
                 assertThat(response.getBody()).isEqualTo(
-                                AuthResponse.bearer("alice", "token", Duration.ofMinutes(15)));
+                                AuthResponse.bearer("alice", "token", Duration.ofDays(30)));
                 assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
                 assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
                 verify(rateLimiter).checkSignup("203.0.113.10");
@@ -157,12 +173,14 @@ class AuthControllerRateLimitTest {
         user.setRoles(java.util.Set.of("ROLE_USER"));
         when(authManager.authenticate(any())).thenReturn(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
-        when(jwt.generate(user)).thenReturn("token");
 
         ResponseEntity<?> response = controller.login(body, request);
 
         verify(rateLimiter).clearLoginFailures("alice");
         verify(rateLimiter, never()).recordLoginFailure("alice");
+        verify(sessions).createSession(user);
+        verify(jwt).generate(org.mockito.ArgumentMatchers.eq(user),
+                any(UUID.class), any(Instant.class));
         assertThat(response.getBody()).isEqualTo(new AuthResponse("alice"));
         assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getHeaders().getFirst("Set-Cookie"))
@@ -182,12 +200,11 @@ class AuthControllerRateLimitTest {
         when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
         when(authManager.authenticate(any())).thenReturn(
                 new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities()));
-        when(jwt.generate(user)).thenReturn("token");
 
         ResponseEntity<?> response = controller.login(body, request);
 
         assertThat(response.getBody()).isEqualTo(
-                AuthResponse.bearer("alice", "token", Duration.ofMinutes(15)));
+                AuthResponse.bearer("alice", "token", Duration.ofDays(30)));
         assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
         assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
         verify(rateLimiter).clearLoginFailures("alice");
@@ -222,7 +239,7 @@ class AuthControllerRateLimitTest {
         assertThatThrownBy(() -> controller.login(body, request))
                 .isInstanceOf(RateLimitUnavailableException.class);
 
-        verify(jwt, never()).generate(any(User.class));
+        verify(jwt, never()).generate(any(User.class), any(UUID.class), any(Instant.class));
         verify(rateLimiter, never()).recordLoginFailure("alice");
     }
 
@@ -242,7 +259,8 @@ class AuthControllerRateLimitTest {
                 .isInstanceOf(BadCredentialsException.class);
 
         verify(auditService).rejected(99L, "ADMIN_LOGIN", "USER", "99");
-        verify(jwt, never()).generate(admin);
+        verify(jwt, never()).generate(org.mockito.ArgumentMatchers.eq(admin),
+                any(UUID.class), any(Instant.class));
         verify(rateLimiter).recordLoginFailure("admin");
         verify(rateLimiter, never()).clearLoginFailures("admin");
     }
@@ -257,7 +275,6 @@ class AuthControllerRateLimitTest {
         when(authManager.authenticate(any())).thenReturn(
                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
         when(adminMfaService.verify(admin, "123456")).thenReturn(true);
-        when(jwt.generate(admin)).thenReturn("token");
 
         ResponseEntity<?> response = controller.login(body, request);
 
@@ -278,7 +295,8 @@ class AuthControllerRateLimitTest {
                 when(authManager.authenticate(any())).thenReturn(
                                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
                 when(adminMfaService.verify(admin, "123456")).thenReturn(true);
-                when(jwt.generate(admin)).thenReturn("admin-token");
+                when(jwt.generate(any(User.class), any(UUID.class), any(Instant.class)))
+                        .thenReturn("admin-token");
 
                 ResponseEntity<?> response = controller.login(body, request);
 
@@ -286,7 +304,54 @@ class AuthControllerRateLimitTest {
                 verify(adminMfaService).verify(admin, "123456");
                 verify(auditService).success(99L, "ADMIN_LOGIN", "USER", "99");
                 assertThat(response.getBody()).isEqualTo(
-                                AuthResponse.bearer("admin", "admin-token", Duration.ofMinutes(15)));
+                                AuthResponse.bearer("admin", "admin-token", Duration.ofHours(8)));
                 assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
+        }
+
+            @Test
+            void logoutRevokesOnlyTheValidatedPresentedBearerSession() {
+                UUID sid = UUID.randomUUID();
+                when(request.getHeader(HttpHeaders.AUTHORIZATION)).thenReturn("Bearer signed-token");
+                when(jwt.parseAndValidate("signed-token")).thenReturn(new JwtUtil.JwtClaims(
+                        7L, "alice", 0L, "issuer", "audience", "jwt-id", null, sid));
+                when(sessions.isSessionValid(sid, 7L)).thenReturn(true);
+                User principal = new User();
+                principal.setId(7L);
+
+                var response = controller.logout(request, principal);
+
+                verify(sessions).revokeSession(sid, 7L);
+                verify(sessions, never()).revokeAllSessions(any());
+                assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE))
+                        .contains("betauth=").contains("Max-Age=0");
+            }
+
+            @Test
+            void logoutClearsCookieWhenNoValidCredentialExists() {
+                when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("betauth", "stale")});
+                when(jwt.parseAndValidate("stale")).thenThrow(new IllegalArgumentException("expired"));
+
+                var response = controller.logout(request, null);
+
+                verify(sessions, never()).revokeSession(any(), any());
+                verify(sessions, never()).revokeAllSessions(any());
+                assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE))
+                        .contains("betauth=").contains("Max-Age=0");
+            }
+
+        @Test
+        void logoutRevokesTheValidatedCookieSession() {
+                UUID sid = UUID.randomUUID();
+                when(request.getCookies()).thenReturn(new Cookie[] {new Cookie("betauth", "signed-token")});
+                when(jwt.parseAndValidate("signed-token")).thenReturn(new JwtUtil.JwtClaims(
+                                7L, "alice", 0L, "issuer", "audience", "jwt-id", null, sid));
+                when(sessions.isSessionValid(sid, 7L)).thenReturn(true);
+                User principal = new User();
+                principal.setId(7L);
+
+                controller.logout(request, principal);
+
+                verify(sessions).revokeSession(sid, 7L);
+                verify(sessions, never()).revokeAllSessions(any());
         }
 }

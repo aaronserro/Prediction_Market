@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.betting.backend.audit.AuditService;
+import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.auth.session.AuthSession;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 import com.betting.backend.wallet.Exceptions.BusinessValidationException;
@@ -37,18 +40,24 @@ public class AccountService {
     private final PasswordEncoder encoder;
     private final AuditService audit;
     private final AccountProperties properties;
+    private final AuthSessionService sessions;
+    private final JwtUtil jwt;
     private final SecureRandom random = new SecureRandom();
 
     public AccountService(UserRepository users,
                           AccountTokenRepository tokens,
                           PasswordEncoder encoder,
                           AuditService audit,
-                          AccountProperties properties) {
+                          AccountProperties properties,
+                          AuthSessionService sessions,
+                          JwtUtil jwt) {
         this.users = users;
         this.tokens = tokens;
         this.encoder = encoder;
         this.audit = audit;
         this.properties = properties;
+        this.sessions = sessions;
+        this.jwt = jwt;
     }
 
     /** Empty when no enabled account uses the address; callers must not reveal which. */
@@ -74,6 +83,7 @@ public class AccountService {
     public User resetPassword(String rawToken, String newPassword) {
         User user = consume(rawToken, AccountTokenPurpose.PASSWORD_RESET);
         user.setPasswordHash(encoder.encode(newPassword));
+        sessions.revokeAllSessions(user.getId());
         // The link was only ever sent to this address, so using it proves ownership.
         user.markEmailVerified(Instant.now());
         audit.successInTransaction(
@@ -90,7 +100,7 @@ public class AccountService {
     }
 
     @Transactional
-    public User changePassword(Long userId, String currentPassword, String newPassword) {
+    public PasswordChangeResult changePassword(Long userId, String currentPassword, String newPassword) {
         User user = users.findByIdForUpdate(userId)
                 .filter(User::isEnabled)
                 .orElseThrow(() -> new IllegalStateException("Account is unavailable"));
@@ -105,9 +115,12 @@ public class AccountService {
         }
         user.setPasswordHash(encoder.encode(newPassword));
         tokens.revoke(user.getId(), AccountTokenPurpose.PASSWORD_RESET);
+        sessions.revokeAllSessions(user.getId());
+        AuthSession replacement = sessions.createSession(user);
+        String accessToken = jwt.generate(user, replacement.getId(), replacement.getExpiresAt());
         audit.successInTransaction(
                 user.getId(), "PASSWORD_CHANGE", "USER", user.getId().toString());
-        return user;
+        return new PasswordChangeResult(user, replacement, accessToken);
     }
 
     private IssuedLink issue(User user, AccountTokenPurpose purpose, Duration lifetime) {
@@ -147,4 +160,6 @@ public class AccountService {
             throw new IllegalStateException("SHA-256 is not available", exception);
         }
     }
+
+    public record PasswordChangeResult(User user, AuthSession session, String accessToken) {}
 }

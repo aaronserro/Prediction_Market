@@ -24,6 +24,9 @@ import org.mockito.InOrder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.betting.backend.audit.AuditService;
+import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.auth.session.AuthSession;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 import com.betting.backend.wallet.Exceptions.BusinessValidationException;
@@ -34,6 +37,8 @@ class AccountServiceTest {
     private AccountTokenRepository tokens;
     private PasswordEncoder encoder;
     private AuditService audit;
+    private AuthSessionService sessions;
+    private JwtUtil jwt;
     private AccountService service;
     private User user;
 
@@ -43,7 +48,10 @@ class AccountServiceTest {
         tokens = mock(AccountTokenRepository.class);
         encoder = mock(PasswordEncoder.class);
         audit = mock(AuditService.class);
-        service = new AccountService(users, tokens, encoder, audit, new AccountProperties());
+        sessions = mock(AuthSessionService.class);
+        jwt = mock(JwtUtil.class);
+        service = new AccountService(
+            users, tokens, encoder, audit, new AccountProperties(), sessions, jwt);
 
         user = new User();
         user.setUsername("alice");
@@ -109,6 +117,8 @@ class AccountServiceTest {
         assertThat(user.getTokenVersion()).isGreaterThan(version);
         assertThat(user.isEmailVerified()).isTrue();
         verify(audit).successInTransaction(7L, "PASSWORD_RESET", "USER", "7");
+        verify(sessions).revokeAllSessions(7L);
+        verify(sessions, never()).createSession(any());
     }
 
     @Test
@@ -171,11 +181,20 @@ class AccountServiceTest {
         when(encoder.matches("old-password", "old-hash")).thenReturn(true);
         long version = user.getTokenVersion();
 
-        User changed = service.changePassword(7L, "old-password", "new-password");
+        when(sessions.createSession(user)).thenReturn(new AuthSession(
+            java.util.UUID.randomUUID(), 7L, Instant.now(), Instant.now().plusSeconds(3600)));
+        when(jwt.generate(eq(user), any(java.util.UUID.class), any(Instant.class)))
+            .thenReturn("replacement-token");
+        AccountService.PasswordChangeResult changed = service.changePassword(
+            7L, "old-password", "new-password");
 
-        assertThat(changed.getPasswordHash()).isEqualTo("new-hash");
-        assertThat(changed.getTokenVersion()).isGreaterThan(version);
+        assertThat(changed.user().getPasswordHash()).isEqualTo("new-hash");
+        assertThat(changed.user().getTokenVersion()).isGreaterThan(version);
+        assertThat(changed.session().getUserId()).isEqualTo(7L);
+        assertThat(changed.accessToken()).isEqualTo("replacement-token");
         verify(tokens).revoke(7L, AccountTokenPurpose.PASSWORD_RESET);
+        verify(sessions).revokeAllSessions(7L);
+        verify(sessions).createSession(user);
         verify(audit).successInTransaction(7L, "PASSWORD_CHANGE", "USER", "7");
     }
 

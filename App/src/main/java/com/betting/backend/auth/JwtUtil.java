@@ -9,7 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
+import java.time.Instant;
 import java.util.Date;
+import java.util.Objects;
 import java.util.UUID;
 
 @Component
@@ -33,17 +35,35 @@ public class JwtUtil {
 
   public String generate(User user) {
     Date issuedAt = new Date();
-    return Jwts.builder()
+    Date expiresAt = new Date(issuedAt.getTime() + properties.getJwtLifetime().toMillis());
+    return generate(user, null, expiresAt.toInstant(), issuedAt);
+  }
+
+  public String generate(User user, UUID sessionId, Instant expiresAt) {
+    Objects.requireNonNull(sessionId, "Session ID is required");
+    Objects.requireNonNull(expiresAt, "Token expiry is required");
+    return generate(user, sessionId, expiresAt, new Date());
+  }
+
+  private String generate(User user, UUID sessionId, Instant expiresAt, Date issuedAt) {
+    String jwtId;
+    do {
+      jwtId = UUID.randomUUID().toString();
+    } while (jwtId.equals(sessionId == null ? null : sessionId.toString()));
+
+    JwtBuilder builder = Jwts.builder()
       .setSubject(user.getId().toString())
       .claim("username", user.getUsername())
       .claim("tokenVersion", user.getTokenVersion())
       .setIssuer(properties.getJwtIssuer())
       .setAudience(properties.getJwtAudience())
-      .setId(UUID.randomUUID().toString())
+      .setId(jwtId)
       .setIssuedAt(issuedAt)
-      .setExpiration(new Date(issuedAt.getTime() + properties.getJwtLifetime().toMillis()))
-      .signWith(key, SignatureAlgorithm.HS256)
-      .compact();
+      .setExpiration(Date.from(expiresAt));
+    if (sessionId != null) {
+      builder.claim("sid", sessionId.toString());
+    }
+    return builder.signWith(key, SignatureAlgorithm.HS256).compact();
   }
 
   public JwtClaims parseAndValidate(String token) {
@@ -58,8 +78,20 @@ public class JwtUtil {
     Long userId = Long.valueOf(claims.getSubject());
     String username = claims.get("username", String.class);
     Object tokenVersionClaim = claims.get("tokenVersion");
+    Object sessionIdClaim = claims.get("sid");
     if (username == null || username.isBlank() || !(tokenVersionClaim instanceof Number tokenVersion)) {
       throw new JwtException("Required JWT claims are missing");
+    }
+    UUID sessionId = null;
+    if (sessionIdClaim != null) {
+      if (!(sessionIdClaim instanceof String sessionIdValue)) {
+        throw new JwtException("Invalid JWT session ID claim");
+      }
+      try {
+        sessionId = UUID.fromString(sessionIdValue);
+      } catch (IllegalArgumentException exception) {
+        throw new JwtException("Invalid JWT session ID claim", exception);
+      }
     }
     return new JwtClaims(
       userId,
@@ -68,7 +100,8 @@ public class JwtUtil {
       claims.getIssuer(),
       claims.getAudience(),
       claims.getId(),
-      claims.getExpiration());
+      claims.getExpiration(),
+      sessionId);
   }
 
   public record JwtClaims(Long userId,
@@ -77,5 +110,6 @@ public class JwtUtil {
                           String issuer,
                           String audience,
                           String jwtId,
-                          Date expiresAt) {}
+                          Date expiresAt,
+                          UUID sessionId) {}
 }

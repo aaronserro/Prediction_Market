@@ -3,6 +3,7 @@ package com.betting.backend.config;
 
 import com.betting.backend.auth.AuthController;
 import com.betting.backend.auth.JwtUtil;
+import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.user.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -67,6 +68,7 @@ public class SecurityConfig {
   @Bean
   SecurityFilterChain filterChain(HttpSecurity http,
                                   JwtUtil jwtUtil,
+                                  AuthSessionService sessions,
                                   UserRepository users,
                                   SecurityProperties properties,
                                   CorsConfigurationSource corsConfigurationSource,
@@ -134,7 +136,7 @@ public class SecurityConfig {
             .accessDeniedHandler(securityErrorHandler))
       .formLogin(form -> form.disable())
         .addFilterBefore(new JwtAuthenticationFilter(
-          jwtUtil, users, properties.getCookieName()), UsernamePasswordAuthenticationFilter.class);
+          jwtUtil, users, sessions, properties.getCookieName()), UsernamePasswordAuthenticationFilter.class);
 
     return http.build();
   }
@@ -158,11 +160,14 @@ public class SecurityConfig {
 
     private final JwtUtil jwt;
     private final UserRepository users;
+    private final AuthSessionService sessions;
     private final String authCookie;
 
-    JwtAuthenticationFilter(JwtUtil jwt, UserRepository users, String authCookie) {
+    JwtAuthenticationFilter(JwtUtil jwt, UserRepository users,
+                            AuthSessionService sessions, String authCookie) {
       this.jwt = jwt;
       this.users = users;
+      this.sessions = sessions;
       this.authCookie = authCookie;
     }
 
@@ -194,6 +199,9 @@ public class SecurityConfig {
 
     private UserDetails authenticate(ResolvedToken resolved) {
       JwtUtil.JwtClaims claims = jwt.parseAndValidate(resolved.value());
+      if (!sessions.isSessionValid(claims.sessionId(), claims.userId())) {
+        throw new UsernameNotFoundException("Authentication session is missing or expired");
+      }
       return users.findByIdAndAccountEnabledTrue(claims.userId())
           .filter(candidate -> candidate.getTokenVersion() == claims.tokenVersion())
           .orElseThrow(() -> new UsernameNotFoundException("User not found or token revoked"));

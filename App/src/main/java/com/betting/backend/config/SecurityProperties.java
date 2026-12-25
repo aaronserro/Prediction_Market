@@ -16,6 +16,8 @@ public class SecurityProperties {
     private boolean cookieSecure;
     private String cookieSameSite = "Lax";
     private Duration jwtLifetime = Duration.ofMinutes(15);
+    private Duration userSessionLifetime = Duration.ofDays(30);
+    private Duration adminSessionLifetime = Duration.ofHours(8);
     private String jwtIssuer = "pryzm-api";
     private String jwtAudience = "pryzm-web";
 
@@ -57,6 +59,22 @@ public class SecurityProperties {
 
     public void setJwtLifetime(Duration jwtLifetime) {
         this.jwtLifetime = jwtLifetime;
+    }
+
+    public Duration getUserSessionLifetime() {
+        return userSessionLifetime;
+    }
+
+    public void setUserSessionLifetime(Duration userSessionLifetime) {
+        this.userSessionLifetime = userSessionLifetime;
+    }
+
+    public Duration getAdminSessionLifetime() {
+        return adminSessionLifetime;
+    }
+
+    public void setAdminSessionLifetime(Duration adminSessionLifetime) {
+        this.adminSessionLifetime = adminSessionLifetime;
     }
 
     public String getJwtIssuer() {
