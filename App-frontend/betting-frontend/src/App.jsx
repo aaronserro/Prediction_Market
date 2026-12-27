@@ -25,6 +25,7 @@ import MarketDetail from './pages/MarketDetail.jsx';
 import BlogPage from './pages/BlogPage.jsx';
 import BlogPost from './pages/BlogPost.jsx';
 import Leaderboard from './pages/Leaderboard.jsx';
+import StormTest from './pages/StormTest.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
 import { WalletProvider } from './lib/wallet.jsx';
 
@@ -78,6 +79,7 @@ export default function App() {
           <Route path="/admin/markets-events" element={<AdminRoute><MarketsEvents /></AdminRoute>} />
           <Route path="/admin/markets/:marketId" element={<AdminRoute><AdminMarketEdit /></AdminRoute>} />
           <Route path="/markets/:marketId" element={<MarketDetail />} />
+          <Route path="/storm-test" element={<StormTest />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
