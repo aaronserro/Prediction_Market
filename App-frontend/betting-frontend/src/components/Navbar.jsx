@@ -5,6 +5,8 @@ import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
 import { Coin } from "./ui.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
+import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
+import { tabSpring } from "./motionComponents/transitions.js";
 
 const LINKS = [
   { to: "/dashboard", label: "Dashboard" },
@@ -134,20 +136,28 @@ export default function Navbar() {
 
         {(
           <nav className={`${user ? "hidden lg:flex" : "hidden sm:flex"} items-center flex-none`}>
-            {(user ? LINKS : GUEST_LINKS).map(({ to, label }) => {
-              const on = isActive(pathname, to);
-              return (
-                <Link
-                  key={to}
-                  to={to}
-                  className={`flex-none whitespace-nowrap px-2 py-[7px] rounded-lg text-[14px] transition-colors ${
-                    on ? "text-tx font-semibold bg-sf2" : "text-mu font-medium hover:text-tx"
-                  }`}
-                >
-                  {label}
-                </Link>
-              );
-            })}
+            <AnimatedBackground
+              defaultValue={(user ? LINKS : GUEST_LINKS).find(({ to }) => isActive(pathname, to))?.to}
+              className="rounded-lg bg-sf2"
+              transition={tabSpring}
+              enableHover
+            >
+              {(user ? LINKS : GUEST_LINKS).map(({ to, label }) => {
+                const on = isActive(pathname, to);
+                return (
+                  <Link
+                    key={to}
+                    to={to}
+                    data-id={to}
+                    className={`flex-none items-center whitespace-nowrap px-2 py-[7px] rounded-lg text-[14px] transition-colors duration-300 ${
+                      on ? "text-tx font-semibold" : "text-mu font-medium hover:text-tx"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                );
+              })}
+            </AnimatedBackground>
           </nav>
         )}
 

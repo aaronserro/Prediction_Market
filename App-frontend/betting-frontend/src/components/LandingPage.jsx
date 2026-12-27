@@ -6,6 +6,8 @@ import { Link } from "react-router-dom";
 import { Chips, LineChart, LiveDot, MarketCard, MarketGrid, Segmented, btnPrimary, card } from "./ui.jsx";
 import SignupGate from "./SignupGate.jsx";
 import BlogCard from "./BlogCard.jsx";
+import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
+import { tabSpring } from "./motionComponents/transitions.js";
 import { CATEGORIES, isOpenListing, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import { useDataSource, fetchPosts } from "../lib/dataSource.js";
 import { buildHistory } from "../lib/history.js";
@@ -293,29 +295,45 @@ export default function LandingPage() {
       {/* Category strip under the nav */}
       <div className="sticky top-[60px] z-30 bg-sf border-b border-bd">
         <div className="max-w-page mx-auto px-6 h-12 flex items-center gap-1 pz-scroll-x">
-          {strip.map((s) => (
-            <button
-              key={s.value}
-              onClick={() => pickFilter(s.value)}
-              className={`flex-none h-8 px-2.5 rounded-lg border-0 text-[14px] cursor-pointer transition-colors ${
-                filter === s.value ? "bg-sf2 text-tx font-semibold" : "bg-transparent text-mu font-medium hover:text-tx"
-              }`}
-            >
-              {s.label}
-            </button>
-          ))}
+          <AnimatedBackground
+            defaultValue={isTopic ? undefined : filter}
+            className="rounded-lg bg-sf2"
+            transition={tabSpring}
+            enableHover
+          >
+            {strip.map((s) => (
+              <button
+                key={s.value}
+                data-id={s.value}
+                onClick={() => pickFilter(s.value)}
+                className={`flex-none items-center h-8 px-2.5 rounded-lg border-0 bg-transparent text-[14px] cursor-pointer transition-colors duration-300 ${
+                  filter === s.value ? "text-tx font-semibold" : "text-mu font-medium hover:text-tx"
+                }`}
+              >
+                {s.label}
+              </button>
+            ))}
+          </AnimatedBackground>
           <span className="flex-none w-px h-5 bg-bd mx-2" />
-          {topics.map((t) => (
-            <button
-              key={t.tag}
-              onClick={() => pickFilter(t.tag)}
-              className={`flex-none h-8 px-2.5 rounded-lg border-0 text-[13.5px] cursor-pointer transition-colors ${
-                filter === t.tag ? "bg-prs text-prt font-semibold" : "bg-transparent text-mu hover:text-tx"
-              }`}
-            >
-              {t.tag}
-            </button>
-          ))}
+          <AnimatedBackground
+            defaultValue={isTopic ? filter : undefined}
+            className="rounded-lg bg-prs"
+            transition={tabSpring}
+            enableHover
+          >
+            {topics.map((t) => (
+              <button
+                key={t.tag}
+                data-id={t.tag}
+                onClick={() => pickFilter(t.tag)}
+                className={`flex-none items-center h-8 px-2.5 rounded-lg border-0 bg-transparent text-[13.5px] cursor-pointer transition-colors duration-300 ${
+                  filter === t.tag ? "text-prt font-semibold" : "text-mu hover:text-prt"
+                }`}
+              >
+                {t.tag}
+              </button>
+            ))}
+          </AnimatedBackground>
         </div>
       </div>
 

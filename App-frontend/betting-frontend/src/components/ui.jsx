@@ -2,6 +2,8 @@
 import { Link } from "react-router-dom";
 import { catLabel, fmtShortDate, fmtVol } from "../lib/format.js";
 import { CHART_W as W, toPath } from "../lib/history.js";
+import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
+import { tabSpring } from "./motionComponents/transitions.js";
 
 /* ── layout ─────────────────────────────────────────────────────────── */
 export function Page({ children, className = "" }) {
@@ -100,20 +102,23 @@ export function Chips({ options, value, onChange, small = false, wrap = false })
 export function Segmented({ options, value, onChange, mono = false }) {
   return (
     <div className="flex gap-0.5 p-[3px] rounded-[9px] bg-sf2 flex-none">
-      {options.map((o) => {
-        const on = o === value;
-        return (
-          <button
-            key={o}
-            onClick={() => onChange(o)}
-            className={`h-7 border-0 rounded-[7px] cursor-pointer transition-colors ${
-              mono ? "px-[11px] font-mono text-[12.5px] font-medium" : "px-3 text-[13px] font-medium"
-            } ${on ? "bg-sf text-tx shadow-seg" : "bg-transparent text-mu hover:text-tx"}`}
-          >
-            {o}
-          </button>
-        );
-      })}
+      <AnimatedBackground defaultValue={value} className="rounded-[7px] bg-sf shadow-seg" transition={tabSpring} enableHover>
+        {options.map((o) => {
+          const on = o === value;
+          return (
+            <button
+              key={o}
+              data-id={o}
+              onClick={() => onChange(o)}
+              className={`items-center h-7 border-0 rounded-[7px] bg-transparent cursor-pointer transition-colors duration-300 ${
+                mono ? "px-[11px] font-mono text-[12.5px] font-medium" : "px-3 text-[13px] font-medium"
+              } ${on ? "text-tx" : "text-mu hover:text-tx"}`}
+            >
+              {o}
+            </button>
+          );
+        })}
+      </AnimatedBackground>
     </div>
   );
 }
@@ -122,24 +127,27 @@ export function Segmented({ options, value, onChange, mono = false }) {
 export function Tabs({ tabs, value, onChange, height = 48 }) {
   return (
     <div className="flex gap-1 px-3.5 border-b border-bd">
-      {tabs.map((t) => {
-        const on = t.value === value;
-        return (
-          <button
-            key={t.value}
-            onClick={() => onChange(t.value)}
-            style={{ height }}
-            className={`px-2.5 border-0 border-b-2 bg-transparent text-[14px] font-[550] cursor-pointer -mb-px transition-colors ${
-              on ? "border-pr text-tx" : "border-transparent text-mu hover:text-tx"
-            }`}
-          >
-            {t.label}{" "}
-            {t.count !== undefined && t.count !== "" && (
-              <span className="font-mono text-xs font-normal text-mu">{t.count}</span>
-            )}
-          </button>
-        );
-      })}
+      <AnimatedBackground defaultValue={value} className="top-auto h-0.5 bg-pr" transition={tabSpring}>
+        {tabs.map((t) => {
+          const on = t.value === value;
+          return (
+            <button
+              key={t.value}
+              data-id={t.value}
+              onClick={() => onChange(t.value)}
+              style={{ height }}
+              className={`items-center px-2.5 border-0 bg-transparent text-[14px] font-[550] cursor-pointer -mb-px transition-colors ${
+                on ? "text-tx" : "text-mu hover:text-tx"
+              }`}
+            >
+              {t.label}{" "}
+              {t.count !== undefined && t.count !== "" && (
+                <span className="font-mono text-xs font-normal text-mu">{t.count}</span>
+              )}
+            </button>
+          );
+        })}
+      </AnimatedBackground>
     </div>
   );
 }
