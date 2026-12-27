@@ -138,7 +138,7 @@ export default function Navbar() {
           <nav className={`${user ? "hidden lg:flex" : "hidden sm:flex"} items-center flex-none`}>
             <AnimatedBackground
               defaultValue={(user ? LINKS : GUEST_LINKS).find(({ to }) => isActive(pathname, to))?.to}
-              className="rounded-lg bg-sf2"
+              className="rounded-lg bg-prs"
               transition={tabSpring}
               enableHover
             >
@@ -150,8 +150,8 @@ export default function Navbar() {
                     to={to}
                     data-id={to}
                     className={`flex-none items-center whitespace-nowrap px-2 py-[7px] rounded-lg text-[14px] transition-colors duration-300 ${
-                      on ? "text-tx font-semibold" : "text-mu font-medium hover:text-tx"
-                    }`}
+                      on ? "text-tx font-semibold" : "text-mu font-medium"
+                    } data-[checked=true]:text-prt`}
                   >
                     {label}
                   </Link>

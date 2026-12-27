@@ -297,7 +297,7 @@ export default function LandingPage() {
         <div className="max-w-page mx-auto px-6 h-12 flex items-center gap-1 pz-scroll-x">
           <AnimatedBackground
             defaultValue={isTopic ? undefined : filter}
-            className="rounded-lg bg-sf2"
+            className="rounded-lg bg-prs"
             transition={tabSpring}
             enableHover
           >
@@ -307,8 +307,8 @@ export default function LandingPage() {
                 data-id={s.value}
                 onClick={() => pickFilter(s.value)}
                 className={`flex-none items-center h-8 px-2.5 rounded-lg border-0 bg-transparent text-[14px] cursor-pointer transition-colors duration-300 ${
-                  filter === s.value ? "text-tx font-semibold" : "text-mu font-medium hover:text-tx"
-                }`}
+                  filter === s.value ? "text-tx font-semibold" : "text-mu font-medium"
+                } data-[checked=true]:text-prt`}
               >
                 {s.label}
               </button>
@@ -317,7 +317,7 @@ export default function LandingPage() {
           <span className="flex-none w-px h-5 bg-bd mx-2" />
           <AnimatedBackground
             defaultValue={isTopic ? filter : undefined}
-            className="rounded-lg bg-prs"
+            className="rounded-lg bg-ams"
             transition={tabSpring}
             enableHover
           >
@@ -327,8 +327,8 @@ export default function LandingPage() {
                 data-id={t.tag}
                 onClick={() => pickFilter(t.tag)}
                 className={`flex-none items-center h-8 px-2.5 rounded-lg border-0 bg-transparent text-[13.5px] cursor-pointer transition-colors duration-300 ${
-                  filter === t.tag ? "text-prt font-semibold" : "text-mu hover:text-prt"
-                }`}
+                  filter === t.tag ? "text-tx font-semibold" : "text-mu"
+                } data-[checked=true]:text-amt`}
               >
                 {t.tag}
               </button>
