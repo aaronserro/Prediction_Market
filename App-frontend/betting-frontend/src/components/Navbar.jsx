@@ -119,13 +119,19 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
+  // /storm-test only: dark, see-through bar so the storm shows behind it.
+  const storm = pathname === "/storm-test";
+
   const onLogout = async () => {
     await logout();
     nav("/login");
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-sf border-b border-bd">
+    <header
+      data-theme={storm ? "dark" : undefined}
+      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
+    >
       <div className="max-w-page mx-auto px-6 h-[60px] flex items-center gap-4 min-w-0">
         <Link to={user ? "/dashboard" : "/"} className="flex items-center gap-[9px] flex-none text-tx">
           <img src="/pryzm-icon.svg" alt="Pryzm" className="w-7 h-7 block" />

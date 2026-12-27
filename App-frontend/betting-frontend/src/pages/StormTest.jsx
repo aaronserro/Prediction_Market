@@ -6,8 +6,9 @@ import RainCanvas from "../components/RainCanvas.jsx";
 import { FIXTURE_MARKETS, FIXTURE_PRICES, FIXTURE_TRADES } from "../fixtures/markets.js";
 import { summarize } from "../lib/markets.js";
 
-const VIDEO = "/storm/storm-loop.mp4";
-const POSTER = "/storm/storm-loop-poster.jpg"; // frame at 1s of the video
+// storm-loop.mp4 with its last second crossfaded into the start, so the loop has no visible seam.
+const VIDEO = "/storm/storm-loop-seamless.mp4";
+const POSTER = "/storm/storm-loop-poster.jpg"; // same frame the seamless loop starts on
 const MARKET_IDS = ["stanley-cup-2027", "raptors-playoffs", "leafs-atlantic"];
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
