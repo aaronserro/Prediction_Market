@@ -194,7 +194,12 @@ export function LineChart({ lines, height, area = false, gridLines = 3 }) {
  * Market card. When `onTrade(market, outcome, "YES" | "NO")` is passed, the
  * Yes/No buttons call it instead of navigating (used to prompt sign-up).
  */
-export function MarketCard({ market, summary, onTrade }) {
+/**
+ * A market as a card linking to its page. Pass `onOpen(market, element)` to open it
+ * in place instead (a plain click or Enter); Cmd/Ctrl/Shift/middle-click still
+ * follow the link. Without `onOpen` it's an ordinary link.
+ */
+export function MarketCard({ market, summary, onTrade, onOpen }) {
   const upcoming = market.status === "UPCOMING";
   const s = summary || {};
   const pct = (v) => (v === null || v === undefined ? "—" : v);
@@ -208,6 +213,11 @@ export function MarketCard({ market, summary, onTrade }) {
     onTrade(market, { ...outcome, price }, side);
   };
   const tradeable = onTrade && !upcoming;
+  const open = (e) => {
+    if (!onOpen || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    onOpen(market, e.currentTarget);
+  };
   const big = "h-[38px] rounded-[9px] font-semibold text-[14px] flex items-center justify-center gap-1.5 transition-[filter]";
   const small = "h-[26px] px-2.5 rounded-[7px] text-xs font-semibold flex items-center transition-[filter]";
   const hover = tradeable ? "hover:brightness-95 cursor-pointer" : "";
@@ -215,6 +225,7 @@ export function MarketCard({ market, summary, onTrade }) {
   return (
     <Link
       to={`/markets/${market.id}`}
+      onClick={onOpen ? open : undefined}
       className="flex flex-col gap-3.5 p-4 bg-sf border border-bd rounded-[14px] shadow-sh text-tx hover:border-bd2 transition-colors"
     >
       <div className="flex items-start gap-3">

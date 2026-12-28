@@ -4,7 +4,9 @@
 //  - imports framer-motion instead of motion/react
 //  - measures itself with a ResizeObserver instead of the react-use-measure package
 //  - the second (looping) copy of the children is hidden from screen readers and
-//    keyboard focus, so each item is announced and tabbed to once
+//    keyboard focus, so each item is announced and tabbed to once, but it can still
+//    be clicked with a mouse
+//  - `paused` freezes the slider where it is; it resumes from the same spot
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue } from "framer-motion";
 import { cn } from "../../lib/utils.js";
@@ -34,6 +36,7 @@ export function InfiniteSlider({
   speedOnHover,
   direction = "horizontal",
   reverse = false,
+  paused = false,
   className,
 }) {
   const [isHovering, setIsHovering] = useState(false);
@@ -42,8 +45,22 @@ export function InfiniteSlider({
   const translation = useMotionValue(0);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [key, setKey] = useState(0);
+  const copyRef = useRef(null);
+  const wasPaused = useRef(paused);
+
+  // Take the looping copy out of the tab order (aria-hidden already hides it from screen readers).
+  useEffect(() => {
+    copyRef.current?.querySelectorAll("a, button, input, select, textarea, [tabindex]").forEach((el) => el.setAttribute("tabindex", "-1"));
+  });
+
+  // Coming out of a pause: finish the current pass from where it stopped, then loop as usual.
+  useEffect(() => {
+    if (wasPaused.current && !paused) setIsTransitioning(true);
+    wasPaused.current = paused;
+  }, [paused]);
 
   useEffect(() => {
+    if (paused) return undefined;
     let controls;
     const size = direction === "horizontal" ? width : height;
     const contentSize = size + gap;
@@ -80,7 +97,7 @@ export function InfiniteSlider({
     }
 
     return controls?.stop;
-  }, [key, translation, currentSpeed, width, height, gap, isTransitioning, direction, reverse]);
+  }, [key, translation, currentSpeed, width, height, gap, isTransitioning, direction, reverse, paused]);
 
   const hoverProps = speedOnHover
     ? {
@@ -110,7 +127,7 @@ export function InfiniteSlider({
         {...hoverProps}
       >
         {children}
-        <div className="contents" aria-hidden="true" inert>
+        <div ref={copyRef} className="contents" aria-hidden="true">
           {children}
         </div>
       </MotionDiv>
