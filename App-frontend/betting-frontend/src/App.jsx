@@ -75,7 +75,7 @@ export default function App() {
           <Route path="/admin/markets-events" element={<AdminRoute><MarketsEvents /></AdminRoute>} />
           <Route path="/admin/markets/:marketId" element={<AdminRoute><AdminMarketEdit /></AdminRoute>} />
           <Route path="/markets/:marketId" element={<MarketDetail />} />
-          <Route path="/storm-test/:marketId?" element={<StormTest />} />
+          <Route path="/storm-test" element={<StormTest />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </div>
