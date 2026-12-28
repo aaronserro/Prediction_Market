@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import Login from './auth/Login.jsx';
 import Signup from './auth/Signup.jsx';
@@ -42,11 +42,13 @@ function HomeRoute() {
   return <LandingPage />;
 }
 export default function App() {
+  const { pathname } = useLocation();
+
   return (
     <ThemeProvider>
     <AuthProvider>
     <WalletProvider>
-      <div style={{ minHeight: '100vh', width: '100%' }}>
+      <div style={{ minHeight: '100vh', width: '100%', backgroundColor: pathname === '/' ? '#040c1a' : undefined }}>
         <MobileSplash />
         <Navbar />
         <Routes>

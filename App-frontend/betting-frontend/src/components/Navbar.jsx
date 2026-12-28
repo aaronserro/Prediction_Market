@@ -117,18 +117,8 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
-  // Landing page (signed out): "PRYZM" as text on the left, "Log in" on the right, nothing else.
-  if (pathname === "/" && !user) {
-    const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
-    return (
-      <header className="bg-[#030C1A] text-white" style={{ fontFamily: "'Archivo', system-ui, sans-serif" }}>
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 lg:h-16 flex items-center justify-between">
-          <Link to="/" className={`text-[18px] tracking-[0.08em] ${focus}`} style={{ fontStretch: "116%", fontWeight: 750 }}>PRYZM</Link>
-          <Link to="/login" className={`text-[16px] font-medium text-[#A9B4C6] hover:text-white ${focus}`}>Log in</Link>
-        </div>
-      </header>
-    );
-  }
+  // The landing page includes its own export-matched header.
+  if (pathname === "/") return null;
 
   // /storm-test keeps the see-through bar over the storm.
   const storm = pathname === "/storm-test" || pathname.startsWith("/storm-test/");

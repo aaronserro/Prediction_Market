@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pryzm: an invite-only prediction market</title>
+<style>
+@font-face{font-family:Archivo;src:url(archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+:root{--bg:#040c1a;--soft:#a9b4c6;--yes:#67d9e0;--no:#ff5e7a}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg)}
+body{background:var(--bg);color:#fff;font:400 18px/1.5 Archivo,system-ui,sans-serif;overflow-x:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid #fff;outline-offset:4px}
+h1,h2,.big{font-stretch:118%;font-weight:760;letter-spacing:-.03em;line-height:1;text-wrap:balance}
+header,footer{display:flex;align-items:center;gap:28px;padding:0 clamp(20px,4vw,64px)}
+header{height:68px;justify-content:space-between}
+.mark{font-stretch:125%;font-weight:800;letter-spacing:.06em;text-decoration:none;font-size:19px}
+
+.hero{position:relative;height:calc(100svh - 68px);min-height:600px;max-height:1000px;overflow:hidden}
+.hero video,.hero picture img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:100% 50%}
+.hero picture{display:none}
+.phone{display:none}
+.copy{position:absolute;left:clamp(20px,4vw,64px);bottom:clamp(36px,8vh,84px);width:min(56vw,850px)}
+h1{font-size:clamp(40px,min(5.1vw,9.4vh),88px)}
+.copy p{font-size:clamp(18px,1.6vw,23px);color:var(--soft);margin:22px 0 28px}
+.btn{display:inline-block;background:#fff;color:#040c1a;font-weight:700;font-size:18px;text-decoration:none;padding:16px 28px;border-radius:6px}
+.btn:hover{background:var(--yes)}
+
+.ask{padding:clamp(56px,9vh,110px) clamp(20px,4vw,64px) 36px}
+.ask h2{font-size:clamp(34px,4.6vw,76px)}
+.ask p{color:var(--soft);font-size:clamp(18px,1.6vw,23px);margin-top:16px}
+
+/* the split: teal and coral ARE the control */
+.split{--q:72;position:relative;height:clamp(400px,58vh,600px);background:var(--no);color:#040c1a;overflow:hidden;touch-action:pan-y}
+.yes{position:absolute;inset:0;background:var(--yes);clip-path:polygon(0 0,calc(var(--q)*1% + 46px) 0,calc(var(--q)*1% - 46px) 100%,0 100%)}
+.lab{position:absolute;top:clamp(20px,4vh,40px);font-weight:700;font-size:clamp(20px,2vw,30px);line-height:1.1}
+.lab .big{display:block;font-size:clamp(60px,11vw,184px);letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin-top:4px}
+.ly{left:clamp(20px,4vw,64px)}.ln{right:clamp(20px,4vw,64px);text-align:right}
+.ln .big{font-size:clamp(40px,6vw,100px)}
+.lab{transition:opacity .15s}
+.grip{position:absolute;top:0;bottom:0;left:calc(var(--q)*1%);width:0;pointer-events:none}
+.grip:before{content:"";position:absolute;top:50%;left:-34px;width:68px;height:68px;margin-top:-34px;border-radius:50%;background:#040c1a}
+.grip:after{content:"";position:absolute;top:50%;left:-19px;width:38px;height:16px;margin-top:-8px;background:#fff;clip-path:polygon(0 50%,12px 0,12px 100%,0 50%,38px 50%,26px 0,26px 100%,38px 50%)}
+input[type=range]{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.split:has(input:focus-visible) .grip:before{outline:4px solid #fff;outline-offset:4px}
+.trade{position:absolute;left:clamp(20px,4vw,64px);right:clamp(20px,4vw,64px);bottom:clamp(20px,4vh,40px);pointer-events:none;font-weight:600;font-size:clamp(18px,2vw,28px);line-height:1.3;max-width:27em}
+.note{padding:22px clamp(20px,4vw,64px) 0;color:var(--soft);font-size:16px}
+
+.end{padding:clamp(80px,14vh,160px) clamp(20px,4vw,64px)}
+.end h2{font-size:clamp(44px,8.6vw,150px);margin-bottom:36px}
+footer{padding-top:24px;padding-bottom:32px;color:var(--soft);font-size:16px;flex-wrap:wrap}
+
+@media (max-width:900px),(max-aspect-ratio:11/10){
+ .hero{height:auto;min-height:0;max-height:none;padding-bottom:36px}
+ .wide{display:none}
+ .phone{display:block}
+ .hero video.phone,.hero picture img{position:static;display:block;width:100%;max-width:560px;height:auto;aspect-ratio:1080/1180;margin-top:-10px}
+ .copy{position:static;width:auto;padding:12px 20px 0}
+ h1{font-size:clamp(34px,9.4vw,72px)}
+ .copy p{margin:14px 0 20px}
+ .split{height:460px}
+ .trade{max-width:none}
+}
+@media (prefers-reduced-motion:reduce){.hero video{display:none!important}.hero picture{display:block}}
+</style>
+</head>
+<body>
+<header><a class="mark" href="/">PRYZM</a><a href="/login">Log in</a></header>
+<main>
+<section class="hero">
+  <video class="wide" src="pryzm-hero-wide.mp4" muted playsinline autoplay aria-label="A beam of light enters a prism and splits into Yes, 60%, and No, 40%."></video>
+  <video class="phone" src="pryzm-hero-phone.mp4" muted playsinline autoplay aria-label="A beam of light enters a prism and splits into Yes, 60%, and No, 40%."></video>
+  <picture><source media="(max-width:900px),(max-aspect-ratio:11/10)" srcset="pryzm-hero-phone-still.jpg"><img src="pryzm-hero-wide-still.jpg" alt="A beam of light enters a prism and splits into Yes, 60%, and No, 40%."></picture>
+  <div class="copy">
+    <h1>Call what happens next. Prove you saw it coming.</h1>
+    <p>An invite-only prediction market for sports. Play money only.</p>
+    <a class="btn" href="mailto:pryzmcompany@gmail.com?subject=Pryzm%20invite%20request">Request an invite</a>
+  </div>
+</section>
+
+<section aria-labelledby="q">
+  <div class="ask"><h2 id="q">Will Toronto win on Friday?</h2><p>The market says 60%. Drag to say what you think.</p></div>
+  <div class="split" id="split">
+    <div class="yes"></div>
+    <div class="lab ly">Yes<span class="big" id="y">72%</span></div>
+    <div class="lab ln">No<span class="big" id="n">28%</span></div>
+    <div class="grip"></div>
+    <p class="trade" id="t" aria-live="polite"></p>
+    <input id="r" type="range" min="1" max="99" value="72" aria-label="Your chance that Toronto wins, in percent">
+  </div>
+  <p class="note">An example, not a live market. PZC is play money and has no cash value.</p>
+</section>
+
+<section class="end"><h2>Think you’d be right?</h2><a class="btn" href="mailto:pryzmcompany@gmail.com?subject=Pryzm%20invite%20request">Request an invite</a></section>
+</main>
+<footer><span>© 2026 Pryzm</span><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="mailto:pryzmcompany@gmail.com">Contact</a></footer>
+<script>
+const $=i=>document.getElementById(i),MARKET=60;
+function draw(){
+  const q=+$('r').value;
+  $('split').style.setProperty('--q',q);
+  $('y').textContent=q+'%';$('n').textContent=100-q+'%';
+  document.querySelector('.ly').style.opacity=q<34?0:1;
+  document.querySelector('.ln').style.opacity=q>80?0:1;
+  $('t').textContent=q>MARKET?'You\u2019re more sure than the market, so you\u2019d buy Yes. 10 shares cost 6.00 PZC and pay 10.00 if Toronto wins.'
+   :q<MARKET?'You\u2019re less sure than the market, so you\u2019d buy No. 10 shares cost 4.00 PZC and pay 10.00 if Toronto doesn\u2019t win.'
+   :'You agree with the market, so there\u2019s no trade to make.';
+}
+$('r').addEventListener('input',draw);draw();
+</script>
+</body></html>
