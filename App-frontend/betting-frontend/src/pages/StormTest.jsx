@@ -214,24 +214,7 @@ export default function StormTest() {
           <>
             <h1 className="sr-only">Pryzm</h1>
             {/* The first screen shows the storm's title; the rows start under it. */}
-            <section className="max-w-page mx-auto px-6 pt-[16svh] pb-[18svh]">
-              <MotionDiv
-                initial={reduced ? false : { opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
-                className="max-w-[740px] rounded-3xl border border-white/20 bg-[linear-gradient(180deg,rgba(8,11,22,.58),rgba(7,9,16,.82))] shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_34px_72px_-42px_rgba(0,0,0,.95)] backdrop-blur-md px-7 py-7"
-              >
-                <p className="m-0 text-[12px] uppercase tracking-[0.22em] text-[#c2d2ff]">Pryzm Storm Markets</p>
-                <h2 className="m-0 mt-2 text-[clamp(34px,6.2vw,62px)] leading-[0.95] tracking-[-0.04em] font-[680]">
-                  Trade the weather.
-                  <br />
-                  Price the chaos.
-                </h2>
-                <p className="m-0 mt-4 max-w-[64ch] text-[15.5px] leading-[1.65] text-[#d3dcff]">
-                  Live storm scenarios with animated market lanes. Open any card to dive into an upgraded charting and trading view, then switch markets instantly from the dock.
-                </p>
-              </MotionDiv>
-            </section>
+            <div className="h-[58svh]" />
           </>
         )}
         {!marketId && <MarketRows reduced={reduced} onOpen={openMarket} currentId={marketId} />}
