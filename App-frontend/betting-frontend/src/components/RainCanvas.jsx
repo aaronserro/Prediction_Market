@@ -26,11 +26,13 @@ function makeDrop(layer, w, h, anywhere) {
 }
 
 /**
- * @param {{ targets: React.RefObject<HTMLElement[]>, edgeInset?: number }} props
- * `targets.current` lists elements whose top edges catch rain.
+ * @param {{ targets: React.RefObject<HTMLElement[]> | (() => Iterable<HTMLElement>), live?: boolean, edgeInset?: number }} props
+ * `targets` gives the elements whose top edges catch rain: a ref holding an array,
+ * or a function returning them (for lists that change).
+ * `live` re-measures them every frame, for elements that move on their own (e.g. sliders).
  * `edgeInset` keeps splashes off rounded corners.
  */
-export default function RainCanvas({ targets, edgeInset = 14 }) {
+export default function RainCanvas({ targets, live = false, edgeInset = 14 }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -41,11 +43,15 @@ export default function RainCanvas({ targets, edgeInset = 14 }) {
     let splashes = [];
     let edges = [];
 
+    const list = () => [...((typeof targets === "function" ? targets() : targets.current) || [])].filter(Boolean);
     const measure = () => {
-      edges = (targets.current || []).filter(Boolean).map((el) => {
+      edges = [];
+      for (const el of list()) {
         const r = el.getBoundingClientRect();
-        return { top: r.top, left: r.left + edgeInset, right: r.right - edgeInset };
-      });
+        // Skip anything off screen: it can't catch visible rain.
+        if (r.bottom < 0 || r.top > h || r.right < 0 || r.left > w) continue;
+        edges.push({ top: r.top, left: r.left + edgeInset, right: r.right - edgeInset });
+      }
     };
 
     const resize = () => {
@@ -77,6 +83,7 @@ export default function RainCanvas({ targets, edgeInset = 14 }) {
     const frame = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05); // a hidden tab shouldn't cause a jump
       last = now;
+      if (live) measure();
       ctx.clearRect(0, 0, w, h);
       ctx.lineCap = "round";
 
@@ -131,7 +138,7 @@ export default function RainCanvas({ targets, edgeInset = 14 }) {
 
     resize();
     const ro = new ResizeObserver(measure);
-    (targets.current || []).filter(Boolean).forEach((el) => ro.observe(el));
+    list().forEach((el) => ro.observe(el));
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", measure, { passive: true, capture: true });
     raf = requestAnimationFrame(frame);
@@ -141,7 +148,7 @@ export default function RainCanvas({ targets, edgeInset = 14 }) {
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", measure, { capture: true });
     };
-  }, [targets, edgeInset]);
+  }, [targets, live, edgeInset]);
 
   return <canvas ref={canvasRef} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" />;
 }
