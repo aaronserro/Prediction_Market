@@ -152,7 +152,15 @@ export default function LandingPage() {
 
       <main className="max-w-[1120px] mx-auto px-5 sm:px-6">
         {/* Hero */}
-        <section className="pt-[clamp(64px,10vw,116px)] pb-[clamp(56px,8vw,88px)] text-center">
+        <section className="pt-[clamp(24px,4vw,40px)] pb-[clamp(56px,8vw,88px)] text-center">
+          {/* The logo, centred. Its navy background is blended away (screen) and its edges faded out. */}
+          <img
+            src="/pryzm-logo-hero.jpg"
+            alt=""
+            width="1100"
+            height="1100"
+            className="block mx-auto w-[clamp(220px,30vw,360px)] h-auto mix-blend-screen [mask-image:radial-gradient(closest-side,#000_62%,transparent)] -mb-[clamp(10px,2vw,24px)]"
+          />
           <h1 className="m-0 mx-auto max-w-[20ch] text-[clamp(32px,6vw,66px)] font-[800] uppercase leading-[1.02] tracking-[-0.025em]">
             Call what happens next. Prove you saw it coming.
           </h1>

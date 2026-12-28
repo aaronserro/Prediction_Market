@@ -15,7 +15,7 @@ export default function AuthShell({ title, subtitle, children }) {
     <div className="min-h-screen flex bg-bg">
       <aside className="hidden lg:flex w-1/2 flex-col justify-between bg-sf border-r border-bd p-10">
         <Link to="/" className="flex items-center gap-[9px] text-tx w-fit">
-          <img src="/pryzm-icon.svg" alt="Pryzm" className="w-7 h-7" />
+          <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 rounded-lg" />
           <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
         </Link>
 
@@ -45,7 +45,7 @@ export default function AuthShell({ title, subtitle, children }) {
       <main className="flex-1 flex flex-col">
         <div className="flex items-center justify-between px-6 h-[60px]">
           <Link to="/" className="lg:invisible flex items-center gap-[9px] text-tx">
-            <img src="/pryzm-icon.svg" alt="Pryzm" className="w-7 h-7" />
+            <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 rounded-lg" />
             <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
           </Link>
           <ThemeToggle />

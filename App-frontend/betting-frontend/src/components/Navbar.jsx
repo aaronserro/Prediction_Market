@@ -131,13 +131,10 @@ export default function Navbar() {
       data-theme={storm ? "dark" : undefined}
       className={`sticky top-0 z-40 border-b ${landing ? "bg-[#0c0e1b] border-white/[0.08] text-tx" : storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
     >
-      <div className="max-w-page mx-auto px-6 h-[60px] flex items-center gap-4 min-w-0">
-        <Link to={user ? "/dashboard" : "/"} className="flex items-center gap-[9px] flex-none text-tx">
-          <img src="/pryzm-icon.svg" alt="Pryzm" className="w-7 h-7 block" />
-          <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
-        </Link>
-
-        {landing ? <div className="flex-1" /> : <SearchBox />}
+      {/* Three columns so the logo sits in the exact centre: search and links | logo | account. */}
+      <div className="max-w-page mx-auto px-4 sm:px-6 h-[60px] grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 min-w-0">
+        <div className="flex items-center gap-4 min-w-0">
+        {!landing && <SearchBox />}
 
         {(
           <nav className={`${user ? "hidden lg:flex" : "hidden sm:flex"} items-center flex-none`}>
@@ -166,8 +163,15 @@ export default function Navbar() {
           </nav>
         )}
 
-        <div className="ml-auto flex items-center gap-2 flex-none">
-          {!landing && <ThemeToggle />}
+        </div>
+
+        <Link to={user ? "/dashboard" : "/"} aria-label="Pryzm home" className="flex items-center gap-2.5 flex-none text-tx justify-self-center">
+          <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block rounded-lg" />
+          <span className="hidden sm:block text-[17px] font-[700] tracking-[0.14em] uppercase">Pryzm</span>
+        </Link>
+
+        <div className="flex items-center justify-end gap-2 min-w-0">
+          {!landing && <div className={user ? "contents" : "hidden sm:contents"}><ThemeToggle /></div>}
           {user ? (
             <>
               <Link
@@ -198,18 +202,18 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="h-9 px-3.5 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium flex items-center">
+              <Link to="/login" className="h-9 px-2.5 sm:px-3.5 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium flex items-center whitespace-nowrap">
                 Log in
               </Link>
               {landing ? (
                 <a
                   href={`mailto:pryzmcompany@gmail.com?subject=${encodeURIComponent("Pryzm invite request")}`}
-                  className="h-9 px-4 rounded-[9px] text-[#141428] text-[14px] font-semibold flex items-center hover:brightness-110 bg-[linear-gradient(100deg,#7be6df_0%,#a891fa_42%,#f4a6c8_70%,#f9cf73_100%)]"
+                  className="hidden sm:flex h-9 px-4 rounded-[9px] text-[#141428] text-[14px] font-semibold items-center whitespace-nowrap hover:brightness-110 bg-[linear-gradient(100deg,#7be6df_0%,#a891fa_42%,#f4a6c8_70%,#f9cf73_100%)]"
                 >
                   Request invite
                 </a>
               ) : (
-                <Link to="/signup" className="h-9 px-4 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold flex items-center">
+                <Link to="/signup" className="h-9 px-3 sm:px-4 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold flex items-center whitespace-nowrap">
                   Sign up
                 </Link>
               )}

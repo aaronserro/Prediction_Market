@@ -30,7 +30,7 @@ export default function AdminNavbar() {
     <header className="sticky top-0 z-40 bg-sf border-b border-bd">
       <div className="max-w-page mx-auto px-6 h-[60px] flex items-center gap-4 min-w-0">
         <Link to="/admin" className="flex items-center gap-[9px] flex-none text-tx">
-          <img src="/pryzm-icon.svg" alt="Pryzm" className="w-7 h-7 block" />
+          <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 block rounded-lg" />
           <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
           <span className="px-2 py-[3px] rounded-md bg-ams text-amt text-xs font-semibold">Admin</span>
         </Link>
