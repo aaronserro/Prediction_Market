@@ -117,9 +117,21 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
-  // The landing page has its own dark indigo look; /storm-test keeps the see-through bar over the storm.
-  const landing = pathname === "/" && !user;
-  const storm = landing || pathname === "/storm-test" || pathname.startsWith("/storm-test/");
+  // Landing page (signed out): "PRYZM" as text on the left, "Log in" on the right, nothing else.
+  if (pathname === "/" && !user) {
+    const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+    return (
+      <header className="bg-[#030C1A] text-white" style={{ fontFamily: "'Archivo', system-ui, sans-serif" }}>
+        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 lg:h-16 flex items-center justify-between">
+          <Link to="/" className={`text-[18px] tracking-[0.08em] ${focus}`} style={{ fontStretch: "116%", fontWeight: 750 }}>PRYZM</Link>
+          <Link to="/login" className={`text-[16px] font-medium text-[#A9B4C6] hover:text-white ${focus}`}>Log in</Link>
+        </div>
+      </header>
+    );
+  }
+
+  // /storm-test keeps the see-through bar over the storm.
+  const storm = pathname === "/storm-test" || pathname.startsWith("/storm-test/");
 
   const onLogout = async () => {
     await logout();
@@ -129,12 +141,12 @@ export default function Navbar() {
   return (
     <header
       data-theme={storm ? "dark" : undefined}
-      className={`sticky top-0 z-40 border-b ${landing ? "bg-[#0c0e1b] border-white/[0.08] text-tx" : storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
+      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
     >
       {/* Three columns so the logo sits in the exact centre: search and links | logo | account. */}
       <div className="max-w-page mx-auto px-4 sm:px-6 h-[60px] grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 min-w-0">
         <div className="flex items-center gap-4 min-w-0">
-        {!landing && <SearchBox />}
+        <SearchBox />
 
         {(
           <nav className={`${user ? "hidden lg:flex" : "hidden sm:flex"} items-center flex-none`}>
@@ -171,7 +183,7 @@ export default function Navbar() {
         </Link>
 
         <div className="flex items-center justify-end gap-2 min-w-0">
-          {!landing && <div className={user ? "contents" : "hidden sm:contents"}><ThemeToggle /></div>}
+          <div className={user ? "contents" : "hidden sm:contents"}><ThemeToggle /></div>
           {user ? (
             <>
               <Link
@@ -205,14 +217,6 @@ export default function Navbar() {
               <Link to="/login" className="h-9 px-2.5 sm:px-3.5 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium flex items-center whitespace-nowrap">
                 Log in
               </Link>
-              {landing ? (
-                <a
-                  href={`mailto:pryzmcompany@gmail.com?subject=${encodeURIComponent("Pryzm invite request")}`}
-                  className="hidden sm:flex h-9 px-4 rounded-[9px] text-[#141428] text-[14px] font-semibold items-center whitespace-nowrap hover:brightness-110 bg-[linear-gradient(100deg,#7be6df_0%,#a891fa_42%,#f4a6c8_70%,#f9cf73_100%)]"
-                >
-                  Request invite
-                </a>
-              ) : null}
             </>
           )}
         </div>
