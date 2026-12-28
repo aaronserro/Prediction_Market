@@ -1,136 +1,130 @@
+// Landing page for signed-out visitors. The idea: a question goes into the prism as
+// light, and Yes and No come out. The intro animation is the only visual; everything
+// else is plain text on one flat background.
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion.js";
-import "./LandingPage.css";
 
 const EMAIL = "pryzmcompany@gmail.com";
-const INVITE_HREF = "mailto:pryzmcompany@gmail.com?subject=Pryzm%20invite%20request";
-const ASSET = "/storm/pryzm-landing";
+const INVITE_HREF = `mailto:${EMAIL}?subject=${encodeURIComponent("Pryzm invite request")}`;
+
+const VIDEO = "/storm/pryzm-intro-web.mp4";
+const FINAL_FRAME = "/storm/pryzm-intro-final-frame.jpg";
+
+const BG = "#030C1A";
+const MUTED = "#A9B4C6";
+const YES = "#67D9E0";
+const NO = "#FF5E7A";
+
+const archivo = { fontFamily: "'Archivo', system-ui, sans-serif" };
+const display = { ...archivo, fontStretch: "116%", fontWeight: 750 };
+
+// Fade all four edges so no video box shows. The left edge fades furthest, so the
+// beam comes out of the dark. The other three stay thin because "Yes 60%" and
+// "No 40%" sit close to the right and bottom of the crop.
+const EDGE_MASK = [
+  "linear-gradient(to right, transparent 0%, #000 32%, #000 94%, transparent 100%)",
+  "linear-gradient(to bottom, transparent 0%, #000 3%, #000 97%, transparent 100%)",
+].join(", ");
+const media = {
+  aspectRatio: "1080 / 1180",
+  objectFit: "cover",
+  objectPosition: "50% 46%",
+  maskImage: EDGE_MASK,
+  WebkitMaskImage: EDGE_MASK,
+  maskComposite: "intersect",
+  WebkitMaskComposite: "source-in",
+  // The video's background has a vignette, darker in the middle than the page.
+  // "lighten" keeps whichever is lighter, so those areas show the flat page colour
+  // and only the light itself comes through.
+  mixBlendMode: "lighten",
+};
 const ALT = "A beam of light enters a prism and splits into Yes, 60%, and No, 40%.";
-const RESPONSIVE_MEDIA = "(max-width: 900px), (max-aspect-ratio: 11/10)";
-const MARKET = 60;
 
-function usePhoneLayout() {
-  const [phone, setPhone] = useState(() => window.matchMedia(RESPONSIVE_MEDIA).matches);
+const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 
-  useEffect(() => {
-    const query = window.matchMedia(RESPONSIVE_MEDIA);
-    const update = (event) => setPhone(event.matches);
-    setPhone(query.matches);
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  return phone;
-}
-
-function HeroVideo() {
+function Intro() {
   const reduced = usePrefersReducedMotion();
-  const phone = usePhoneLayout();
-  const videoRef = useRef(null);
+  const [blocked, setBlocked] = useState(false);
+  const ref = useRef(null);
 
+  // Plays once, muted, and stays on its last frame. If autoplay is refused
+  // (e.g. low power mode), show the final frame instead.
   useEffect(() => {
     if (reduced) return;
-    const play = videoRef.current?.play();
-    if (play && typeof play.catch === "function") play.catch(() => {});
-  }, [phone, reduced]);
+    const p = ref.current?.play();
+    if (p && typeof p.catch === "function") p.catch(() => setBlocked(true));
+  }, [reduced]);
 
+  const size = "block w-full h-auto max-w-none";
   return (
-    <section className="landing-hero">
-      {!reduced && (
+    // On phones the animation is at most 380px tall, so its width follows from the crop's aspect ratio.
+    <figure className="m-0 mx-auto lg:mx-0 w-full max-w-[min(100%,calc(min(380px,44svh)*1080/1180))] lg:max-w-[560px]">
+      {reduced || blocked ? (
+        <img src={FINAL_FRAME} alt={ALT} width="1080" height="1180" className={size} style={media} />
+      ) : (
         <video
-          key={phone ? "phone" : "wide"}
-          ref={videoRef}
-          className={phone ? "phone" : "wide"}
-          src={`${ASSET}/pryzm-hero-${phone ? "phone" : "wide"}.mp4`}
+          ref={ref}
+          src={VIDEO}
           muted
           playsInline
           autoPlay
           preload="auto"
+          width="1080"
+          height="1180"
+          onError={() => setBlocked(true)}
           aria-label={ALT}
+          className={size}
+          style={media}
         />
       )}
-      <picture>
-        <source media={RESPONSIVE_MEDIA} srcSet={`${ASSET}/pryzm-hero-phone-still.jpg`} />
-        <img src={`${ASSET}/pryzm-hero-wide-still.jpg`} alt={ALT} />
-      </picture>
-      <div className="landing-copy">
-        <h1>Call what happens next. Prove you saw it coming.</h1>
-        <p>An invite-only prediction market for sports. Play money only.</p>
-        <a className="landing-btn" href={INVITE_HREF}>Request an invite</a>
-      </div>
-    </section>
-  );
-}
-
-function ChanceSplit() {
-  const [chance, setChance] = useState(72);
-  const noChance = 100 - chance;
-  const trade = chance > MARKET
-    ? "You’re more sure than the market, so you’d buy Yes. 10 shares cost 6.00 PZC and pay 10.00 if Toronto wins."
-    : chance < MARKET
-      ? "You’re less sure than the market, so you’d buy No. 10 shares cost 4.00 PZC and pay 10.00 if Toronto doesn’t win."
-      : "You agree with the market, so there’s no trade to make.";
-
-  return (
-    <>
-      <div className="landing-split" style={{ "--q": chance }}>
-        <div className="landing-yes" />
-        <div className="landing-lab landing-ly" style={{ opacity: chance < 34 ? 0 : 1 }}>
-          Yes<span className="landing-big">{chance}%</span>
-        </div>
-        <div className="landing-lab landing-ln" style={{ opacity: chance > 80 ? 0 : 1 }}>
-          No<span className="landing-big">{noChance}%</span>
-        </div>
-        <div className="landing-grip" />
-        <p className="landing-trade" aria-live="polite">{trade}</p>
-        <input
-          className="landing-range"
-          type="range"
-          min="1"
-          max="99"
-          value={chance}
-          onChange={(event) => setChance(Number(event.target.value))}
-          aria-label="Your chance that Toronto wins, in percent"
-        />
-      </div>
-      <p className="landing-note">An example, not a live market. PZC is play money and has no cash value.</p>
-    </>
+      <figcaption className="mt-2 text-[14px]" style={{ color: MUTED }}>
+        Example: Will Toronto win on Friday?
+      </figcaption>
+    </figure>
   );
 }
 
 export default function LandingPage() {
-  useEffect(() => {
-    const previousTitle = document.title;
-    document.title = "Pryzm: an invite-only prediction market";
-    return () => { document.title = previousTitle; };
-  }, []);
-
   return (
-    <div className="landing-page">
-      <header>
-        <Link className="landing-mark" to="/">PRYZM</Link>
-        <Link to="/login">Log in</Link>
-      </header>
-      <main>
-        <HeroVideo />
-        <section aria-labelledby="landing-question">
-          <div className="landing-ask">
-            <h2 id="landing-question">Will Toronto win on Friday?</h2>
-            <p>The market says 60%. Drag to say what you think.</p>
+    <div className="text-white" style={{ background: BG, ...archivo }}>
+      <main className="max-w-[1200px] mx-auto px-5 sm:px-8">
+        <section className="lg:min-h-[calc(100svh-64px)] grid items-center gap-x-12 gap-y-5 pt-1 pb-10 lg:py-6 lg:grid-cols-[minmax(0,1fr)_560px]">
+          <div className="lg:order-2"><Intro /></div>
+          <div className="lg:order-1">
+            <h1 className="m-0 text-[clamp(31px,4.7vw,62px)] leading-[1.03] tracking-[-0.02em]" style={display}>
+              Call what happens next. Prove you saw it coming.
+            </h1>
+            <p className="m-0 mt-3 lg:mt-6 text-[18px] leading-[1.5]" style={{ color: MUTED }}>
+              An invite-only prediction market for sports. Play money only.
+            </p>
+            <a
+              href={INVITE_HREF}
+              className={`mt-5 lg:mt-9 inline-flex items-center h-12 px-6 rounded-[6px] bg-white text-[16px] font-semibold ${focus}`}
+              style={{ color: BG }}
+            >
+              Request an invite
+            </a>
           </div>
-          <ChanceSplit />
         </section>
-        <section className="landing-end">
-          <h2>Think you’d be right?</h2>
-          <a className="landing-btn" href={INVITE_HREF}>Request an invite</a>
+
+        <section aria-labelledby="how" className="pt-16 pb-24 lg:pt-20 lg:pb-32">
+          <h2 id="how" className="m-0 text-[clamp(26px,3vw,36px)] leading-tight" style={display}>
+            How a trade works
+          </h2>
+          <div className="mt-8 flex flex-col gap-5 max-w-[34ch] text-[clamp(22px,2.6vw,32px)] leading-[1.3]">
+            <p className="m-0"><span style={{ color: YES }}>Yes</span> costs 0.60, so the market gives it a 60% chance.</p>
+            <p className="m-0">Buy 10 shares for 6.00 PZC. If Toronto wins, you get 10.00 back.</p>
+            <p className="m-0">If they <span style={{ color: NO }}>lose</span>, you're out 6.00. Or sell any time before the market closes.</p>
+          </div>
+          <p className="m-0 mt-8 text-[15px]" style={{ color: MUTED }}>PZC is play money and has no cash value.</p>
         </section>
       </main>
-      <footer>
+
+      <footer className="max-w-[1200px] mx-auto px-5 sm:px-8 py-8 flex flex-wrap gap-x-6 gap-y-2 text-[14px]" style={{ color: MUTED }}>
         <span>© 2026 Pryzm</span>
-        <a href="/terms">Terms</a>
-        <a href="/privacy">Privacy</a>
-        <a href={`mailto:${EMAIL}`}>Contact</a>
+        <a href="/terms" className={`hover:text-white ${focus}`}>Terms</a>
+        <a href="/privacy" className={`hover:text-white ${focus}`}>Privacy</a>
+        <a href={`mailto:${EMAIL}`} className={`hover:text-white ${focus}`}>Contact</a>
       </footer>
     </div>
   );
