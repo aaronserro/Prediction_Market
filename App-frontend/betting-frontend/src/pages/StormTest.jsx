@@ -9,6 +9,7 @@
 //   z-0   background: video (or still) + 45% dark overlay
 //   z-10  rain canvas
 //   z-20  content: cards and anything else
+//   z-30  market switcher, docked at the bottom while a market is open
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
@@ -80,16 +81,16 @@ function StormBackground({ still, dim }) {
   );
 }
 
-function Card({ market, summary, onOpen }) {
+function Card({ market, summary, onOpen, current }) {
   return (
-    <div data-rain-target data-market-id={market.id} className="flex-none [&>a]:h-full" style={{ width: CARD_W, height: CARD_H }}>
+    <div data-rain-target data-market-id={market.id} className={`flex-none [&>a]:h-full rounded-[14px] transition-shadow ${current ? "shadow-[0_0_0_2px_var(--pr),0_0_28px_-4px_var(--pr)]" : ""}`} style={{ width: CARD_W, height: CARD_H }}>
       <MarketCard market={market} summary={summary} onOpen={onOpen} />
     </div>
   );
 }
 
 /** One row. It fades in rising from the bottom of the screen and fades out near the top. */
-function MarketRow({ index, reduced, onOpen }) {
+function MarketRow({ index, reduced, onOpen, currentId }) {
   const ref = useRef(null);
   const items = useMemo(() => rowItems(index), [index]);
   // 0 when the row's top reaches the bottom of the screen, 1 when its bottom leaves the top.
@@ -97,7 +98,7 @@ function MarketRow({ index, reduced, onOpen }) {
   const opacity = useTransform(scrollYProgress, [0, 0.14, 0.72, 0.9], [0, 1, 1, 0]);
   const y = useTransform(scrollYProgress, [0, 0.14], [36, 0]);
 
-  const cards = items.map(({ market, summary }) => <Card key={market.id} market={market} summary={summary} onOpen={onOpen} />);
+  const cards = items.map(({ market, summary }) => <Card key={market.id} market={market} summary={summary} onOpen={onOpen} current={market.id === currentId} />);
   return (
     <MotionDiv ref={ref} className="absolute inset-x-0" style={{ top: index * ROW_H, height: CARD_H, ...(reduced ? {} : { opacity, y }) }}>
       {reduced ? (
@@ -112,11 +113,70 @@ function MarketRow({ index, reduced, onOpen }) {
 }
 
 /** The five rows, stacked; each slides sideways and fades in and out as it scrolls past. */
-function MarketRows({ reduced, onOpen }) {
+function MarketRows({ reduced, onOpen, currentId }) {
   return (
     <section aria-label="Markets" className="relative" style={{ height: ROWS * ROW_H - GAP }}>
-      {Array.from({ length: ROWS }, (_, i) => <MarketRow key={i} index={i} reduced={reduced} onOpen={onOpen} />)}
+      {Array.from({ length: ROWS }, (_, i) => <MarketRow key={i} index={i} reduced={reduced} onOpen={onOpen} currentId={currentId} />)}
     </section>
+  );
+}
+
+const pctOf = ({ summary }) =>
+  summary.binary ? `${summary.yes ?? "—"}%` : `${summary.rows[0]?.label ?? ""} ${summary.rows[0]?.pct ?? "—"}%`;
+
+/**
+ * While a market is open: every market in one sliding strip at the bottom of the
+ * screen, plus previous/next, so switching never needs scrolling back to the rows.
+ * The strip slows right down under the pointer; with reduced motion it's a list you swipe.
+ */
+function MarketDock({ currentId, reduced }) {
+  const navigate = useNavigate();
+  const at = POOL.findIndex((x) => x.market.id === currentId);
+  const step = (d) => navigate(`/storm-test/${POOL[(at + d + POOL.length) % POOL.length].market.id}`);
+  const listRef = useRef(null);
+
+  // Reduced motion: keep the open market's chip in view.
+  useEffect(() => {
+    if (reduced) listRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [reduced, currentId]);
+
+  const chips = POOL.map((x) => {
+    const on = x.market.id === currentId;
+    return (
+      <Link
+        key={x.market.id}
+        to={`/storm-test/${x.market.id}`}
+        aria-current={on ? "page" : undefined}
+        className={`flex-none flex items-center gap-2.5 h-11 px-3.5 rounded-xl border text-[13px] transition-colors ${
+          on ? "bg-prs border-pr text-tx" : "bg-white/[0.04] border-white/10 text-tx2 hover:bg-white/10 hover:text-tx"
+        }`}
+      >
+        <span className="max-w-[230px] truncate">{x.market.title}</span>
+        <span className={`font-mono font-semibold whitespace-nowrap ${on ? "text-prt" : "text-tx"}`}>{pctOf(x)}</span>
+      </Link>
+    );
+  });
+  const arrow = "flex-none w-11 h-11 grid place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-tx2 hover:bg-white/10 hover:text-tx cursor-pointer transition-[transform,background-color] active:scale-95";
+
+  return (
+    <MotionDiv
+      initial={reduced ? false : { y: 90, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/45 backdrop-blur-md"
+    >
+      <nav aria-label="Switch market" className="flex items-center gap-2.5 px-4 py-2.5">
+        <button type="button" onClick={() => step(-1)} className={arrow} aria-label={`Previous market: ${POOL[(at - 1 + POOL.length) % POOL.length].market.title}`}>‹</button>
+        <div ref={listRef} className="flex-1 min-w-0 overflow-hidden">
+          {reduced ? (
+            <div className="flex gap-2 overflow-x-auto pz-scroll-x">{chips}</div>
+          ) : (
+            <InfiniteSlider gap={8} speed={22} speedOnHover={3}>{chips}</InfiniteSlider>
+          )}
+        </div>
+        <button type="button" onClick={() => step(1)} className={arrow} aria-label={`Next market: ${POOL[(at + 1) % POOL.length].market.title}`}>›</button>
+      </nav>
+    </MotionDiv>
   );
 }
 
@@ -140,13 +200,14 @@ export default function StormTest() {
           <RainCanvas targets={rainTargets} live />
         </div>
       )}
-      <main className="relative z-20 pb-16">
+      <main className={`relative z-20 ${marketId ? "pb-28" : "pb-16"}`}>
         {marketId ? (
           <div className="pb-6">
             <div className="max-w-page mx-auto px-6 pt-5 -mb-4">
               <Link to="/storm-test" className="text-[13px] text-mu hover:text-tx">← Back to the storm</Link>
             </div>
-            <MarketDetail key={marketId} embedded basePath="/storm-test" />
+            {/* No key: switching markets keeps the page mounted, so it swaps content instead of flashing a spinner. */}
+            <MarketDetail embedded basePath="/storm-test" reduced={reduced} />
           </div>
         ) : (
           <>
@@ -155,8 +216,9 @@ export default function StormTest() {
             <div className="h-[58svh]" />
           </>
         )}
-        <MarketRows reduced={reduced} onOpen={openMarket} />
+        <MarketRows reduced={reduced} onOpen={openMarket} currentId={marketId} />
       </main>
+      {marketId && <MarketDock currentId={marketId} reduced={reduced} />}
     </div>
   );
 }

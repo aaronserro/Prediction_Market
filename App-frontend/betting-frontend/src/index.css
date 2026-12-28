@@ -79,3 +79,14 @@ button, input, select, textarea { font-family: inherit; }
 .input { @apply px-4 py-3 rounded-xl bg-[#1a1a1f] border border-[#333] text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-gold; }
 .btn-primary { @apply px-4 py-3 rounded-xl font-bold border border-gold bg-gold text-black hover:opacity-90 active:opacity-80; }
 .link { @apply text-gold hover:underline; }
+
+/* MarketChart: a soft ring that pulses out from the current-price marker. */
+@keyframes mc-pulse {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+.mc-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mc-pulse 1.8s ease-out infinite;
+}

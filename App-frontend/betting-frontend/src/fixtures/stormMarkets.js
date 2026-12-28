@@ -30,7 +30,7 @@ const DEFS = [
   ["canada-cpi-2", "FINANCE", "Will Canadian CPI come in under 2% for January?", [["Yes", 44], ["No", 56]], 132_800, 50],
   ["ontario-election", "POLITICS", "Which party wins the next Ontario election?", [["PC", 52], ["Liberal", 28], ["NDP", 17], ["Other", 3]], 845_000, 330],
   ["federal-poll-lead", "POLITICS", "Who leads the federal polling average on March 1?", [["Conservative", 47], ["Liberal", 45], ["Other", 8]], 391_700, 64],
-  ["quebec-referendum", "POLITICS", "Will Quebec schedule a sovereignty referendum before 2028?", [["Yes", 19], ["No", 81]], 228_500, 365],
+  ["quebec-vote-2028", "POLITICS", "Will Quebec schedule a sovereignty referendum before 2028?", [["Yes", 19], ["No", 81]], 228_500, 365],
   ["gta-transit-line", "OTHER", "Will the Eglinton Crosstown open before June?", [["Yes", 39], ["No", 61]], 307_400, 155],
   ["toronto-snow", "OTHER", "Will Toronto get 30 cm of snow in a single day this winter?", [["Yes", 23], ["No", 77]], 184_100, 80],
   ["iphone-fold-price", "TECHNOLOGY", "Will a foldable iPhone launch under $2,000 USD?", [["Yes", 35], ["No", 65]], 419_900, 270],
@@ -70,7 +70,7 @@ export const STORM_VOLUME = Object.fromEntries(DEFS.map(([id, , , , volume]) => 
 // that add up to 100, so multi-outcome charts always sum to 100.
 
 const USERS = ["northbay", "priya.k", "tdot_trader", "hab_fan", "lakeshore", "quietbull", "oilersfaithful", "dk_research", "snowbird", "bayst_bets", "the_6ix_edge", "kmac", "sable", "j.chen", "halifax_hal", "odd_lot"];
-const SNAPSHOTS = 64;
+const SNAPSHOTS = 200; // dense enough that charts move smoothly rather than in steps
 const AGE_DAYS = 40;
 
 const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -109,10 +109,13 @@ function sampleTrades([id, , title, outcomes, volume]) {
   for (let k = 0; k < SNAPSHOTS; k++) {
     const f = k / (SNAPSHOTS - 1);
     values = values.map((v, i) => {
-      const pull = (target[i] - v) * (0.04 + 0.5 * f ** 4);
-      return Math.max(1, v + pull + (r() - 0.5) * Math.max(2, target[i] * 0.12) * (1 - f));
+      // Per-step noise shrinks with more snapshots so the overall wander stays the same.
+      const pull = (target[i] - v) * (0.013 + 0.16 * f ** 4);
+      return Math.max(1, v + pull + (r() - 0.5) * Math.max(2, target[i] * 0.12) * 0.57 * (1 - 0.75 * f));
     });
-    const prices = k === SNAPSHOTS - 1 ? target : toHundred(values);
+    // Blend into today's prices over the last few snapshots so the line lands without a jump.
+    const tail = Math.max(0, (k - (SNAPSHOTS - 8)) / 7);
+    const prices = k === SNAPSHOTS - 1 ? target : toHundred(values.map((v, i) => v + (target[i] - v) * tail));
     // Bunched toward the present, last snapshot about an hour ago.
     const at = NOW - AGE_DAYS * DAY + (AGE_DAYS * DAY - 36e5) * f ** 0.6;
     snapshots.push({ at, prices });
@@ -121,7 +124,7 @@ function sampleTrades([id, , title, outcomes, volume]) {
   let weight = 0;
   snapshots.forEach(({ at, prices }, k) => {
     outcomes.forEach(([label], i) => {
-      const w = 0.3 + r() * r() * 4;
+      const w = (0.3 + r() * r() * 4) / 3;
       weight += w * prices[i];
       trades.push({
         id: `${id}-s${k}-${i}`, marketId: id, marketTitle: title, outcomeId: `${id}-o${i}`, outcomeName: label,
