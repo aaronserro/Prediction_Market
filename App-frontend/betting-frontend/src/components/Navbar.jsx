@@ -117,8 +117,9 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
-  // Over the storm (the landing page and /storm-test): dark, see-through bar so the storm shows behind it.
-  const storm = pathname === "/" || pathname === "/storm-test" || pathname.startsWith("/storm-test/");
+  // The landing page has its own dark indigo look; /storm-test keeps the see-through bar over the storm.
+  const landing = pathname === "/" && !user;
+  const storm = landing || pathname === "/storm-test" || pathname.startsWith("/storm-test/");
 
   const onLogout = async () => {
     await logout();
@@ -128,7 +129,7 @@ export default function Navbar() {
   return (
     <header
       data-theme={storm ? "dark" : undefined}
-      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
+      className={`sticky top-0 z-40 border-b ${landing ? "bg-[#0c0e1b] border-white/[0.08] text-tx" : storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
     >
       <div className="max-w-page mx-auto px-6 h-[60px] flex items-center gap-4 min-w-0">
         <Link to={user ? "/dashboard" : "/"} className="flex items-center gap-[9px] flex-none text-tx">
@@ -136,7 +137,7 @@ export default function Navbar() {
           <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
         </Link>
 
-        <SearchBox />
+        {landing ? <div className="flex-1" /> : <SearchBox />}
 
         {(
           <nav className={`${user ? "hidden lg:flex" : "hidden sm:flex"} items-center flex-none`}>
@@ -166,7 +167,7 @@ export default function Navbar() {
         )}
 
         <div className="ml-auto flex items-center gap-2 flex-none">
-          <ThemeToggle />
+          {!landing && <ThemeToggle />}
           {user ? (
             <>
               <Link
@@ -200,9 +201,18 @@ export default function Navbar() {
               <Link to="/login" className="h-9 px-3.5 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium flex items-center">
                 Log in
               </Link>
-              <Link to="/signup" className="h-9 px-4 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold flex items-center">
-                Sign up
-              </Link>
+              {landing ? (
+                <a
+                  href={`mailto:pryzmcompany@gmail.com?subject=${encodeURIComponent("Pryzm invite request")}`}
+                  className="h-9 px-4 rounded-[9px] text-[#141428] text-[14px] font-semibold flex items-center hover:brightness-110 bg-[linear-gradient(100deg,#7be6df_0%,#a891fa_42%,#f4a6c8_70%,#f9cf73_100%)]"
+                >
+                  Request invite
+                </a>
+              ) : (
+                <Link to="/signup" className="h-9 px-4 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold flex items-center">
+                  Sign up
+                </Link>
+              )}
             </>
           )}
         </div>
