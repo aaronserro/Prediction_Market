@@ -13,13 +13,11 @@ const LINKS = [
   { to: "/markets", label: "Markets" },
   { to: "/portfolio", label: "Portfolio" },
   { to: "/leaderboard", label: "Leaderboard" },
-  { to: "/blog", label: "Blog" },
 ];
 
 // What signed-out visitors can open without an account.
 const GUEST_LINKS = [
   { to: "/markets", label: "Markets" },
-  { to: "/blog", label: "Blog" },
 ];
 
 // These render their own header through AuthShell.
@@ -119,8 +117,8 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
-  // /storm-test (and a market opened in it) only: dark, see-through bar so the storm shows behind it.
-  const storm = pathname === "/storm-test" || pathname.startsWith("/storm-test/");
+  // Over the storm (the landing page and /storm-test): dark, see-through bar so the storm shows behind it.
+  const storm = pathname === "/" || pathname === "/storm-test" || pathname.startsWith("/storm-test/");
 
   const onLogout = async () => {
     await logout();

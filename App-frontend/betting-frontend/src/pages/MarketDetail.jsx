@@ -268,7 +268,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
   const [gate, setGate] = useState(null);
 
   // Signed in: real API. Signed out: fixtures. A signed-in user opening a
-  // fixture-only market (e.g. from a blog post) falls back to a read-only preview.
+  // fixture-only market (e.g. from /storm-test) falls back to a read-only preview.
   const preferred = useDataSource();
   const [src, setSrc] = useState(preferred);
   const preview = Boolean(user) && src.name === "fixtures";

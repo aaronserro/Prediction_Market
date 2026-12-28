@@ -10,21 +10,18 @@
 //   z-10  rain canvas
 //   z-20  content: cards and anything else
 //   z-30  market switcher, docked at the bottom while a market is open
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { MarketCard } from "../components/ui.jsx";
 import RainCanvas from "../components/RainCanvas.jsx";
+import StormBackground from "../components/StormBackground.jsx";
+import { usePrefersReducedMotion } from "../lib/usePrefersReducedMotion.js";
 import MarketDetail from "./MarketDetail.jsx";
 import { InfiniteSlider } from "../components/motionComponents/InfiniteSlider.jsx";
 import { FIXTURE_MARKETS, FIXTURE_PRICES, FIXTURE_TRADES } from "../fixtures/markets.js";
 import { STORM_MARKETS, STORM_PRICES, STORM_TRADES } from "../fixtures/stormMarkets.js";
 import { isOpenListing, summarize } from "../lib/markets.js";
-
-// pryzm-storm-desktop.mp4 with its last 0.75s crossfaded into the start, so the loop has no visible seam.
-const VIDEO = "/storm/pryzm-storm-desktop-loop.mp4";
-const POSTER = "/storm/pryzm-storm-desktop-poster.jpg"; // first frame of the loop
-const STILL = "/storm/pryzm-storm-desktop-still.jpg"; // a frame with the title lit, for reduced motion
 
 const CARD_W = 336;
 const CARD_H = 256; // fixed so every row is the same height, which keeps scrolling math simple
@@ -43,44 +40,6 @@ const rowItems = (i) => Array.from({ length: PER_ROW }, (_, k) => POOL[(i * 7 + 
 const rainTargets = () => document.querySelectorAll("[data-rain-target]");
 const MotionDiv = motion.div;
 
-
-const REDUCED = "(prefers-reduced-motion: reduce)";
-function usePrefersReducedMotion() {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = window.matchMedia(REDUCED);
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => window.matchMedia(REDUCED).matches
-  );
-}
-
-function StormBackground({ still, dim }) {
-  const videoRef = useRef(null);
-
-  // Set muted on the element itself so browsers allow autoplay.
-  useEffect(() => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.muted = true;
-    v.play().catch(() => { /* autoplay blocked: the poster stays up */ });
-  }, [still]);
-
-  return (
-    <div className="fixed inset-0 z-0 overflow-hidden bg-[#0c0f1c]" aria-hidden="true">
-      {/* max-w-none undoes Tailwind's base "img, video { max-width: 100% }". */}
-      {still ? (
-        <img src={STILL} alt="" className="absolute inset-0 w-full h-full max-w-none object-cover" />
-      ) : (
-        <video ref={videoRef} src={VIDEO} poster={POSTER} autoPlay muted loop playsInline preload="auto" className="absolute inset-0 w-full h-full max-w-none object-cover" />
-      )}
-      {/* Darker while a market panel is open; the storm keeps playing. */}
-      <div className={`absolute inset-0 bg-black transition-opacity duration-300 ${dim ? "opacity-60" : "opacity-45"}`} />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(70,130,255,.22),transparent_44%),radial-gradient(circle_at_82%_72%,rgba(80,255,210,.16),transparent_38%)]" />
-    </div>
-  );
-}
 
 function Card({ market, summary, onOpen, current }) {
   return (

@@ -1,7 +1,7 @@
 // Where page data comes from.
 //
 //   apiSource      real backend, used when a user is signed in.
-//   fixtureSource  src/fixtures/*, used for signed-out browsing and the blog.
+//   fixtureSource  src/fixtures/*, used for signed-out browsing.
 //
 // Both expose the same async functions, so pages never care which one they
 // have. To move a fixture onto the backend, replace the body of the matching
@@ -11,7 +11,6 @@ import { fetchMarkets, getJSON, loadPrices, loadTrades } from "./markets.js";
 import { FIXTURE_MARKETS, FIXTURE_MARKET_META, FIXTURE_PRICES, FIXTURE_TRADES } from "../fixtures/markets.js";
 import { FIXTURE_COMMENTS } from "../fixtures/comments.js";
 import { STORM_MARKETS, STORM_PRICES, STORM_TRADES } from "../fixtures/stormMarkets.js";
-import { FIXTURE_POSTS } from "../fixtures/blog.js";
 
 // Small delay so loading states behave the same as the real network.
 const later = (value, ms = 120) => new Promise((r) => setTimeout(() => r(structuredClone(value)), ms));
@@ -52,12 +51,3 @@ export function useDataSource() {
   const { user } = useAuth();
   return user ? apiSource : fixtureSource;
 }
-
-/* ── blog (fixtures for everyone until a blog endpoint exists) ── */
-// BACKEND: GET /api/v1/blog/posts
-export const fetchPosts = () => later(FIXTURE_POSTS);
-// BACKEND: GET /api/v1/blog/posts/{slug}
-export const fetchPost = (slug) => {
-  const p = FIXTURE_POSTS.find((x) => x.slug === slug);
-  return p ? later(p) : Promise.reject(new Error("Post not found"));
-};

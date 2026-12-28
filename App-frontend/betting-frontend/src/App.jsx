@@ -22,8 +22,6 @@ import RootRedirect from './components/RootRedirect.jsx';
 import LandingPage from './components/LandingPage.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 import MarketDetail from './pages/MarketDetail.jsx';
-import BlogPage from './pages/BlogPage.jsx';
-import BlogPost from './pages/BlogPost.jsx';
 import Leaderboard from './pages/Leaderboard.jsx';
 import StormTest from './pages/StormTest.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
@@ -69,8 +67,6 @@ export default function App() {
           <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
           {/* Public: signed-out visitors browse fixture markets (see FIXTURES.md). */}
           <Route path="/markets" element={<Markets />} />
-          <Route path="/blog" element={<BlogPage />} />
-          <Route path="/blog/:slug" element={<BlogPost />} />
           <Route path="/portfolio" element={<ProtectedRoute><PortfolioPage /></ProtectedRoute>} />
           <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
