@@ -119,8 +119,8 @@ export default function Navbar() {
   if (AUTH_PAGES.includes(pathname)) return null;
   if (pathname.startsWith("/admin")) return null;
 
-  // /storm-test only: dark, see-through bar so the storm shows behind it.
-  const storm = pathname === "/storm-test";
+  // /storm-test (and a market opened in it) only: dark, see-through bar so the storm shows behind it.
+  const storm = pathname === "/storm-test" || pathname.startsWith("/storm-test/");
 
   const onLogout = async () => {
     await logout();

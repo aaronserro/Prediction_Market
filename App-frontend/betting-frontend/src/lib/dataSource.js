@@ -10,6 +10,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { fetchMarkets, getJSON, loadPrices, loadTrades } from "./markets.js";
 import { FIXTURE_MARKETS, FIXTURE_MARKET_META, FIXTURE_PRICES, FIXTURE_TRADES } from "../fixtures/markets.js";
 import { FIXTURE_COMMENTS } from "../fixtures/comments.js";
+import { STORM_MARKETS, STORM_PRICES, STORM_TRADES } from "../fixtures/stormMarkets.js";
 import { FIXTURE_POSTS } from "../fixtures/blog.js";
 
 // Small delay so loading states behave the same as the real network.
@@ -31,14 +32,15 @@ export const fixtureSource = {
   fetchMarkets: (category) =>
     later(category && category !== "ALL" ? FIXTURE_MARKETS.filter((m) => m.category === category) : FIXTURE_MARKETS),
   // BACKEND: GET /api/v1/markets/{id}
+  // Also finds the /storm-test markets by id; they stay out of fetchMarkets, so lists don't change.
   fetchMarket: (id) => {
-    const m = FIXTURE_MARKETS.find((x) => x.id === id);
+    const m = FIXTURE_MARKETS.find((x) => x.id === id) || STORM_MARKETS.find((x) => x.id === id);
     return m ? later(m) : Promise.reject(new Error("Market not found"));
   },
   // BACKEND: GET /api/v1/markets/{id}/outcomes/{outcomeId}/price, per outcome
-  loadPrices: (market) => later(FIXTURE_PRICES[market.id] || {}, 60),
+  loadPrices: (market) => later(FIXTURE_PRICES[market.id] || STORM_PRICES[market.id] || {}, 60),
   // BACKEND: GET /api/v1/trades/{marketId}
-  loadTrades: (marketId) => later(FIXTURE_TRADES[marketId] || [], 60),
+  loadTrades: (marketId) => later(FIXTURE_TRADES[marketId] || STORM_TRADES[marketId] || [], 60),
   // BACKEND: GET /api/v1/markets/{id}/comments (endpoint doesn't exist yet)
   loadComments: (marketId) => later(FIXTURE_COMMENTS[marketId] || []),
   // BACKEND: no field yet; topic tags + hero carousel order

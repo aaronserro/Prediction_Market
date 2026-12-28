@@ -62,3 +62,82 @@ export const STORM_PRICES = Object.fromEntries(
 
 /** Total PZC traded per market (no trade history needed for cards). */
 export const STORM_VOLUME = Object.fromEntries(DEFS.map(([id, , , , volume]) => [id, volume]));
+
+/* ── sample trade history (shape of GET /api/v1/trades/{marketId}) ───── */
+// These markets have no real trades, so this generates a stable history per market:
+// seeded by its id (the same on every load), drifting to land exactly on today's
+// prices. Each snapshot has one trade per outcome at the same moment, with prices
+// that add up to 100, so multi-outcome charts always sum to 100.
+
+const USERS = ["northbay", "priya.k", "tdot_trader", "hab_fan", "lakeshore", "quietbull", "oilersfaithful", "dk_research", "snowbird", "bayst_bets", "the_6ix_edge", "kmac", "sable", "j.chen", "halifax_hal", "odd_lot"];
+const SNAPSHOTS = 64;
+const AGE_DAYS = 40;
+
+const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+function rng(seed) {
+  let t = seed;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let x = Math.imul(t ^ (t >>> 15), 1 | t);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Whole numbers, each at least 1, that add up to exactly 100 (largest remainder). */
+function toHundred(values) {
+  const sum = values.reduce((s, v) => s + v, 0) || 1;
+  const raw = values.map((v) => Math.max(1, (v / sum) * 100));
+  const scale = 100 / raw.reduce((s, v) => s + v, 0);
+  const exact = raw.map((v) => v * scale);
+  const out = exact.map((v) => Math.max(1, Math.floor(v)));
+  let left = 100 - out.reduce((s, v) => s + v, 0);
+  const order = exact.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]);
+  for (let k = 0; left !== 0 && k < order.length * 4; k++) {
+    const i = order[k % order.length][1];
+    if (left > 0) { out[i]++; left--; } else if (out[i] > 1) { out[i]--; left++; }
+  }
+  return out;
+}
+
+function sampleTrades([id, , title, outcomes, volume]) {
+  const r = rng(hash(id));
+  const target = outcomes.map(([, p]) => p);
+  // Start somewhere plausible away from today's price, then random-walk toward it.
+  let values = target.map((p) => Math.max(2, p + (r() - 0.5) * Math.max(8, p * 0.6)));
+  const snapshots = [];
+  for (let k = 0; k < SNAPSHOTS; k++) {
+    const f = k / (SNAPSHOTS - 1);
+    values = values.map((v, i) => {
+      const pull = (target[i] - v) * (0.04 + 0.5 * f ** 4);
+      return Math.max(1, v + pull + (r() - 0.5) * Math.max(2, target[i] * 0.12) * (1 - f));
+    });
+    const prices = k === SNAPSHOTS - 1 ? target : toHundred(values);
+    // Bunched toward the present, last snapshot about an hour ago.
+    const at = NOW - AGE_DAYS * DAY + (AGE_DAYS * DAY - 36e5) * f ** 0.6;
+    snapshots.push({ at, prices });
+  }
+  const trades = [];
+  let weight = 0;
+  snapshots.forEach(({ at, prices }, k) => {
+    outcomes.forEach(([label], i) => {
+      const w = 0.3 + r() * r() * 4;
+      weight += w * prices[i];
+      trades.push({
+        id: `${id}-s${k}-${i}`, marketId: id, marketTitle: title, outcomeId: `${id}-o${i}`, outcomeName: label,
+        user: USERS[Math.floor(r() * USERS.length)], quantity: w, pricePerShare: prices[i], totalAmount: 0,
+        side: r() < 0.7 ? "BUY" : "SELL", createdAt: iso(at - i * 1000),
+      });
+    });
+  });
+  // Scale quantities so the total traded matches the market's volume.
+  const scale = volume / (weight || 1);
+  trades.forEach((t) => {
+    t.quantity = Math.max(5, Math.round((t.quantity * scale) / 5) * 5);
+    t.totalAmount = t.quantity * t.pricePerShare;
+  });
+  return trades;
+}
+
+/** Shape of GET /api/v1/trades/{marketId}, keyed by market. Sample data. */
+export const STORM_TRADES = Object.fromEntries(DEFS.map((d) => [d[0], sampleTrades(d)]));

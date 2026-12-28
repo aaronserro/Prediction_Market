@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ErrorNote, LiveDot, Page, Segmented, Spinner, Tabs, card } from "../components/ui.jsx";
+import { ErrorNote, LiveDot, Page as SitePage, Segmented, Spinner, Tabs, card } from "../components/ui.jsx";
 import { newIdempotencyKey, request } from "../lib/api.js";
 import { getJSON, isBinary, outcomeLabel, pageItems, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import { fixtureSource, useDataSource } from "../lib/dataSource.js";
@@ -219,7 +219,17 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
   );
 }
 
-export default function MarketDetail() {
+/** Same layout as Page, without the site footer: for showing this page inside another page. */
+function EmbeddedShell({ children, className = "" }) {
+  return <div className={`max-w-page mx-auto px-6 pt-9 pb-10 ${className}`}>{children}</div>;
+}
+
+/**
+ * @param embedded  render inside another page (e.g. /storm-test/:marketId): no site
+ *                  footer, and related markets open in that page. Off by default.
+ */
+export default function MarketDetail({ embedded = false, basePath = "/markets" }) {
+  const Page = embedded ? EmbeddedShell : SitePage;
   const { marketId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -740,7 +750,7 @@ export default function MarketDetail() {
                 return (
                   <Link
                     key={r.id}
-                    to={`/markets/${r.id}`}
+                    to={`${basePath}/${r.id}`}
                     className="flex items-center gap-3 px-[18px] py-3 border-b border-bd last:border-b-0 text-tx text-[13.5px] hover:bg-sf2"
                   >
                     <span className="flex-1 min-w-0 leading-[1.35]">{r.title}</span>

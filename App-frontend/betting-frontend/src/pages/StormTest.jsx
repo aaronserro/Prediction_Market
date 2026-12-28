@@ -9,14 +9,15 @@
 //   z-0   background: video (or still) + 45% dark overlay
 //   z-10  rain canvas
 //   z-20  content: cards and anything else
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { MarketCard } from "../components/ui.jsx";
 import RainCanvas from "../components/RainCanvas.jsx";
-import MarketPanel from "../components/MarketPanel.jsx";
+import MarketDetail from "./MarketDetail.jsx";
 import { InfiniteSlider } from "../components/motionComponents/InfiniteSlider.jsx";
 import { FIXTURE_MARKETS, FIXTURE_PRICES, FIXTURE_TRADES } from "../fixtures/markets.js";
-import { STORM_MARKETS, STORM_PRICES, STORM_VOLUME } from "../fixtures/stormMarkets.js";
+import { STORM_MARKETS, STORM_PRICES, STORM_TRADES } from "../fixtures/stormMarkets.js";
 import { isOpenListing, summarize } from "../lib/markets.js";
 
 // pryzm-storm-desktop.mp4 with its last 0.75s crossfaded into the start, so the loop has no visible seam.
@@ -33,10 +34,9 @@ const ROWS = 5;
 
 // Every card the rows draw from: the new storm markets plus the open landing-page markets.
 const POOL = [
-  ...STORM_MARKETS.map((m) => ({ market: m, prices: STORM_PRICES[m.id], summary: summarize(m, STORM_PRICES[m.id], [{ totalAmount: STORM_VOLUME[m.id] }]) })),
-  ...FIXTURE_MARKETS.filter(isOpenListing).map((m) => ({ market: m, prices: FIXTURE_PRICES[m.id], summary: summarize(m, FIXTURE_PRICES[m.id], FIXTURE_TRADES[m.id]) })),
+  ...STORM_MARKETS.map((m) => ({ market: m, summary: summarize(m, STORM_PRICES[m.id], STORM_TRADES[m.id]) })),
+  ...FIXTURE_MARKETS.filter(isOpenListing).map((m) => ({ market: m, summary: summarize(m, FIXTURE_PRICES[m.id], FIXTURE_TRADES[m.id]) })),
 ];
-const BY_ID = Object.fromEntries(POOL.map((x) => [x.market.id, x]));
 // Row i starts 7 cards further into the pool than row i-1, so neighbouring rows differ.
 const rowItems = (i) => Array.from({ length: PER_ROW }, (_, k) => POOL[(i * 7 + k) % POOL.length]);
 const rainTargets = () => document.querySelectorAll("[data-rain-target]");
@@ -89,7 +89,7 @@ function Card({ market, summary, onOpen }) {
 }
 
 /** One row. It fades in rising from the bottom of the screen and fades out near the top. */
-function MarketRow({ index, reduced, paused, onOpen }) {
+function MarketRow({ index, reduced, onOpen }) {
   const ref = useRef(null);
   const items = useMemo(() => rowItems(index), [index]);
   // 0 when the row's top reaches the bottom of the screen, 1 when its bottom leaves the top.
@@ -103,7 +103,7 @@ function MarketRow({ index, reduced, paused, onOpen }) {
       {reduced ? (
         <div className="flex h-full px-6 overflow-x-auto pz-scroll-x" style={{ gap: GAP }}>{cards}</div>
       ) : (
-        <InfiniteSlider gap={GAP} speed={28 + (index % 3) * 8} speedOnHover={6} reverse={index % 2 === 1} paused={paused} className="h-full">
+        <InfiniteSlider gap={GAP} speed={28 + (index % 3) * 8} speedOnHover={6} reverse={index % 2 === 1} className="h-full">
           {cards}
         </InfiniteSlider>
       )}
@@ -112,55 +112,51 @@ function MarketRow({ index, reduced, paused, onOpen }) {
 }
 
 /** The five rows, stacked; each slides sideways and fades in and out as it scrolls past. */
-function MarketRows({ reduced, paused, onOpen }) {
+function MarketRows({ reduced, onOpen }) {
   return (
     <section aria-label="Markets" className="relative" style={{ height: ROWS * ROW_H - GAP }}>
-      {Array.from({ length: ROWS }, (_, i) => <MarketRow key={i} index={i} reduced={reduced} paused={paused} onOpen={onOpen} />)}
+      {Array.from({ length: ROWS }, (_, i) => <MarketRow key={i} index={i} reduced={reduced} onOpen={onOpen} />)}
     </section>
   );
 }
 
-/**
- * Where focus goes when the panel closes. Cards in a slider's looping copy are
- * hidden from the keyboard, so use the same market's card in the first copy.
- * preventScroll stops the browser shifting the row to bring the card into view.
- */
-function returnFocus(link) {
-  let target = link;
-  if (link.closest('[aria-hidden="true"]')) {
-    const id = link.closest("[data-market-id]")?.dataset.marketId;
-    const slider = link.closest(".overflow-hidden");
-    target = [...(slider?.querySelectorAll(`[data-market-id="${id}"] > a`) || [])].find((a) => !a.closest('[aria-hidden="true"]')) || link;
-  }
-  target.focus({ preventScroll: true });
-}
-
 export default function StormTest() {
   const reduced = usePrefersReducedMotion();
-  const [open, setOpen] = useState(null); // { item, source } while a panel is open
+  const { marketId } = useParams();
+  const navigate = useNavigate();
 
-  const openMarket = useCallback((market, link) => setOpen({ item: BY_ID[market.id], source: link }), []);
-  const closed = useCallback(() => {
-    if (open) returnFocus(open.source);
-    setOpen(null);
-  }, [open]);
+  // Like the landing page, a card opens the market's page: here it shows in the space
+  // above the rows (/storm-test/:marketId) instead of leaving the storm.
+  const openMarket = useCallback((market) => navigate(`/storm-test/${market.id}`), [navigate]);
+  useEffect(() => {
+    if (marketId) window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+  }, [marketId, reduced]);
 
   return (
     <div data-theme="dark" className="relative min-h-[calc(100vh-60px)] text-tx">
-      <StormBackground still={reduced} dim={!!open} />
+      <StormBackground still={reduced} dim={Boolean(marketId)} />
       {!reduced && (
         <div className="fixed inset-0 z-10 pointer-events-none">
           <RainCanvas targets={rainTargets} live />
         </div>
       )}
       <main className="relative z-20 pb-16">
-        <h1 className="sr-only">Pryzm</h1>
-        {/* The first screen shows the storm's title; the rows start under it. */}
-        <div className="h-[58svh]" />
-        <MarketRows reduced={reduced} paused={!!open} onOpen={openMarket} />
+        {marketId ? (
+          <div className="pb-6">
+            <div className="max-w-page mx-auto px-6 pt-5 -mb-4">
+              <Link to="/storm-test" className="text-[13px] text-mu hover:text-tx">← Back to the storm</Link>
+            </div>
+            <MarketDetail key={marketId} embedded basePath="/storm-test" />
+          </div>
+        ) : (
+          <>
+            <h1 className="sr-only">Pryzm</h1>
+            {/* The first screen shows the storm's title; the rows start under it. */}
+            <div className="h-[58svh]" />
+          </>
+        )}
+        <MarketRows reduced={reduced} onOpen={openMarket} />
       </main>
-      {/* Outside the sliders (they clip and move their children), inside the dark theme. */}
-      {open && <MarketPanel key={open.item.market.id} item={open.item} source={open.source} onClosed={closed} reduced={reduced} />}
     </div>
   );
 }
