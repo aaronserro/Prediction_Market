@@ -12,6 +12,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import com.betting.backend.auth.dto.*;
 import com.betting.backend.user.User;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.AuthenticationException;
@@ -34,7 +35,6 @@ public class AuthController {
 
   private final AuthenticationManager authMgr;
   private final JwtUtil jwt;
-  private final SignupService signupService;
   private final AuthRateLimiter rateLimiter;
   private final SecurityProperties securityProperties;
   private final AdminMfaService adminMfaService;
@@ -43,7 +43,6 @@ public class AuthController {
 
   public AuthController(AuthenticationManager authMgr,
                         JwtUtil jwt,
-                        SignupService signupService,
                         AuthRateLimiter rateLimiter,
                         SecurityProperties securityProperties,
                         AdminMfaService adminMfaService,
@@ -51,7 +50,6 @@ public class AuthController {
                         AuthSessionService sessions) {
     this.authMgr = authMgr;
     this.jwt = jwt;
-    this.signupService = signupService;
     this.rateLimiter = rateLimiter;
     this.securityProperties = securityProperties;
     this.adminMfaService = adminMfaService;
@@ -83,13 +81,12 @@ public class AuthController {
         return ResponseEntity.ok(new MeResponse(null, username, roles));
     }
   @PostMapping("/signup")
-    public ResponseEntity<?> signup(@Valid @RequestBody SignupRequest req,
-                                    HttpServletRequest request) {
-      rateLimiter.checkSignup(request.getRemoteAddr());
-      boolean bearerMode = AuthSessions.bearerRequested(request);
-
-    User u = signupService.signup(req);
-    return issueResponse(u, bearerMode);
+  public ResponseEntity<Map<String, String>> signup() {
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.CACHE_CONTROL, "no-store")
+        .body(Map.of(
+            "code", "SIGNUP_DISABLED",
+            "message", "Signup is temporarily unavailable"));
   }
 
   @PostMapping("/login")

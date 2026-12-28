@@ -15,7 +15,6 @@ import java.util.UUID;
 import jakarta.servlet.http.Cookie;
 
 import com.betting.backend.auth.dto.LoginRequest;
-import com.betting.backend.auth.dto.SignupRequest;
 import com.betting.backend.auth.session.AuthSession;
 import com.betting.backend.auth.session.AuthSessionService;
 import com.betting.backend.auth.ratelimit.AuthRateLimiter;
@@ -40,7 +39,6 @@ class AuthControllerRateLimitTest {
 
     private AuthenticationManager authManager;
     private JwtUtil jwt;
-        private SignupService signupService;
     private AuthRateLimiter rateLimiter;
         private AdminMfaService adminMfaService;
         private AuditService auditService;
@@ -52,7 +50,6 @@ class AuthControllerRateLimitTest {
     void setUp() {
         authManager = mock(AuthenticationManager.class);
         jwt = mock(JwtUtil.class);
-        signupService = mock(SignupService.class);
         rateLimiter = mock(AuthRateLimiter.class);
         adminMfaService = mock(AdminMfaService.class);
         auditService = mock(AuditService.class);
@@ -68,63 +65,21 @@ class AuthControllerRateLimitTest {
         request = mock(HttpServletRequest.class);
         when(request.getRemoteAddr()).thenReturn("203.0.113.10");
         controller = new AuthController(
-                        authManager, jwt, signupService, rateLimiter, new SecurityProperties(),
+                        authManager, jwt, rateLimiter, new SecurityProperties(),
                         adminMfaService, auditService, sessions);
     }
 
     @Test
-    void blockedSignupDoesNotCreateOrCreditAUser() {
-        SignupRequest body = new SignupRequest("alice", "long-password", "alice@example.com");
-        org.mockito.Mockito.doThrow(new RateLimitExceededException("signup-hour", 60))
-                .when(rateLimiter).checkSignup("203.0.113.10");
+    void signupIsTemporarilyUnavailableWithoutRunningSignupFlow() {
+        ResponseEntity<?> response = controller.signup();
 
-        assertThatThrownBy(() -> controller.signup(body, request))
-                .isInstanceOf(RateLimitExceededException.class);
-
-        verifyNoInteractions(signupService, jwt);
+        assertThat(response.getStatusCode().value()).isEqualTo(503);
+        assertThat(response.getBody()).isEqualTo(java.util.Map.of(
+                "code", "SIGNUP_DISABLED",
+                "message", "Signup is temporarily unavailable"));
+        assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+        verifyNoInteractions(jwt, rateLimiter, sessions);
     }
-
-        @Test
-        void successfulSignupReturnsIdentityAndKeepsJwtInCookie() {
-                SignupRequest body = new SignupRequest("alice", "long-password", "alice@example.com");
-                User user = new User();
-                user.setId(7L);
-                user.setUsername("alice");
-                when(signupService.signup(body)).thenReturn(user);
-
-                ResponseEntity<?> response = controller.signup(body, request);
-
-                assertThat(response.getBody()).isEqualTo(new AuthResponse("alice"));
-                assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
-                assertThat(response.getHeaders().getFirst("Set-Cookie"))
-                                .contains("betauth=token")
-                                .contains("HttpOnly");
-                verify(sessions).createSession(user);
-                verify(jwt).generate(org.mockito.ArgumentMatchers.eq(user),
-                        any(UUID.class), any(Instant.class));
-                AuthResponse responseBody = (AuthResponse) response.getBody();
-                assertThat(responseBody.tokenType()).isNull();
-                assertThat(responseBody.accessToken()).isNull();
-                assertThat(responseBody.expiresIn()).isNull();
-        }
-
-        @Test
-        void successfulBearerSignupReturnsTokenWithoutCookie() {
-                SignupRequest body = new SignupRequest("alice", "long-password", "alice@example.com");
-                User user = new User();
-                user.setId(7L);
-                user.setUsername("alice");
-                when(request.getHeader(AuthController.AUTH_MODE_HEADER)).thenReturn("bearer");
-                when(signupService.signup(body)).thenReturn(user);
-
-                ResponseEntity<?> response = controller.signup(body, request);
-
-                assertThat(response.getBody()).isEqualTo(
-                                AuthResponse.bearer("alice", "token", Duration.ofDays(30)));
-                assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
-                assertThat(response.getHeaders().getFirst(HttpHeaders.SET_COOKIE)).isNull();
-                verify(rateLimiter).checkSignup("203.0.113.10");
-        }
 
     @Test
     void blockedLoginDoesNotInvokeAuthentication() {

@@ -778,8 +778,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                   <div className="flex justify-between gap-3"><span className="text-mu">Available</span><span className="font-mono">{balance === null ? "—" : `${fmtPzc(balance)} PZC`}</span></div>
                 ) : !user && (
                   <div className="text-mu">
-                    <Link to="/signup" className="text-pr hover:text-prh font-medium">Sign up</Link> or{" "}
-                    <Link to="/login" className="text-pr hover:text-prh font-medium">log in</Link> to trade with free PZC.
+                    New account registration is paused. <Link to="/login" className="text-pr hover:text-prh font-medium">Log in</Link> to trade with free PZC.
                   </div>
                 )}
               </div>

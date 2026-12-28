@@ -105,7 +105,7 @@ export default function Login() {
           </Field>
           {!!err && <ErrorBox msg={err} />}
           <Button label={submitting ? "Signing In…" : sessionState === "loading" ? "Checking session…" : "Sign In"} onPress={doLogin} disabled={submitting || sessionState === "loading"} bg={c.pr} color="#fff" style={{ marginTop: 6 }} />
-          <Button label="Create an account" onPress={() => router.push("/signup")} bg={c.sf} color={c.tx} border={c.bd2} h={48} s={15} />
+          <Txt s={13} c={c.mu} center>New account registration is temporarily paused.</Txt>
         </View>
 
         <View style={{ marginTop: "auto", paddingTop: 24, borderTopWidth: 1, borderTopColor: c.bd, gap: 10 }}>

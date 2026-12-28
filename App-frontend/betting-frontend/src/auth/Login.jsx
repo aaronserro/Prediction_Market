@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from './AuthContext.jsx';
 import AuthShell from '../components/AuthShell.jsx';
-import { Field, Notice, btnPrimary, btnSecondary, inputCls } from '../components/ui.jsx';
+import { Field, Notice, btnPrimary, inputCls } from '../components/ui.jsx';
 
 export default function Login() {
   const nav = useNavigate();
@@ -79,15 +79,9 @@ export default function Login() {
         </button>
       </form>
 
-      <div className="my-7 flex items-center gap-3 text-xs text-mu">
-        <div className="flex-1 h-px bg-bd" />
-        New here?
-        <div className="flex-1 h-px bg-bd" />
-      </div>
-
-      <Link to="/signup" className={`${btnSecondary} w-full !h-12 !rounded-[11px] !text-[15px]`}>
-        Create a free account
-      </Link>
+      <p className="mt-6 text-[13px] text-mu text-center">
+        New account registration is temporarily paused.
+      </p>
 
       <p className="mt-7 text-[13px] text-mu">
         Questions?{' '}

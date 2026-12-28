@@ -212,11 +212,7 @@ export default function Navbar() {
                 >
                   Request invite
                 </a>
-              ) : (
-                <Link to="/signup" className="h-9 px-3 sm:px-4 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold flex items-center whitespace-nowrap">
-                  Sign up
-                </Link>
-              )}
+              ) : null}
             </>
           )}
         </div>

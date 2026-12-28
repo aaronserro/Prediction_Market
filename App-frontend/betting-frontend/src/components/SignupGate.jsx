@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Coin, Modal, OutcomePill, btnPrimary, btnSecondary } from "./ui.jsx";
+import { Coin, Modal, OutcomePill, btnPrimary } from "./ui.jsx";
 import { fmtPzc } from "../lib/format.js";
 
 /**
@@ -21,8 +21,9 @@ export default function SignupGate({ intent, onClose }) {
     <Modal onClose={onClose}>
       {market && <div className="text-[13px] text-mu mb-1 truncate">{market.title}</div>}
       <h3 className="m-0 mb-4 text-[21px] font-[650] tracking-[-0.025em]">
-        {reason || "Create a free account to trade"}
+        {reason || "Sign in to trade"}
       </h3>
+      <p className="mb-4 text-[13px] text-mu">New account registration is temporarily paused.</p>
 
       {outcome && (
         <div className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-sf2 mb-4 text-[14px]">
@@ -40,10 +41,7 @@ export default function SignupGate({ intent, onClose }) {
         <li className="flex items-center gap-2.5"><span className="w-1.5 h-1.5 rounded-full bg-yes mx-[3px]" />Winning shares pay 1.00 PZC each.</li>
       </ul>
 
-      <div className="grid grid-cols-[1fr_1.4fr] gap-2">
-        <Link to="/login" className={`${btnSecondary} !h-[46px] !rounded-[11px]`}>Log in</Link>
-        <Link to="/signup" className={`${btnPrimary} !h-[46px] !rounded-[11px]`}>Sign up free →</Link>
-      </div>
+      <Link to="/login" className={`${btnPrimary} block w-full !h-[46px] !rounded-[11px] text-center`}>Log in</Link>
       <button onClick={onClose} className="mt-3 w-full border-0 bg-transparent text-[13px] text-mu hover:text-tx cursor-pointer">
         Keep browsing
       </button>
