@@ -108,6 +108,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
     return { ...l, d: smoothPath(pts), last: pts[pts.length - 1] };
   });
   const area = binary && paths[0]?.d ? `${paths[0].d} L${plotW.toFixed(1)} ${H} L0 ${H} Z` : null;
+  const gid = `mc-${String(drawKey || "base").replace(/[^a-zA-Z0-9_-]/g, "")}-${range}`;
 
   const pick = (clientX, el) => {
     const r = el.getBoundingClientRect();
@@ -128,7 +129,8 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
   const readoutRight = hover !== null && x(hover) > plotW / 2;
 
   return (
-    <div className={`${card} px-[22px] pt-5 pb-4`}>
+    <div className={`${card} px-[22px] pt-5 pb-4 relative overflow-hidden`}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80 bg-[radial-gradient(circle_at_18%_-16%,color-mix(in_oklab,var(--pr)_22%,transparent),transparent_50%),radial-gradient(circle_at_100%_100%,color-mix(in_oklab,var(--am)_18%,transparent),transparent_42%)]" />
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         {binary ? (
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -171,7 +173,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
 
       <div
         ref={boxRef}
-        className="relative mt-5 outline-none rounded-lg focus-visible:ring-2 focus-visible:ring-pr/60"
+        className="relative mt-5 outline-none rounded-xl border border-bd/60 bg-[color-mix(in_oklab,var(--sf)_86%,transparent)] focus-visible:ring-2 focus-visible:ring-pr/60"
         style={{ height: H }}
         tabIndex={0}
         role="img"
@@ -182,10 +184,17 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
         {w > 0 && (
           <svg width={w} height={H} className="absolute inset-0 overflow-visible" aria-hidden="true">
             <defs>
-              <linearGradient id="mc-fill" x1="0" x2="0" y1="0" y2="1">
+              <linearGradient id={`${gid}-fill`} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="var(--pr)" stopOpacity="0.28" />
                 <stop offset="100%" stopColor="var(--pr)" stopOpacity="0" />
               </linearGradient>
+              {paths.map((p) => (
+                <linearGradient key={`${p.id}-grad`} id={`${gid}-${p.id}`} x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor={p.color} stopOpacity="0.56" />
+                  <stop offset="62%" stopColor={p.color} stopOpacity="1" />
+                  <stop offset="100%" stopColor={p.color} stopOpacity="0.78" />
+                </linearGradient>
+              ))}
             </defs>
             {ticks.map((t) => (
               <g key={t}>
@@ -197,7 +206,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
               <MotionPath
                 key={`a-${drawKey}-${range}`}
                 d={area}
-                fill="url(#mc-fill)"
+                fill={`url(#${gid}-fill)`}
                 initial={reduced ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: reduced ? 0 : 0.5 }}
@@ -208,7 +217,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
                 key={`${p.id}-${drawKey}-${range}`}
                 d={p.d}
                 fill="none"
-                stroke={p.color}
+                stroke={`url(#${gid}-${p.id})`}
                 strokeWidth={focusLine === p.id ? 3 : 2.25}
                 strokeLinecap="round"
                 strokeLinejoin="round"

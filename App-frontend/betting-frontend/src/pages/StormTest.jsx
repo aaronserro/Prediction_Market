@@ -26,9 +26,9 @@ const VIDEO = "/storm/pryzm-storm-desktop-loop.mp4";
 const POSTER = "/storm/pryzm-storm-desktop-poster.jpg"; // first frame of the loop
 const STILL = "/storm/pryzm-storm-desktop-still.jpg"; // a frame with the title lit, for reduced motion
 
-const CARD_W = 320;
-const CARD_H = 248; // fixed so every row is the same height, which keeps scrolling math simple
-const GAP = 20;
+const CARD_W = 336;
+const CARD_H = 256; // fixed so every row is the same height, which keeps scrolling math simple
+const GAP = 24;
 const ROW_H = CARD_H + GAP;
 const PER_ROW = 8;
 const ROWS = 5;
@@ -77,6 +77,7 @@ function StormBackground({ still, dim }) {
       )}
       {/* Darker while a market panel is open; the storm keeps playing. */}
       <div className={`absolute inset-0 bg-black transition-opacity duration-300 ${dim ? "opacity-60" : "opacity-45"}`} />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_22%_18%,rgba(70,130,255,.22),transparent_44%),radial-gradient(circle_at_82%_72%,rgba(80,255,210,.16),transparent_38%)]" />
     </div>
   );
 }
@@ -84,7 +85,7 @@ function StormBackground({ still, dim }) {
 function Card({ market, summary, onOpen, current }) {
   return (
     <div data-rain-target data-market-id={market.id} className={`flex-none [&>a]:h-full rounded-[14px] transition-shadow ${current ? "shadow-[0_0_0_2px_var(--pr),0_0_28px_-4px_var(--pr)]" : ""}`} style={{ width: CARD_W, height: CARD_H }}>
-      <MarketCard market={market} summary={summary} onOpen={onOpen} />
+      <MarketCard market={market} summary={summary} onOpen={onOpen} variant="storm" />
     </div>
   );
 }
@@ -148,7 +149,7 @@ function MarketDock({ currentId, reduced }) {
         to={`/storm-test/${x.market.id}`}
         aria-current={on ? "page" : undefined}
         className={`flex-none flex items-center gap-2.5 h-11 px-3.5 rounded-xl border text-[13px] transition-colors ${
-          on ? "bg-prs border-pr text-tx" : "bg-white/[0.04] border-white/10 text-tx2 hover:bg-white/10 hover:text-tx"
+          on ? "bg-[color-mix(in_oklab,var(--pr)_22%,transparent)] border-[color-mix(in_oklab,var(--pr)_45%,transparent)] text-tx" : "bg-white/[0.04] border-white/10 text-tx2 hover:bg-white/10 hover:text-tx"
         }`}
       >
         <span className="max-w-[230px] truncate">{x.market.title}</span>
@@ -163,7 +164,7 @@ function MarketDock({ currentId, reduced }) {
       initial={reduced ? false : { y: 90, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ type: "spring", bounce: 0.15, duration: 0.5 }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-black/45 backdrop-blur-md"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[linear-gradient(180deg,rgba(7,8,16,.66),rgba(5,6,12,.9))] backdrop-blur-md"
     >
       <nav aria-label="Switch market" className="flex items-center gap-2.5 px-4 py-2.5">
         <button type="button" onClick={() => step(-1)} className={arrow} aria-label={`Previous market: ${POOL[(at - 1 + POOL.length) % POOL.length].market.title}`}>‹</button>
@@ -213,10 +214,27 @@ export default function StormTest() {
           <>
             <h1 className="sr-only">Pryzm</h1>
             {/* The first screen shows the storm's title; the rows start under it. */}
-            <div className="h-[58svh]" />
+            <section className="max-w-page mx-auto px-6 pt-[16svh] pb-[18svh]">
+              <MotionDiv
+                initial={reduced ? false : { opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
+                className="max-w-[740px] rounded-3xl border border-white/20 bg-[linear-gradient(180deg,rgba(8,11,22,.58),rgba(7,9,16,.82))] shadow-[inset_0_1px_0_rgba(255,255,255,.14),0_34px_72px_-42px_rgba(0,0,0,.95)] backdrop-blur-md px-7 py-7"
+              >
+                <p className="m-0 text-[12px] uppercase tracking-[0.22em] text-[#c2d2ff]">Pryzm Storm Markets</p>
+                <h2 className="m-0 mt-2 text-[clamp(34px,6.2vw,62px)] leading-[0.95] tracking-[-0.04em] font-[680]">
+                  Trade the weather.
+                  <br />
+                  Price the chaos.
+                </h2>
+                <p className="m-0 mt-4 max-w-[64ch] text-[15.5px] leading-[1.65] text-[#d3dcff]">
+                  Live storm scenarios with animated market lanes. Open any card to dive into an upgraded charting and trading view, then switch markets instantly from the dock.
+                </p>
+              </MotionDiv>
+            </section>
           </>
         )}
-        <MarketRows reduced={reduced} onOpen={openMarket} currentId={marketId} />
+        {!marketId && <MarketRows reduced={reduced} onOpen={openMarket} currentId={marketId} />}
       </main>
       {marketId && <MarketDock currentId={marketId} reduced={reduced} />}
     </div>

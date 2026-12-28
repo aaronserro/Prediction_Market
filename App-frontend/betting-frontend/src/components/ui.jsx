@@ -199,7 +199,7 @@ export function LineChart({ lines, height, area = false, gridLines = 3 }) {
  * in place instead (a plain click or Enter); Cmd/Ctrl/Shift/middle-click still
  * follow the link. Without `onOpen` it's an ordinary link.
  */
-export function MarketCard({ market, summary, onTrade, onOpen }) {
+export function MarketCard({ market, summary, onTrade, onOpen, variant = "default" }) {
   const upcoming = market.status === "UPCOMING";
   const s = summary || {};
   const pct = (v) => (v === null || v === undefined ? "—" : v);
@@ -213,6 +213,7 @@ export function MarketCard({ market, summary, onTrade, onOpen }) {
     onTrade(market, { ...outcome, price }, side);
   };
   const tradeable = onTrade && !upcoming;
+  const storm = variant === "storm";
   const open = (e) => {
     if (!onOpen || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -221,16 +222,24 @@ export function MarketCard({ market, summary, onTrade, onOpen }) {
   const big = "h-[38px] rounded-[9px] font-semibold text-[14px] flex items-center justify-center gap-1.5 transition-[filter]";
   const small = "h-[26px] px-2.5 rounded-[7px] text-xs font-semibold flex items-center transition-[filter]";
   const hover = tradeable ? "hover:brightness-95 cursor-pointer" : "";
+  const cardCls = storm
+    ? "relative flex flex-col gap-3.5 p-4 bg-[linear-gradient(180deg,rgba(8,10,20,.78),rgba(7,8,16,.92))] border border-white/15 rounded-[16px] shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_36px_-18px_rgba(0,0,0,.7)] text-tx backdrop-blur-md transition-[transform,border-color,box-shadow] hover:border-white/30 hover:-translate-y-0.5"
+    : "flex flex-col gap-3.5 p-4 bg-sf border border-bd rounded-[14px] shadow-sh text-tx hover:border-bd2 transition-colors";
+  const yesBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${big} bg-yess text-yes ${hover}`;
+  const noBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--no)_20%,transparent)] text-no border border-[color-mix(in_oklab,var(--no)_40%,transparent)] ${hover}` : `${big} bg-nos text-no ${hover}`;
+  const yesSmallCls = storm ? `${small} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${small} bg-yess text-yes ${hover}`;
+  const noSmallCls = storm ? `${small} bg-[color-mix(in_oklab,var(--no)_20%,transparent)] text-no border border-[color-mix(in_oklab,var(--no)_40%,transparent)] ${hover}` : `${small} bg-nos text-no ${hover}`;
 
   return (
     <Link
       to={`/markets/${market.id}`}
       onClick={onOpen ? open : undefined}
-      className="flex flex-col gap-3.5 p-4 bg-sf border border-bd rounded-[14px] shadow-sh text-tx hover:border-bd2 transition-colors"
+      className={cardCls}
     >
+      {storm && <span aria-hidden="true" className="pointer-events-none absolute inset-x-4 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent)]" />}
       <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs text-mu font-medium mb-[5px]">
+          <div className={`flex items-center gap-2 text-xs font-medium mb-[5px] ${storm ? "text-[#c7d3ff]" : "text-mu"}`}>
             <span>{catLabel(market.category)}</span>
             {upcoming && <span className="px-1.5 py-px rounded-[5px] bg-ams text-amt font-semibold text-[11px]">UPCOMING</span>}
           </div>
@@ -246,10 +255,10 @@ export function MarketCard({ market, summary, onTrade, onOpen }) {
 
       {s.binary ? (
         <div className="grid grid-cols-2 gap-2 mt-auto">
-          <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("yes"), "YES", s.yes) : undefined} className={`${big} bg-yess text-yes ${hover}`}>
+          <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("yes"), "YES", s.yes) : undefined} className={yesBigCls}>
             Yes <span className="font-mono">{pct(s.yes)}</span>
           </span>
-          <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("no"), "NO", s.no) : undefined} className={`${big} bg-nos text-no ${hover}`}>
+          <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("no"), "NO", s.no) : undefined} className={noBigCls}>
             No <span className="font-mono">{pct(s.no)}</span>
           </span>
         </div>
@@ -259,17 +268,17 @@ export function MarketCard({ market, summary, onTrade, onOpen }) {
             <div key={o.id} className="flex items-center gap-2.5 text-[13.5px]">
               <span className="flex-1 min-w-0 truncate text-tx2">{o.label}</span>
               <span className="font-mono font-semibold w-[38px] text-right">{pct(o.pct)}%</span>
-              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "YES", o.pct) : undefined} className={`${small} bg-yess text-yes ${hover}`}>Yes</span>
-              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "NO", o.pct == null ? null : 100 - o.pct) : undefined} className={`${small} bg-nos text-no ${hover}`}>No</span>
+              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "YES", o.pct) : undefined} className={yesSmallCls}>Yes</span>
+              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "NO", o.pct == null ? null : 100 - o.pct) : undefined} className={noSmallCls}>No</span>
             </div>
           ))}
         </div>
       )}
 
-      <div className="flex items-center gap-2 pt-3 border-t border-bd text-xs text-mu">
+      <div className={`flex items-center gap-2 pt-3 text-xs ${storm ? "border-t border-white/10 text-[#aeb6d5]" : "border-t border-bd text-mu"}`}>
         <LiveDot pulse={false} color={upcoming ? "var(--am)" : "var(--yes)"} />
         <span>
-          <span className="font-mono text-tx2">{s.volume === null || s.volume === undefined ? "—" : fmtVol(s.volume)}</span> PZC vol
+          <span className={`font-mono ${storm ? "text-[#d8e2ff]" : "text-tx2"}`}>{s.volume === null || s.volume === undefined ? "—" : fmtVol(s.volume)}</span> PZC vol
         </span>
         <span className="ml-auto">Closes {fmtShortDate(market.endDate)}</span>
       </div>
