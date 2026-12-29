@@ -56,7 +56,7 @@ export default function AdminNavbar() {
           </span>
           <button
             onClick={handleLogout}
-            className="h-9 px-3.5 rounded-[9px] border border-bd bg-sf text-no text-[14px] font-medium cursor-pointer hover:bg-nos"
+            className="hidden sm:flex h-9 px-3.5 rounded-[9px] border border-bd bg-sf text-no text-[14px] font-medium cursor-pointer hover:bg-nos items-center"
           >
             Sign out
           </button>
@@ -83,6 +83,12 @@ export default function AdminNavbar() {
               </NavLink>
             ))}
             <Link to="/dashboard" className="px-2 py-[7px] text-[14px] text-mu font-medium">View site</Link>
+            <button
+              onClick={handleLogout}
+              className="mt-1 w-full text-left px-2 py-[7px] rounded-lg text-[14px] text-no font-medium hover:bg-nos cursor-pointer"
+            >
+              Sign out
+            </button>
           </nav>
         </div>
       )}
