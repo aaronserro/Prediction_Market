@@ -88,15 +88,24 @@ export async function getCurrentUser(): Promise<MeResponse> {
 }
 
 export async function logout(): Promise<void> {
-  try {
-    if (!FIXTURE_DATA_ENABLED) {
-      await apiClient.post<void>("/auth/logout", undefined, { auth: "required" });
+  if (!FIXTURE_DATA_ENABLED) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5_000);
+    try {
+      await apiClient.post<void>("/auth/logout", undefined, {
+        auth: "required",
+        signal: controller.signal,
+      });
+    } catch {
+      // Local logout must still complete when the server is unreachable.
+    } finally {
+      clearTimeout(timeout);
     }
-  } finally {
-    // Bearer tokens remain server-valid until their 15-minute expiry unless the
-    // account token version changes; logout always removes the local credential.
-    await clearToken();
   }
+
+  // Bearer tokens remain server-valid until their 15-minute expiry unless the
+  // account token version changes; logout always removes the local credential.
+  await clearToken();
 }
 
 /** The emailed link opens the web app, where the new password is set. */

@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { ApiFailure, Card, EmptyState, Icon, IconName, LoadingState, PageScreen, Txt } from "../../src/components/ui";
 import { apiErrorMessage } from "../../src/services/api/client";
 import { formatApiDate, formatPzc } from "../../src/services/api/mobileData";
@@ -38,7 +38,8 @@ function NavigationCard({ icon, title, message, href }: { icon: IconName; title:
 }
 
 export default function AdminOverview() {
-  const { c } = useStore();
+  const { c, signOut } = useStore();
+  const [signingOut, setSigningOut] = useState(false);
   const [usersPage, setUsersPage] = useState<ApiPage<UserResponse> | null>(null);
   const [requestsPage, setRequestsPage] = useState<ApiPage<FundRequestResponse> | null>(null);
   const [marketsPage, setMarketsPage] = useState<ApiPage<MarketResponse> | null>(null);
@@ -73,8 +74,34 @@ export default function AdminOverview() {
     return () => clearTimeout(timeout);
   }, [load]);
 
+  const handleSignOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await signOut();
+    } catch {
+      // Local session cleanup runs in the store even if the server is unreachable.
+    } finally {
+      router.replace("/");
+    }
+  };
+
   return (
-    <PageScreen title="Admin overview">
+    <PageScreen
+      title="Admin overview"
+      right={(
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          disabled={signingOut}
+          onPress={() => { void handleSignOut(); }}
+          hitSlop={8}
+          style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center", opacity: signingOut ? 0.5 : 1 }}
+        >
+          <Icon name="log-out-outline" size={20} color={c.no} />
+        </Pressable>
+      )}
+    >
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}
