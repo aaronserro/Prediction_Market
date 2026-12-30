@@ -131,6 +131,10 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
 
   useEffect(() => {
     if (!isBuy) { setQuote(null); return; }
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_TRADE_QUANTITY) {
+      setQuote(null);
+      return;
+    }
     let alive = true;
     setQuote(null);
     getJSON(`/api/v1/markets/${market.id}/outcomes/${outcome.id}/quote?quantity=${qty}`)
@@ -201,6 +205,24 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
                 </button>
               );
             })}
+          </div>
+          <div className="mb-[18px]">
+            <label htmlFor="trade-quantity" className="block text-[12.5px] text-mu font-medium mb-2">Custom quantity</label>
+            <input
+              id="trade-quantity"
+              type="number"
+              min="1"
+              max={isBuy ? MAX_TRADE_QUANTITY : Math.min(held, MAX_TRADE_QUANTITY)}
+              step="1"
+              value={qty}
+              onChange={(e) => setQty(e.target.value === "" ? 0 : Number(e.target.value))}
+              className="h-[46px] w-full rounded-xl border border-bd2 bg-sf px-3.5 font-mono text-[16px] text-tx outline-none focus:border-pr"
+            />
+            {invalidQuantity ? (
+              <div className="mt-1.5 text-[12px] text-no">Enter a whole number from 1 to {MAX_TRADE_QUANTITY.toLocaleString()}.</div>
+            ) : overHeld ? (
+              <div className="mt-1.5 text-[12px] text-no">You can sell at most {fmt(held)} shares.</div>
+            ) : null}
           </div>
           <div className="flex flex-col gap-2.5 px-4 py-3.5 rounded-xl bg-sf2 text-[14px]">
             <div className="flex justify-between"><span className="text-mu">Action</span><span className={`font-semibold ${isBuy ? "text-yes" : "text-amt"}`}>{action}</span></div>
