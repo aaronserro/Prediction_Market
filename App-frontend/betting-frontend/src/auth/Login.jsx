@@ -32,7 +32,7 @@ export default function Login() {
   };
 
   return (
-    <AuthShell title="Welcome back." subtitle="Sign in to your account to continue trading.">
+    <AuthShell split={false} title="Welcome back." subtitle="Sign in to your account to continue trading.">
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Username" htmlFor="login-username">
           <input

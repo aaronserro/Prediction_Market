@@ -10,11 +10,12 @@ const FACTS = [
   { icon: <span className="w-1.5 h-1.5 rounded-full bg-yes mx-[3px]" />, text: "Live markets on politics, sports, finance and more" },
 ];
 
-/** Split layout shared by Login and Signup. */
-export default function AuthShell({ title, subtitle, children }) {
+/** Layout shared by the auth pages: the form, beside a "Trade on what you know" panel on wide screens.
+    With split={false} there is no panel and the form sits alone in the middle of the page. */
+export default function AuthShell({ title, subtitle, children, split = true }) {
   return (
     <div className="min-h-screen flex bg-bg">
-      <aside className="pz-panel hidden lg:flex w-1/2 flex-col justify-between border-y-0 border-l-0 p-10">
+      {split && <aside className="pz-panel hidden lg:flex w-1/2 flex-col justify-between border-y-0 border-l-0 p-10">
         <Link to="/" className="flex items-center gap-[9px] text-tx w-fit">
           <Wordmark height={22} />
         </Link>
@@ -39,11 +40,11 @@ export default function AuthShell({ title, subtitle, children }) {
         </div>
 
         <p className="m-0 text-[12.5px] text-mu">© 2026 Pryzm. Pryzm uses virtual currency only.</p>
-      </aside>
+      </aside>}
 
       <main className="flex-1 flex flex-col">
         <div className="flex items-center justify-between px-6 h-[60px]">
-          <Link to="/" className="lg:invisible flex items-center gap-[9px] text-tx">
+          <Link to="/" className={`${split ? "lg:invisible " : ""}flex items-center gap-[9px] text-tx`}>
             <Wordmark height={20} />
           </Link>
           <ThemeToggle />

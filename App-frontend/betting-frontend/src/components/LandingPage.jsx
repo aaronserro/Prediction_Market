@@ -1,6 +1,6 @@
 // Landing page for signed-out visitors, rebuilt from public/storm/landing-reference.html.
 //
-// A glass PRYZM wordmark and a glass prism sit on a white stage that never scrolls;
+// A glass PRYZM wordmark and a glass prism sit on a dark stage that never scrolls;
 // the page's scroll position drives it. As you scroll, the prism projects text
 // boxes out on beams of light (white, teal for Yes, coral for No), and ends on the
 // waitlist.
@@ -81,10 +81,11 @@ const SCENES = [
 SCENES.forEach((s) => s.boxes.forEach((b, i) => { b.key = `${s.id}-${i}`; }));
 
 /* ---------- Styles ---------- */
-const INK = "#15153a", SOFT = "#54587a", YES = "#08838a", NO = "#d42a50";
+// The page is always dark (the night palette from index.css), whatever theme the app is set to.
+const INK = "#eeeefe", SOFT = "#a9abd3", YES = "#3fc9cf", NO = "#ff6f8c";
 const display = "[font-stretch:116%] font-[750] tracking-[-0.025em] leading-[1.05] [text-wrap:balance]";
-const focus = "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#08838a]";
-const button = `inline-flex items-center min-h-12 px-6 border-0 bg-[#15153a] text-white font-[650] no-underline cursor-pointer hover:bg-[#08838a] ${focus}`;
+const focus = "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#3fc9cf]";
+const button = `inline-flex items-center min-h-12 px-6 border-0 bg-[#eeeefe] text-[#0a0a1c] font-[650] no-underline cursor-pointer hover:bg-[#5fd9de] ${focus}`;
 
 /* ---------- Motion ---------- */
 // Each box rises into place out of a blur.
@@ -116,8 +117,8 @@ const TWO_COLS = "max-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
 
 // Frosted glass panel, with no border. It stays hidden until the engine says its beam has reached it.
 const panel =
-  "self-center max-[900px]:self-stretch flex-col bg-[linear-gradient(150deg,rgba(255,255,255,.86),rgba(244,243,255,.66))] " +
-  "shadow-[inset_0_-22px_34px_-26px_rgba(98,84,255,.35)] backdrop-blur-[14px] backdrop-saturate-[1.4] max-[900px]:text-base";
+  "self-center max-[900px]:self-stretch flex-col bg-[linear-gradient(150deg,rgba(26,26,60,.82),rgba(14,14,36,.66))] " +
+  "shadow-[inset_0_1px_0_rgba(255,255,255,.08),inset_0_-22px_34px_-26px_rgba(143,132,255,.55)] backdrop-blur-[14px] backdrop-saturate-[1.4] max-[900px]:text-base";
 
 /** A glass box that rises into place once open. Extra props (AnimatedBackground's hover handlers) pass through. */
 function Box({ box, open, pad = "p-[22px_24px_24px] max-[900px]:p-[15px_15px_17px]", className = "", children, ...rest }) {
@@ -162,7 +163,7 @@ function SceneContent({ box, open }) {
               <div key={bar.label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5">
                 <Type trigger={open} delay={0.1 + i * 0.25} speed={1.6}>{bar.label}</Type>
                 <Type as="b" trigger={open} delay={0.2 + i * 0.25} className={`${display} tabular-nums`}>{bar.value}</Type>
-                <i data-bar className="col-span-2 h-3.5 origin-left scale-x-0 bg-[linear-gradient(90deg,#6a5cff,#08838a)]" style={{ width: bar.width }} />
+                <i data-bar className="col-span-2 h-3.5 origin-left scale-x-0 bg-[linear-gradient(90deg,#8f84ff,#3fc9cf)]" style={{ width: bar.width }} />
               </div>
             ))}
           </div>
@@ -181,7 +182,7 @@ function Waitlist({ className = "" }) {
       <DialogTrigger className={`${button} ${className}`}>
         <Type>Join the waitlist</Type>
       </DialogTrigger>
-      <DialogContent className="w-full max-w-md bg-white p-6 text-left shadow-[0_30px_80px_-20px_rgba(21,21,58,.35)]" style={{ color: INK, fontFamily: "Archivo, system-ui, sans-serif" }}>
+      <DialogContent className="w-full max-w-md bg-[#12122b] p-6 text-left shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_30px_80px_-20px_rgba(0,0,0,.7)]" style={{ color: INK, fontFamily: "Archivo, system-ui, sans-serif" }}>
         <DialogHeader>
           <DialogTitle className={`m-0 pr-10 ${display} text-[28px]`}>
             <Type>Join the waitlist</Type>
@@ -207,7 +208,7 @@ function Waitlist({ className = "" }) {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="h-11 w-full border-0 bg-[#f1f1f7] px-3 text-base outline-none focus-visible:outline-none transition-[background-color,box-shadow] focus:bg-white focus:shadow-[0_0_0_4px_rgba(106,92,255,.18)]"
+            className="h-11 w-full border-0 bg-[#1a1a3c] px-3 text-base outline-none placeholder:text-[#9597c1] focus-visible:outline-none transition-[background-color,box-shadow] focus:bg-[#22224a] focus:shadow-[0_0_0_4px_rgba(143,132,255,.35)]"
             style={{ color: INK }}
             placeholder="Enter your email"
           />
@@ -225,7 +226,7 @@ function Waitlist({ className = "" }) {
     AnimatedBackground wraps each Box's children with the highlight and passes its hover handlers on. */
 function SceneCards({ scene, open }) {
   return (
-    <AnimatedBackground className="bg-[rgba(106,92,255,.08)]" transition={HOVER_T} enableHover>
+    <AnimatedBackground className="bg-[rgba(143,132,255,.12)]" transition={HOVER_T} enableHover>
       {scene.boxes.map((b) => (
         <Box key={b.key} data-id={b.key} box={b} open={open.has(b.key)}>
           <SceneContent box={b} open={open.has(b.key)} />
@@ -251,10 +252,10 @@ export default function LandingPage() {
         "[--mw:min(62vw,1000px,105vh)] [--mt:58px] [--mb:calc(var(--mt)_+_var(--mw)*.2115)] " +
         "max-[900px]:[--mw:min(90vw,60vh)] max-[900px]:[--mt:60px]"
       }
-      style={{ color: INK, fontFamily: "Archivo, system-ui, sans-serif", colorScheme: "light" }}
+      style={{ color: INK, fontFamily: "Archivo, system-ui, sans-serif", colorScheme: "dark", background: "#080a1e" }}
     >
       {/* The stage never scrolls; scroll position drives everything on it. */}
-      <div data-stage className="fixed inset-0 h-[100svh] overflow-hidden bg-white">
+      <div data-stage className="fixed inset-0 h-[100svh] overflow-hidden bg-[#080a1e]">
         <svg
           data-mark
           viewBox="40 40 1385 293"
@@ -268,9 +269,9 @@ export default function LandingPage() {
         >
           <defs>
             <linearGradient id="pryzm-hue" gradientUnits="userSpaceOnUse" x1="50" y1="60" x2="1414" y2="320">
-              <stop offset="0" stopColor="#2f7bff" />
-              <stop offset=".5" stopColor="#6a5cff" />
-              <stop offset="1" stopColor="#a63dff" />
+              <stop offset="0" stopColor="#5a9bff" />
+              <stop offset=".5" stopColor="#8f84ff" />
+              <stop offset="1" stopColor="#c07bff" />
             </linearGradient>
           </defs>
           <path d="M55 56H195C243 56 280 92 280 143S243 230 195 230H101V317H55V188H195A45 45 0 0 0 195 98H55Z" />

@@ -61,20 +61,22 @@ for (let i = 0; i < 60; i++)
 const WIDE = [[0, 0.86], [0.1, 0.95], [0.84, 0.95], [0.94, 0.535]];
 const TALL = [[0, 0.6], [0.1, 0.47], [0.84, 0.47], [0.94, 0.53]];
 
-const INK = { white: [0.38, 0.42, 1], yes: [0.03, 0.66, 0.69], no: [0.9, 0.2, 0.36] };
+const INK = { white: [0.62, 0.66, 1], yes: [0.25, 0.79, 0.81], no: [1, 0.44, 0.55] };
+// The stage colour behind everything (#080a1e); LandingPage.jsx uses the same for its fallback.
+const NIGHT = [0.031, 0.039, 0.118];
 const OPEN = 0.022; // scroll distance for a box's beam to reach it
 
 /* ---------- Shaders ---------- */
 const RECT = `attribute vec2 a;uniform vec4 r;varying vec2 q;void main(){q=a;gl_Position=vec4(r.xy+a*r.zw,0.,1.);}`;
 
-// The photo studio around the glass: white walls, dark cards that give glass its edges, two bright lamps.
+// The photo studio around the glass: a dark room, pale panels that give glass its edges, two bright lamps.
 const STUDIO = `
 float strip(float x,float c,float w){return smoothstep(w,w*.72,abs(x-c));}
 vec3 studio(vec3 d){
   float a=atan(d.x,-d.z);
-  vec3 c=mix(vec3(.74,.79,.95),vec3(1.02),smoothstep(-.7,.45,d.y));
+  vec3 c=mix(vec3(.03,.04,.11),vec3(.13,.14,.30),smoothstep(-.7,.45,d.y));
   float k=strip(a,1.12,.17)+strip(a,-1.42,.24)+strip(a,2.35,.30)+strip(a,-2.45,.16)+.8*strip(d.y,-.80,.12)+.7*strip(d.y,.70,.05);
-  c=mix(c,vec3(.13,.13,.46),clamp(k,0.,1.)*.66);
+  c=mix(c,vec3(.46,.48,.95),clamp(k,0.,1.)*.55);
   c*=mix(vec3(1.),vec3(.62,.74,1.08),.65*smoothstep(.15,.95,d.x));
   c*=mix(vec3(1.),vec3(.86,.66,1.08),.65*smoothstep(.15,.95,-d.x));
   c+=1.5*strip(a,-.78,.11)*smoothstep(-.35,.1,d.y)+1.1*strip(a,1.62,.10)*smoothstep(-.6,-.2,d.y);
@@ -134,7 +136,7 @@ const GLASS_FS = `uniform sampler2D bg;uniform vec2 res,c;uniform float s,on;uni
        }
        p+=d*5e-4;
      }
-     if(!gone)L+=T*(studio(d)*.6+vec3(.34,.36,.42));
+     if(!gone)L+=T*(studio(d)*.6+vec3(.05,.06,.12));
      sum+=band*film(L);
    }
    if(cover<.5)discard;
@@ -155,7 +157,8 @@ const WORD_FS = `varying vec2 q;uniform sampler2D bg,m;uniform vec2 res;uniform 
    float F=.04+.96*pow(1.-n.z,3.);
    vec3 r=studio(reflect(v,n)+vec3(.10*sin(t*.35),0.,0.));
    vec3 rim=.5+.5*cos(6.283*(vec3(.0,.33,.67)+.55*atan(g.y,g.x)/3.14+u.x*.8));
-   vec3 c=thru*mix(vec3(1.),hue,.13+.45*edge);
+   // On the dark stage the slab glows faintly in its own hue, so it doesn't vanish into the night.
+   vec3 c=thru*mix(vec3(1.),hue,.13+.45*edge)+hue*(.16+.22*edge);
    c=mix(c,hue*.55+rim*.45,.34*smoothstep(.25,.95,edge));
    c=mix(c,r,clamp(F*.85,0.,.8)*smoothstep(.05,.4,edge));
    float lamp=smoothstep(.72,.98,dot(n,normalize(vec3(-.55+look.x*.2,.62,.55))));
@@ -176,7 +179,7 @@ const DUST_VS = `attribute vec4 s;uniform float t,fall,px;varying float A;varyin
    float f=pow(abs(sin(t*(.6+s.w*1.7)+s.w*90.)),16.);
    float big=step(.9,s.w);
    A=(.50+.9*f)*z*smoothstep(0.,.06,y)*smoothstep(1.,.94,y);K=big*f;
-   T=mix(mix(vec3(.62,.68,.80),vec3(.36,.52,1.),step(.45,fract(s.w*13.))),vec3(.66,.42,1.),step(.75,fract(s.w*13.)));
+   T=mix(mix(vec3(.72,.78,.95),vec3(.46,.62,1.),step(.45,fract(s.w*13.))),vec3(.66,.42,1.),step(.75,fract(s.w*13.)));
    gl_Position=vec4(x*2.-1.,1.-y*2.,0.,1.);
    gl_PointSize=px*z*mix(3.4+3.*f,10.+20.*f,big);}`;
 const DUST_FS = `varying float A,K;varying vec3 T;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
@@ -397,7 +400,7 @@ export function startPrismLanding(root, { onOpen } = {}) {
     const e1 = ease(clamp(intro * 1.4)), e2 = ease(clamp(intro * 1.4 - 0.4)), Wd = canvas.width, Hd = canvas.height, sc = Wd / vw;
     gl.viewport(0, 0, Wd, Hd);
     // ---- pass 1: what is behind the glass
-    gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.fbo); gl.clearColor(...NIGHT, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(G.shadow.p); gl.uniform1f(G.shadow.u.on, e2);
     const sy = cy + unit * REACH[1] * 0.93;
     rect(G.shadow, cx - unit * 1.75, sy - unit * 0.34, cx + unit * 1.95, sy + unit * 0.42);
