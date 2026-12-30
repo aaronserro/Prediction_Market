@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
+import { AnimatedBackground } from "../components/motionComponents/AnimatedBackground.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { LeaderboardPodium } from "../components/LeaderboardCard.jsx";
-import { OutcomePill, Spinner } from "../components/ui.jsx";
-import { catLabel, fmt, fmtPzc, fmtShortDate, signedPct, signedPzc, toTime } from "../lib/format.js";
+import { MarketCard, OutcomePill, Spinner } from "../components/ui.jsx";
+import { fmt, fmtPzc, signedPct, signedPzc, toTime } from "../lib/format.js";
 import { fetchMarkets, getJSON, pageItems, summarize, useMarketData } from "../lib/markets.js";
 import { isOpenPosition, positionStats } from "../lib/positions.js";
 import { toRanking } from "../lib/rankImages.js";
@@ -151,34 +152,8 @@ function TopThree() {
 }
 
 /* ── open markets ───────────────────────────────────────────────────── */
-/** The line across the top is the chance itself, filled that far. */
-function Market({ market, prices }) {
-  const s = summarize(market, prices);
-  const top = s.binary ? { pct: s.yes, label: "Yes" } : { pct: s.rows[0]?.pct ?? null, label: s.rows[0]?.label };
-  return (
-    <Link to={`/markets/${market.id}`} className="group block text-tx">
-      <div aria-hidden="true" className="relative h-[3px] bg-bd">
-        <Bar
-          initial={{ scaleX: 0 }}
-          whileInView={{ scaleX: clampPct(top.pct ?? 0) / 100 }}
-          viewport={{ once: true }}
-          transition={{ duration: 1, delay: 0.25, ease: "easeOut" }}
-          className="pz-hue absolute inset-0 origin-left"
-        />
-      </div>
-      <div className="flex items-start justify-between gap-5 pt-3.5">
-        <div className="min-w-0">
-          <div className="text-[12.5px] text-mu">{catLabel(market.category)} · Closes {fmtShortDate(market.endDate)}</div>
-          <div className="mt-1.5 text-[16px] font-semibold leading-[1.35] tracking-[-0.01em] line-clamp-2 group-hover:text-pr transition-colors">{market.title}</div>
-        </div>
-        <div className="flex-none max-w-[110px] text-right">
-          <div className="font-mono text-[34px] font-semibold tracking-[-0.05em] leading-none"><AnimatedNumber quick>{top.pct ?? "—"}%</AnimatedNumber></div>
-          {top.label && <div className="mt-1 truncate text-[12.5px] text-mu">{top.label}</div>}
-        </div>
-      </div>
-    </Link>
-  );
-}
+// The panel that glides between cards; on a card it looks as it does on the Markets page.
+const GLIDE = { type: "spring", bounce: 0.2, duration: 0.6 };
 
 function OpenMarkets() {
   const [markets, setMarkets] = useState(null);
@@ -197,16 +172,23 @@ function OpenMarkets() {
       .sort((a, b) => closes(a) - closes(b))
       .slice(0, MAX_MARKETS);
   }, [markets]);
-  const { prices } = useMarketData(shown);
+  const { prices, trades } = useMarketData(shown, { trades: true });
 
   return (
     <>
       <Pop inView><SectionHead title="Open markets" to="/markets" link="All markets" /></Pop>
       {shown.length ? (
-        <div className="grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-          {shown.map((m, i) => (
-            <Pop key={m.id} inView delay={(i % 3) * 0.08} className="min-w-0"><Market market={m} prices={prices[m.id]} /></Pop>
-          ))}
+        // Pulled out by the cards' padding, so their text lines up with the heading.
+        <div className="-mx-4 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          <AnimatedBackground enableHover transition={GLIDE} className="pz-panel !border-pr">
+            {shown.map((m, i) => (
+              <div key={m.id} data-id={m.id} className="flex min-w-0 [&>:last-child]:min-w-0 [&>:last-child]:flex-1">
+                <Pop inView delay={(i % 3) * 0.08} className="flex h-full [&>*]:min-w-0 [&>*]:flex-1">
+                  <MarketCard variant="plain" market={m} summary={summarize(m, prices[m.id], trades[m.id])} />
+                </Pop>
+              </div>
+            ))}
+          </AnimatedBackground>
         </div>
       ) : markets ? (
         <p className="m-0 text-[14.5px] text-mu">No markets are open right now.</p>

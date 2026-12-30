@@ -218,6 +218,8 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
   };
   const tradeable = onTrade && !upcoming;
   const storm = variant === "storm";
+  // No panel of its own: an AnimatedBackground supplies it on hover.
+  const plain = variant === "plain";
   const open = (e) => {
     if (!onOpen || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -228,7 +230,7 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
   const hover = tradeable ? "hover:brightness-95 cursor-pointer" : "";
   const cardCls = storm
     ? "relative flex flex-col gap-3.5 p-4 bg-[linear-gradient(180deg,rgba(8,10,20,.78),rgba(7,8,16,.92))] border border-white/15 rounded-none shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_36px_-18px_rgba(0,0,0,.7)] text-tx backdrop-blur-md transition-[transform,border-color,box-shadow] hover:border-white/30 hover:-translate-y-0.5"
-    : "pz-panel flex flex-col gap-3.5 p-4 text-tx hover:border-pr transition-colors";
+    : `flex flex-col gap-3.5 p-4 text-tx ${plain ? "border border-transparent" : "pz-panel hover:border-pr transition-colors"}`;
   const yesBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${big} bg-yess text-yes ${hover}`;
   const noBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--no)_20%,transparent)] text-no border border-[color-mix(in_oklab,var(--no)_40%,transparent)] ${hover}` : `${big} bg-nos text-no ${hover}`;
   const yesSmallCls = storm ? `${small} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${small} bg-yess text-yes ${hover}`;
