@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ChartCandlestick, ChartPie, LayoutDashboard, Moon, Sun, Trophy, Wallet } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
@@ -7,6 +8,8 @@ import { AUTH_PAGES, useSideNav } from "../lib/useSideNav.js";
 import { Coin } from "./ui.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import Wordmark from "./Wordmark.jsx";
+import { useTheme } from "../lib/theme.jsx";
+import { Dock, DockIcon, DockItem, DockLabel } from "./motionComponents/Dock.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
 import { tabSpring } from "./motionComponents/transitions.js";
 
@@ -59,101 +62,135 @@ function SearchBox() {
   );
 }
 
-/** The account button and its menu. `side` is the side nav's version: full width, with the name, opening upwards. */
-function UserMenu({ user, isAdmin, onLogout, side = false }) {
+/** Open state for a menu that closes on an outside click or Escape. `ref` goes around the button and the menu. */
+function useMenu() {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
-  const item = "block w-full text-left px-3 py-2 text-[14px] text-tx2 hover:bg-sf2 hover:text-tx";
+  return { open, setOpen, ref };
+}
 
+function AccountMenu({ user, isAdmin, onLogout, onClose, className }) {
+  const item = "block w-full text-left px-3 py-2 text-[14px] text-tx2 hover:bg-sf2 hover:text-tx";
   return (
-    <div className={`relative ${side ? "flex-1 min-w-0" : ""}`} ref={ref}>
-      <button
-        onClick={() => setOpen((v) => !v)}
-        aria-label="Account menu"
-        className={`flex items-center h-9 bg-transparent border-0 cursor-pointer ${side ? "w-full gap-2.5 px-1.5 hover:bg-sf2" : "gap-1.5 pl-1.5 pr-1"}`}
-      >
-        <span className="flex-none w-[30px] h-[30px] rounded-full bg-prs text-prt flex items-center justify-center text-[13px] font-[650]">
-          {user.username.charAt(0).toUpperCase()}
-        </span>
-        {side && <span className="flex-1 min-w-0 truncate text-left text-[14px] font-medium text-tx">{user.username}</span>}
-        <span className={`hidden sm:block flex-none w-1.5 h-1.5 border-r-[1.5px] border-b-[1.5px] border-mu ${side ? "-rotate-[135deg] translate-y-0.5" : "rotate-45 -translate-y-0.5"}`} />
+    <div className={`absolute w-48 py-1 bg-sf border border-bd rounded-xl shadow-lift z-50 ${className}`}>
+      <div className="px-3 py-2 text-[13px] text-mu truncate">{user.username}</div>
+      <div className="border-t border-bd my-1" />
+      <Link to="/wallet" className={item} onClick={onClose}>Wallet</Link>
+      <Link to="/settings" className={item} onClick={onClose}>Settings</Link>
+      {isAdmin && <Link to="/admin" className={item} onClick={onClose}>Admin</Link>}
+      <div className="border-t border-bd my-1" />
+      <button onClick={() => { onClose(); onLogout(); }} className={`${item} bg-transparent border-0 cursor-pointer text-no hover:text-no`}>
+        Sign out
       </button>
-      {open && (
-        <div className={`absolute w-48 ${side ? "left-0 bottom-full mb-1.5" : "right-0 mt-1.5"} py-1 bg-sf border border-bd rounded-xl shadow-lift z-50`}>
-          <div className="px-3 py-2 text-[13px] text-mu truncate">{user.username}</div>
-          <div className="border-t border-bd my-1" />
-          <Link to="/wallet" className={item} onClick={() => setOpen(false)}>Wallet</Link>
-          <Link to="/settings" className={item} onClick={() => setOpen(false)}>Settings</Link>
-          {isAdmin && <Link to="/admin" className={item} onClick={() => setOpen(false)}>Admin</Link>}
-          <div className="border-t border-bd my-1" />
-          <button onClick={() => { setOpen(false); onLogout(); }} className={`${item} bg-transparent border-0 cursor-pointer text-no hover:text-no`}>
-            Sign out
-          </button>
-        </div>
-      )}
     </div>
   );
 }
 
-/** Signed-in navigation on wide screens: a full-height bar on the left with the links stacked. */
+/** The top bar's account button and its menu. */
+function UserMenu({ user, isAdmin, onLogout }) {
+  const { open, setOpen, ref } = useMenu();
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Account menu"
+        aria-expanded={open}
+        className="flex items-center gap-1.5 pl-1.5 pr-1 h-9 bg-transparent border-0 cursor-pointer"
+      >
+        <span className="w-[30px] h-[30px] rounded-full bg-prs text-prt flex items-center justify-center text-[13px] font-[650]">
+          {user.username.charAt(0).toUpperCase()}
+        </span>
+        <span className="hidden sm:block w-1.5 h-1.5 border-r-[1.5px] border-b-[1.5px] border-mu rotate-45 -translate-y-0.5" />
+      </button>
+      {open && <AccountMenu user={user} isAdmin={isAdmin} onLogout={onLogout} onClose={() => setOpen(false)} className="right-0 mt-1.5" />}
+    </div>
+  );
+}
+
+const dockIcon = { className: "w-full h-full", strokeWidth: 1.75 };
+const DOCK_ICONS = {
+  "/dashboard": <LayoutDashboard {...dockIcon} />,
+  "/markets": <ChartCandlestick {...dockIcon} />,
+  "/portfolio": <ChartPie {...dockIcon} />,
+  "/leaderboard": <Trophy {...dockIcon} />,
+};
+// Fills its dock item, so the whole circle is clickable.
+const dockTarget = "absolute inset-0 flex items-center justify-center rounded-full border-0 bg-transparent p-0 cursor-pointer text-inherit";
+const dockItem = "bg-sf2 text-tx2 hover:text-tx";
+
+function DockNavLink({ to, hint, icon, on }) {
+  return (
+    <DockItem className={on ? "bg-pr text-bg" : dockItem}>
+      <Link to={to} aria-label={hint} aria-current={on ? "page" : undefined} className={dockTarget}>
+        <DockIcon>{icon}</DockIcon>
+      </Link>
+      <DockLabel>{hint}</DockLabel>
+    </DockItem>
+  );
+}
+
+function DockAccount({ user, isAdmin, onLogout }) {
+  const { open, setOpen, ref } = useMenu();
+  return (
+    <DockItem className="bg-prs text-prt">
+      <div ref={ref}>
+        <button onClick={() => setOpen((v) => !v)} aria-label="Account menu" aria-expanded={open} className={dockTarget}>
+          <DockIcon className="[container-type:size]">
+            <span className="text-[80cqh] leading-none font-[650]">{user.username.charAt(0).toUpperCase()}</span>
+          </DockIcon>
+        </button>
+        {open && <AccountMenu user={user} isAdmin={isAdmin} onLogout={onLogout} onClose={() => setOpen(false)} className="left-full bottom-0 ml-3" />}
+      </div>
+      {!open && <DockLabel>{user.username}</DockLabel>}
+    </DockItem>
+  );
+}
+
+/** Signed-in navigation on wide screens: an Apple-style dock down the left side, whose icons grow under the pointer. */
 function SideNav({ user, isAdmin, balance, onLogout }) {
   const { pathname } = useLocation();
+  const { theme, toggle } = useTheme();
+  const themeLabel = theme === "dark" ? "Light theme" : "Dark theme";
+  const ThemeIcon = theme === "dark" ? Sun : Moon;
   return (
-    <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-[232px] flex-col gap-5 px-4 py-5 overflow-y-auto border-r border-bd bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md">
-      <Link to="/dashboard" aria-label="Pryzm home" className="flex items-center gap-2.5 px-1 text-tx">
-        <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block" />
-        <Wordmark height={19} title="Pryzm" />
+    <aside className="hidden lg:flex pointer-events-none fixed inset-y-0 left-3 z-40 flex-col justify-center">
+      <Link to="/dashboard" aria-label="Pryzm home" className="pointer-events-auto absolute top-5 left-3 [@media(max-height:639px)]:hidden">
+        <img src="/pryzm-logo-icon.png" alt="" className="w-10 h-10 block" />
       </Link>
-
-      <div className="flex"><SearchBox /></div>
-
-      <nav aria-label="Main" className="flex flex-col gap-1">
-        <AnimatedBackground
-          defaultValue={LINKS.find(({ to }) => isActive(pathname, to))?.to}
-          className="bg-prs"
-          transition={tabSpring}
-          enableHover
-        >
-          {LINKS.map(({ to, label }) => {
-            const on = isActive(pathname, to);
-            return (
-              <Link
-                key={to}
-                to={to}
-                data-id={to}
-                aria-current={on ? "page" : undefined}
-                className={`flex items-center h-11 px-3 text-[15px] transition-colors duration-300 ${
-                  on ? "text-tx font-semibold" : "text-mu font-medium"
-                } data-[checked=true]:text-prt`}
-              >
-                {label}
-              </Link>
-            );
-          })}
-        </AnimatedBackground>
-      </nav>
-
-      <div className="mt-auto flex flex-col gap-2">
-        <Link to="/wallet" className="flex items-center justify-between h-10 px-3 border border-bd text-tx hover:bg-sf2">
-          <span className="flex items-center gap-2 text-[13px] text-mu"><Coin />Balance</span>
-          <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]">{balance === null ? "—" : fmtPzc(balance)}</span>
-        </Link>
-        <Link to="/wallet" className="flex items-center justify-center h-10 bg-act hover:bg-acth text-onact text-[14px] font-semibold">
-          Add funds
-        </Link>
-        <div className="flex items-center gap-2 pt-3 mt-1 border-t border-bd">
-          <UserMenu side user={user} isAdmin={isAdmin} onLogout={onLogout} />
-          <ThemeToggle />
-        </div>
-      </div>
+      <Dock className="pointer-events-auto border border-bd bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md">
+        <nav aria-label="Main" className="contents">
+          {LINKS.map(({ to, label }) => (
+            <DockNavLink key={to} to={to} hint={label} icon={DOCK_ICONS[to]} on={isActive(pathname, to)} />
+          ))}
+          <div className="w-11 border-t border-bd" />
+          <DockNavLink
+            to="/wallet"
+            hint={balance === null ? "Wallet · Add funds" : `Wallet · ${fmtPzc(balance)} PZC · Add funds`}
+            icon={<Wallet {...dockIcon} />}
+            on={isActive(pathname, "/wallet")}
+          />
+        </nav>
+        <DockItem className={dockItem}>
+          <button onClick={toggle} aria-label={themeLabel} className={dockTarget}>
+            <DockIcon><ThemeIcon {...dockIcon} /></DockIcon>
+          </button>
+          <DockLabel>{themeLabel}</DockLabel>
+        </DockItem>
+        <DockAccount user={user} isAdmin={isAdmin} onLogout={onLogout} />
+      </Dock>
     </aside>
   );
 }

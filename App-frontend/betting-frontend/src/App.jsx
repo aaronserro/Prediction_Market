@@ -43,9 +43,9 @@ function HomeRoute() {
 
   return <LandingPage />;
 }
-/** Holds the pages, moved over to make room for the side nav when it shows. */
+/** Holds the pages, moved over to make room for the dock when it shows. */
 function Content({ children }) {
-  return <div className={useSideNav() ? 'lg:pl-[232px]' : undefined}>{children}</div>;
+  return <div className={useSideNav() ? 'lg:pl-[76px]' : undefined}>{children}</div>;
 }
 
 export default function App() {
