@@ -19,7 +19,7 @@ function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const { c } = useStore();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flexDirection: "row", paddingTop: 7, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: c.sf, borderTopWidth: 1, borderTopColor: c.bd }}>
+    <View style={{ flexDirection: "row", paddingTop: 7, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.bd }}>
       {state.routes.map((route, i) => {
         const on = state.index === i;
         const [label, icon] = TABS[route.name] ?? [route.name, "ellipse"];

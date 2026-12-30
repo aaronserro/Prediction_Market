@@ -129,6 +129,19 @@ export type PositionResponse = {
   realizedPnlCents: number;
 };
 
+export type PositionSummaryResponse = {
+  walletBalanceCents: number;
+  openCostBasisCents: number;
+  openPositionValueCents: number;
+  unrealizedPnlCents: number;
+  realizedPnlCents: number;
+  totalPnlCents: number;
+  netWorthCents: number;
+};
+
+/** The summary covers every position, not just the ones on this page. */
+export type PositionPageResponse = ApiPage<PositionResponse> & { summary: PositionSummaryResponse };
+
 export type WalletResponse = {
   walletId: number;
   balanceCents: number;

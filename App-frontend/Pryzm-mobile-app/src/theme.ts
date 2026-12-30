@@ -20,7 +20,7 @@ export const palettes: Record<ThemeName, Palette> = {
     shadow: true,
   },
   dark: {
-    bg: "#0b0a10", sf: "#13121a", sf2: "#1c1a25", bd: "#26232f", bd2: "#36323f",
+    bg: "#000000", sf: "#13121a", sf2: "#1c1a25", bd: "#26232f", bd2: "#36323f",
     tx: "#f3f2f7", tx2: "#c6c3d1", mu: "#918da1",
     pr: "#8b5cf6", prh: "#a07cf8", prs: "#231b3b", prt: "#bba6fb",
     am: "#fbbf24", ams: "#2a2112", amt: "#fbbf24",

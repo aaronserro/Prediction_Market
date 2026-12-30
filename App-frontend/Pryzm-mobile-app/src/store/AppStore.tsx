@@ -1,5 +1,4 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useColorScheme } from "react-native";
 import { FIXTURE_DATA_ENABLED } from "../constants/config";
 import {
   CATEGORIES, COMMENTS, dstr, FundRequest, INIT_POS, INIT_REQS, initialPrices, isBin, Market, MarketComment,
@@ -31,6 +30,7 @@ import type {
   NewsArticle,
   PageLoadState,
   PositionResponse,
+  PositionSummaryResponse,
   RankResponse,
   TradeRequest,
   TradeResponse,
@@ -59,6 +59,8 @@ export type MarketQueryKey = "all" | `status:${MarketStatus}` | `category:${Mark
 type MarketQueryState = PageState & {
   items: MarketResponse[];
 };
+
+const TRADE_FEED_MAX_AGE_MS = 60_000;
 
 const EMPTY_PAGE: PageState = {
   page: 0,
@@ -91,9 +93,8 @@ const ACTIVE_LEADERBOARD_USERS = FIXTURE_DATA_ENABLED ? USERS : [];
 const ACTIVE_FUNDING_REASONS = FIXTURE_DATA_ENABLED ? REASONS : [];
 
 function useStoreValue() {
-  const system = useColorScheme();
   const [themeOverride, setTheme] = useState<ThemeName | null>(null);
-  const theme: ThemeName = themeOverride ?? (system === "dark" ? "dark" : "light");
+  const theme: ThemeName = themeOverride ?? "dark";
   const c: Palette = palettes[theme];
 
   const fixtureDataEnabled = FIXTURE_DATA_ENABLED;
@@ -133,6 +134,7 @@ function useStoreValue() {
   const [apiMarkets, setApiMarkets] = useState<MarketResponse[]>([]);
   const [apiPrices, setApiPrices] = useState<MarketPriceMap>({});
   const [apiPositions, setApiPositions] = useState<PositionResponse[]>([]);
+  const [positionsSummary, setPositionsSummary] = useState<PositionSummaryResponse | null>(null);
   const [wallet, setWallet] = useState<WalletResponse | null>(null);
   const [apiTransactions, setApiTransactions] = useState<TransactionResponse[]>([]);
   const [fundRequests, setFundRequests] = useState<FundRequestResponse[]>([]);
@@ -152,6 +154,7 @@ function useStoreValue() {
   const [userAwardsPage, setUserAwardsPage] = useState<PageState>(EMPTY_PAGE);
   const [tradePages, setTradePages] = useState<Record<string, PageState>>({});
   const [newsStates, setNewsStates] = useState<Partial<Record<MarketCategory, PageLoadState>>>({});
+  const [tradeFeedState, setTradeFeedState] = useState<PageLoadState>("idle");
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const storeSession = useCallback((next: MeResponse | null) => {
@@ -245,6 +248,7 @@ function useStoreValue() {
       ]);
       setWallet(walletResult);
       setApiPositions(positionsResult.items);
+      setPositionsSummary(positionsResult.summary);
       setApiTransactions(transactionsResult.items);
       setFundRequests(requestsResult.items);
       setPositionsPage({ page: positionsResult.page, size: positionsResult.size, totalElements: positionsResult.totalElements, hasNext: positionsResult.hasNext, state: "ready", error: null });
@@ -360,7 +364,7 @@ function useStoreValue() {
   }, []);
 
   const loadAllMarkets = useCallback(
-    (page = 0) => loadMarketPage("all", page, () => marketService.list({ page, size: 20 })),
+    (page = 0) => loadMarketPage("all", page, () => marketService.list({ page, size: 100 })),
     [loadMarketPage],
   );
 
@@ -393,9 +397,12 @@ function useStoreValue() {
     return market;
   }, []);
 
-  const loadMarketPrices = useCallback(async (market: MarketResponse): Promise<void> => {
-    const missing = market.outcomes.filter((outcome) => apiPrices[market.id]?.[outcome.id] === undefined);
+  const pricesInFlight = useRef(new Set<string>());
+  const loadMarketPrices = useCallback(async (market: MarketResponse, outcomes = market.outcomes): Promise<void> => {
+    const missing = outcomes.filter((outcome) =>
+      apiPrices[market.id]?.[outcome.id] === undefined && !pricesInFlight.current.has(outcome.id));
     if (missing.length === 0) return;
+    missing.forEach((outcome) => pricesInFlight.current.add(outcome.id));
 
     setMarketPriceStates((current) => ({ ...current, [market.id]: { state: "loading", error: null } }));
     const loaded: Record<string, number> = {};
@@ -417,6 +424,8 @@ function useStoreValue() {
       const message = apiErrorMessage(error);
       setMarketPriceStates((current) => ({ ...current, [market.id]: { state: "error", error: message } }));
       throw error;
+    } finally {
+      missing.forEach((outcome) => pricesInFlight.current.delete(outcome.id));
     }
   }, [apiPrices]);
 
@@ -439,7 +448,7 @@ function useStoreValue() {
       [marketId]: { ...(current[marketId] ?? EMPTY_PAGE), state: "loading", error: null },
     }));
     try {
-      const result = await tradeService.byMarket(marketId, page, 20);
+      const result = await tradeService.byMarket(marketId, page, 100);
       setTradesByMarket((current) => ({
         ...current,
         [marketId]: mergePage(current[marketId] ?? [], result),
@@ -458,6 +467,51 @@ function useStoreValue() {
       throw error;
     }
   }, []);
+
+  /**
+   * Loads every market and its newest trades. Trades are only served per market,
+   * so both the all-markets history and the trending order are built from these.
+   * Reuses a recent load unless forced; markets that failed are always retried.
+   */
+  const tradeFeed = useRef<{ run: Promise<void> | null; at: number; loaded: Set<string> }>({ run: null, at: 0, loaded: new Set() });
+  const loadTradeFeed = useCallback((force = false): Promise<void> => {
+    const feedRef = tradeFeed.current;
+    if (feedRef.run) return feedRef.run;
+    if (force || Date.now() - feedRef.at > TRADE_FEED_MAX_AGE_MS) feedRef.loaded = new Set();
+
+    const load = async () => {
+      setTradeFeedState("loading");
+      let failed = false;
+      try {
+        const found: MarketResponse[] = [];
+        for (let page = 0; ; page += 1) {
+          const items = await loadAllMarkets(page);
+          found.push(...items);
+          if (items.length < 100) break;
+        }
+        const queue = found.filter((market) => market.status !== "UPCOMING" && !feedRef.loaded.has(market.id));
+        const worker = async () => {
+          for (let market = queue.shift(); market; market = queue.shift()) {
+            try {
+              await loadMarketTrades(market.id, 0);
+              feedRef.loaded.add(market.id);
+            } catch (error) {
+              failed = true;
+              // Signed out or over the request limit: the rest would fail too.
+              if (error instanceof ApiError && (error.status === 401 || error.status === 429)) queue.length = 0;
+            }
+          }
+        };
+        await Promise.all(Array.from({ length: 6 }, worker));
+        feedRef.at = Date.now();
+      } catch {
+        failed = true;
+      }
+      setTradeFeedState(failed ? "error" : "ready");
+    };
+    feedRef.run = load().finally(() => { feedRef.run = null; });
+    return feedRef.run;
+  }, [loadAllMarkets, loadMarketTrades]);
 
   const loadNews = useCallback(async (category: MarketCategory): Promise<NewsArticle[]> => {
     setNewsStates((current) => ({ ...current, [category]: "loading" }));
@@ -571,6 +625,10 @@ function useStoreValue() {
       setApiMarkets([]);
       setApiPrices({});
       setApiPositions([]);
+      setPositionsSummary(null);
+      setTradeFeedState("idle");
+      tradeFeed.current.loaded = new Set();
+      tradeFeed.current.at = 0;
       setWallet(null);
       setApiTransactions([]);
       setFundRequests([]);
@@ -600,13 +658,13 @@ function useStoreValue() {
     tourNotify, setTourNotify, interests, setInterests, myComments, setMyComments, sheet, setSheet, toast, flash,
     openSheet, toggleWatch, confirmTrade, submitRequest, signOut,
     session, sessionState, restoreSession, refreshAccountData,
-    apiMarkets, apiPrices, apiPositions, wallet, apiTransactions, fundRequests,
+    apiMarkets, apiPrices, apiPositions, positionsSummary, wallet, apiTransactions, fundRequests,
     myRank, rankState, leaderboardEntries, leaderboardPage, userAwards, userAwardsPage,
     marketQueries, marketPriceStates,
     tradesByMarket, newsByCategory, marketsPage, positionsPage, transactionsPage,
     fundRequestsPage, tradePages, newsStates, loadError,
     loadAllMarkets, loadMarketsByStatus, loadMarketsByCategory, loadNextMarketQuery, loadMarket,
-    loadMarketPrices, loadQuote, loadMarketTrades, loadNews,
+    loadMarketPrices, loadQuote, loadMarketTrades, tradeFeedState, loadTradeFeed, loadNews,
     loadNextPositions, loadNextTransactions, loadNextFundRequests,
     loadMyRank, loadLeaderboard, loadNextLeaderboard, loadUserAwards, loadNextUserAwards,
     submitTrade, submitWithdrawal, submitTransfer, submitFundRequest,

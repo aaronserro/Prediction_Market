@@ -17,7 +17,7 @@ import { Txt } from "./ui";
 
 // The original's colours. The screen is always dark, whatever the app theme.
 export const SIGN_IN = {
-  bg: "#121212",
+  bg: palettes.dark.bg,
   text: "#ffffff",
   muted: "#9ca3af",       // gray-400
   placeholder: "#d1d5db", // gray-300
