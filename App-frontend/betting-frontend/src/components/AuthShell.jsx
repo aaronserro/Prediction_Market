@@ -14,7 +14,7 @@ const FACTS = [
     With split={false} there is no panel and the form sits alone in the middle of the page. */
 export default function AuthShell({ title, subtitle, children, split = true }) {
   return (
-    <div className="min-h-screen flex bg-bg">
+    <div className="min-h-screen flex">
       {split && <aside className="pz-panel hidden lg:flex w-1/2 flex-col justify-between border-y-0 border-l-0 p-10">
         <Link to="/" className="flex items-center gap-[9px] text-tx w-fit">
           <Wordmark height={22} />

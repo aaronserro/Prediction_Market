@@ -9,6 +9,7 @@ import Dashboard from './dashboard/Dashboard.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AdminRoute, GuestRoute } from './components/ProtectedRoute.jsx';
 import Navbar from './components/Navbar.jsx';
+import StarryBackground from './components/StarryBackground.jsx';
 import MobileSplash from './components/MobileSplash.jsx';
 import Settings from './dashboard/Settings.jsx';
 import Wallet from './dashboard/Wallet.jsx';
@@ -47,6 +48,7 @@ export default function App() {
     <AuthProvider>
     <WalletProvider>
       <div style={{ minHeight: '100vh', width: '100%' }}>
+        <StarryBackground />
         <MobileSplash />
         <Navbar />
         <Routes>

@@ -5,7 +5,7 @@
 /* ── Pryzm design tokens ─────────────────────────────────────────────
    Modelled on the landing page: ink text on white, teal for Yes, crimson for No,
    the wordmark's blue-to-violet as the accent, frosted glass panels with square
-   corners, and glitter in the background. Dark mode is the same scene at night. */
+   corners, and a starry background. Dark mode is the same scene at night. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
@@ -36,9 +36,14 @@
   --sh: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 -22px 34px -26px rgba(98,84,255,.30);
   --sh-lift: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 -22px 34px -26px rgba(98,84,255,.35), 0 18px 40px -24px rgba(40,30,120,.25);
   --sh-seg: 0 1px 0 rgba(84,80,190,.18);
-  --glitter-a: rgba(106,92,255,.38);
-  --glitter-b: rgba(47,123,255,.30);
-  --glitter-c: rgba(166,61,255,.28);
+  --star-a: #6a5cff;       /* the starfield, dark enough to show on white */
+  --star-b: #2f7bff;
+  --star-c: #a63dff;
+  --star-violet: #6a5cff;  /* shooting stars and their trails */
+  --star-teal: #07767c;
+  --star-purple: #a63dff;
+  --star-blue: #2f7bff;
+  --star-aqua: #0b8f96;
   --wordmark-a: #2f7bff;
   --wordmark-b: #6a5cff;
   --wordmark-c: #a63dff;
@@ -48,7 +53,7 @@
 :root[data-theme="dark"],
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0a1c;
+  --bg: #080a1e;      /* the landing page's night sky */
   --sf: #12122b;
   --sf2: #1a1a3c;
   --bd: #26264f;
@@ -75,9 +80,14 @@
   --sh: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -22px 34px -26px rgba(120,100,255,.40);
   --sh-lift: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -22px 34px -26px rgba(120,100,255,.45), 0 24px 48px -28px rgba(0,0,0,.8);
   --sh-seg: 0 1px 0 rgba(0,0,0,.4);
-  --glitter-a: rgba(190,185,255,.55);
-  --glitter-b: rgba(120,170,255,.45);
-  --glitter-c: rgba(200,140,255,.40);
+  --star-a: #eee;
+  --star-b: #fff;
+  --star-c: #ddd;
+  --star-violet: #8f84ff;
+  --star-teal: #3fc9cf;
+  --star-purple: #c07bff;
+  --star-blue: #5a9bff;
+  --star-aqua: #5fd9de;
   --wordmark-a: #5b9bff;
   --wordmark-b: #8f84ff;
   --wordmark-c: #c07bff;
@@ -89,17 +99,6 @@ body {
   min-height: 100vh;
   overflow-y: auto;
   background-color: var(--bg);
-  /* Glitter, as on the landing page: three tiles of different sizes so no grid shows. */
-  background-image:
-    radial-gradient(1.3px 1.3px at 22px 34px, var(--glitter-a), transparent 100%),
-    radial-gradient(1px 1px at 131px 92px, var(--glitter-b), transparent 100%),
-    radial-gradient(1.6px 1.6px at 203px 171px, var(--glitter-c), transparent 100%),
-    radial-gradient(1px 1px at 61px 212px, var(--glitter-b), transparent 100%),
-    radial-gradient(1.2px 1.2px at 290px 40px, var(--glitter-a), transparent 100%),
-    radial-gradient(1px 1px at 330px 260px, var(--glitter-c), transparent 100%),
-    radial-gradient(1.4px 1.4px at 90px 330px, var(--glitter-a), transparent 100%);
-  background-size: 240px 240px, 240px 240px, 240px 240px, 330px 330px, 330px 330px, 410px 410px, 410px 410px;
-  background-attachment: fixed;
   color: var(--tx);
   font-family: 'Archivo', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -154,15 +153,15 @@ button, input, select, textarea { font-family: inherit; }
   animation: mc-pulse 1.8s ease-out infinite;
 }
 
-/* Twinkling starfield behind the landing page's shooting stars (from the 21st.dev shooting-stars demo). */
+/* Twinkling starfield behind the shooting stars, on every page (from the 21st.dev shooting-stars demo). */
 .pz-stars {
   background-image:
-    radial-gradient(2px 2px at 20px 30px, #eee, rgba(0,0,0,0)),
-    radial-gradient(2px 2px at 40px 70px, #fff, rgba(0,0,0,0)),
-    radial-gradient(2px 2px at 50px 160px, #ddd, rgba(0,0,0,0)),
-    radial-gradient(2px 2px at 90px 40px, #fff, rgba(0,0,0,0)),
-    radial-gradient(2px 2px at 130px 80px, #fff, rgba(0,0,0,0)),
-    radial-gradient(2px 2px at 160px 120px, #ddd, rgba(0,0,0,0));
+    radial-gradient(2px 2px at 20px 30px, var(--star-a), rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 40px 70px, var(--star-b), rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 50px 160px, var(--star-c), rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 90px 40px, var(--star-b), rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 130px 80px, var(--star-b), rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 160px 120px, var(--star-c), rgba(0,0,0,0));
   background-repeat: repeat;
   background-size: 200px 200px;
   opacity: 0.5;

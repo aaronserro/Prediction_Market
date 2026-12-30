@@ -172,7 +172,8 @@ const LINE_FS = `varying vec2 q;varying vec4 k;varying float I;void main(){
    float core=exp(-d*d/(k.a*k.a)),halo=pow(max(0.,1.-d),3.)*.28;
    float al=clamp((core*.75+halo)*cap*I,0.,1.);gl_FragColor=vec4(k.rgb*al,al);}`;
 
-const DUST_VS = `attribute vec4 s;uniform float t,fall,px;varying float A;varying float K;varying vec3 T;
+// The stars. Exported for starEngine.js, which draws them behind the other pages.
+export const DUST_VS = `attribute vec4 s;uniform float t,fall,px;varying float A;varying float K;varying vec3 T;
  void main(){
    float z=mix(.35,1.,s.z*s.z),y=fract(s.y+fall*z+s.w*7.);
    float x=fract(s.x+.018*sin(t*.5*z+s.w*40.));
@@ -182,10 +183,11 @@ const DUST_VS = `attribute vec4 s;uniform float t,fall,px;varying float A;varyin
    T=mix(mix(vec3(.72,.78,.95),vec3(.46,.62,1.),step(.45,fract(s.w*13.))),vec3(.66,.42,1.),step(.75,fract(s.w*13.)));
    gl_Position=vec4(x*2.-1.,1.-y*2.,0.,1.);
    gl_PointSize=px*z*mix(3.4+3.*f,10.+20.*f,big);}`;
-const DUST_FS = `varying float A,K;varying vec3 T;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
+// `day` (0 unless set) darkens them so they show on a light page.
+export const DUST_FS = `uniform float day;varying float A,K;varying vec3 T;void main(){vec2 p=gl_PointCoord*2.-1.;float r=length(p);
    float dotc=smoothstep(1.,.15,r)*(1.-K);
    float star=K*(exp(-r*r*26.)+.65*max(0.,1.-r)*(exp(-abs(p.x)*22.)+exp(-abs(p.y)*22.)));
-   float al=clamp(A*(dotc+star),0.,1.);gl_FragColor=vec4(mix(T,vec3(1.),K*exp(-r*r*60.)*.8)*al,al);}`;
+   float al=clamp(A*(dotc+star),0.,1.);vec3 c=mix(T,T*T*T,day);gl_FragColor=vec4(mix(c,vec3(1.),K*exp(-r*r*60.)*.8*(1.-day))*al,al);}`;
 
 // Soft shadow under the prism, with the split light that glass throws inside it.
 const SHADOW_FS = `varying vec2 q;uniform float on,t;void main(){
