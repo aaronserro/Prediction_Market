@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useTheme } from "../lib/theme.jsx";
 import { ChangePassword, EmailVerification } from "./AccountSecurity.jsx";
+import { AnimatedGroup } from "../components/motionComponents/AnimatedGroup.jsx";
 import { fmtDate } from "../lib/format.js";
 import { Page, PageHeader, Segmented, Toggle, btnDanger, btnSecondary, card, inputCls } from "../components/ui.jsx";
 
@@ -65,7 +66,8 @@ export default function Settings() {
   const [betConfirmation, setBetConfirmation] = useState(true);
 
   return (
-    <Page className="flex flex-col gap-5 !max-w-[880px]">
+    <Page className="!max-w-[880px]">
+      <AnimatedGroup preset="scale" className="flex flex-col gap-5">
       <PageHeader title="Settings" subtitle="Manage your account preferences and security settings" />
 
       <Section title="Profile">
@@ -125,6 +127,7 @@ export default function Settings() {
           <button className={btnDanger}>Delete</button>
         </Row>
       </Section>
+      </AnimatedGroup>
     </Page>
   );
 }

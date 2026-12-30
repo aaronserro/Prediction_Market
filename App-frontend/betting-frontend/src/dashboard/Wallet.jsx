@@ -5,6 +5,7 @@ import { request } from "../lib/api.js";
 import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
 import { fmtPzc, fmtDate, fmtDateTime } from "../lib/format.js";
 import { Coin, ErrorNote, Page, PageHeader, Segmented, card } from "../components/ui.jsx";
+import { Pop } from "../components/motionComponents/Pop.jsx";
 import { totals } from "../lib/positions.js";
 
 // Users enter PZC major units; the API stores integer cents.
@@ -195,21 +196,21 @@ export default function Wallet() {
 
   return (
     <Page className="flex flex-col gap-5">
-      <PageHeader title="Wallet" subtitle="Your PZC balance, fund requests and transaction history" />
+      <Pop><PageHeader title="Wallet" subtitle="Your PZC balance, fund requests and transaction history" /></Pop>
 
       {success && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 rounded-xl bg-yess text-yes text-[14px]">
+        <Pop className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 rounded-xl bg-yess text-yes text-[14px]">
           <span className="font-semibold">Request submitted.</span>
           <span className="text-tx2">You’ll receive an email when it’s processed.</span>
           <button onClick={() => setSuccess(false)} className="ml-auto border-0 bg-transparent text-mu text-[13px] cursor-pointer hover:text-tx">
             Dismiss
           </button>
-        </div>
+        </Pop>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="flex flex-wrap gap-4 items-stretch">
-        <div className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[22px]`}>
+        <Pop delay={0.1} className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[22px]`}>
           <div>
             <div className="text-[13px] text-mu mb-2">Available balance</div>
             <div className="flex items-center gap-3">
@@ -232,9 +233,9 @@ export default function Wallet() {
           <div className="mt-auto text-[12.5px] text-mu">
             {wallet?.updatedAt ? `Last updated ${fmtDateTime(wallet.updatedAt)} · ` : ""}1 winning share pays 1.00 PZC
           </div>
-        </div>
+        </Pop>
 
-        <div className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[18px]`}>
+        <Pop delay={0.2} className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[18px]`}>
           <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Request funds</h2>
           <div>
             <label className="block text-[13px] text-tx2 font-medium mb-[7px]" htmlFor="pz-amount">Amount</label>
@@ -288,11 +289,11 @@ export default function Wallet() {
             {submitting ? "Submitting…" : "Submit Request"}
           </button>
           <p className="m-0 text-[12.5px] text-mu">An admin will review your request. You'll be notified once it's processed.</p>
-        </div>
+        </Pop>
       </div>
 
       {latest && (
-        <div className={`${card} px-6 py-[22px]`}>
+        <Pop delay={0.3} className={`${card} px-6 py-[22px]`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 mb-[22px]">
             <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Latest request</h2>
             <span className="font-mono text-[14px] font-semibold">{fmtPzc(latest.amountCents)} PZC</span>
@@ -300,11 +301,11 @@ export default function Wallet() {
             <span className="ml-auto"><Pill status={latest.status} /></span>
           </div>
           <Stepper request={latest} />
-        </div>
+        </Pop>
       )}
 
       <div className="flex flex-wrap gap-4 items-start">
-        <section className={`${card} flex-[2_1_560px] min-w-0 overflow-hidden`}>
+        <Pop as="section" delay={0.35} className={`${card} flex-[2_1_560px] min-w-0 overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
             <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Transactions</h2>
             <Segmented options={TX_TABS} value={txTab} onChange={setTxTab} />
@@ -348,9 +349,9 @@ export default function Wallet() {
               )}
             </div>
           </div>
-        </section>
+        </Pop>
 
-        <section className={`${card} flex-[1_1_320px] min-w-0 overflow-hidden`}>
+        <Pop as="section" delay={0.45} className={`${card} flex-[1_1_320px] min-w-0 overflow-hidden`}>
           <div className="px-[22px] py-[18px] border-b border-bd">
             <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Request history</h2>
           </div>
@@ -370,7 +371,7 @@ export default function Wallet() {
           ) : (
             <div className="px-[22px] py-10 text-center text-[14px] text-mu">No fund requests yet</div>
           )}
-        </section>
+        </Pop>
       </div>
     </Page>
   );

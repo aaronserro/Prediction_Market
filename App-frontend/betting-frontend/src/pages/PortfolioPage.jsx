@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorNote, Page, PageHeader, Spinner, Tabs, card, tdCls, thCls } from "../components/ui.jsx";
+import { AnimatedGroup } from "../components/motionComponents/AnimatedGroup.jsx";
 import PositionsTable from "../components/PositionsTable.jsx";
 import { isOpenPosition } from "../lib/positions.js";
 import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
@@ -53,7 +54,8 @@ export default function PortfolioPage() {
   const empty = !loading && positions.length === 0;
 
   return (
-    <Page className="flex flex-col gap-5">
+    <Page>
+      <AnimatedGroup preset="scale" className="flex flex-col gap-5">
       <PageHeader title="Portfolio" subtitle="Track your active positions across markets" />
 
       <div className={`${card} overflow-hidden grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
@@ -63,7 +65,7 @@ export default function PortfolioPage() {
         <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(openPlPct, 2)} · Realized ${signedPzc(realized)}`} last>{signedPzc(totalPl)}</Cell>
       </div>
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error ? <ErrorNote>{error}</ErrorNote> : null}
 
       <section className={`${card} overflow-hidden`}>
         {loading ? (
@@ -129,6 +131,7 @@ export default function PortfolioPage() {
           </>
         )}
       </section>
+      </AnimatedGroup>
     </Page>
   );
 }

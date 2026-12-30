@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { ErrorNote, Page, PageHeader, Spinner, card } from "../components/ui.jsx";
+import { Pop } from "../components/motionComponents/Pop.jsx";
 import { fmt, signed } from "../lib/format.js";
 import { getJSON, pageItems } from "../lib/markets.js";
 import rankImages, { computeRank, formatRank } from "../lib/rankImages.js";
@@ -88,6 +89,7 @@ export default function Leaderboard() {
 
   return (
     <Page className="flex flex-col gap-7">
+      <Pop>
       <PageHeader
         title="Leaderboard"
         subtitle="Overall all-time rankings from signed log-score points earned in resolved markets."
@@ -97,30 +99,31 @@ export default function Leaderboard() {
           <div className="text-[12.5px] text-mu">ranked predictors</div>
         </div>
       </PageHeader>
+      </Pop>
 
       {error && entries.length === 0 ? (
-        <div className="flex flex-col gap-3">
+        <Pop className="flex flex-col gap-3">
           <ErrorNote>{error}</ErrorNote>
           <button onClick={() => loadPage(0, true)} className="self-start h-10 px-4 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold border-0 cursor-pointer">
             Retry
           </button>
-        </div>
+        </Pop>
       ) : null}
 
       {loading && entries.length === 0 ? <Spinner /> : null}
 
       {!loading && !error && entries.length === 0 ? (
-        <section className={`${card} px-6 py-16 text-center`}>
+        <Pop as="section" delay={0.1} className={`${card} px-6 py-16 text-center`}>
           <div className="text-[18px] font-semibold">No rankings yet</div>
           <p className="mt-2 text-[14px] text-mu">The leaderboard will populate after participating positions are settled.</p>
           <Link to="/markets" className="inline-flex mt-5 h-10 px-4 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold items-center">Browse markets</Link>
-        </section>
+        </Pop>
       ) : null}
 
       {entries.length > 0 ? (
         <>
           {currentEntry ? (
-            <section className="rounded-2xl border border-pr/30 bg-prs px-5 py-4 flex flex-wrap items-center gap-4">
+            <Pop as="section" delay={0.1} className="rounded-2xl border border-pr/30 bg-prs px-5 py-4 flex flex-wrap items-center gap-4">
               <Avatar name={currentEntry.username} />
               <div className="flex-1 min-w-[160px]">
                 <div className="text-[12.5px] text-prt">Your standing</div>
@@ -131,17 +134,17 @@ export default function Leaderboard() {
                 <div className={`font-mono text-[18px] font-semibold ${currentEntry.overallPoints < 0 ? "text-no" : "text-tx"}`}>{signed(currentEntry.overallPoints)}</div>
                 <div className="text-[12px] text-mu">points</div>
               </div>
-            </section>
+            </Pop>
           ) : null}
 
-          <section className={`${card} px-4 sm:px-8 pt-7 overflow-hidden`}>
+          <Pop as="section" delay={0.2} className={`${card} px-4 sm:px-8 pt-7 overflow-hidden`}>
             <div className="grid grid-cols-3 gap-2 sm:gap-5 items-end max-w-3xl mx-auto">
               {topThree.map((entry) => <PodiumEntry key={entry.userId} entry={entry} place={entry.position} />)}
             </div>
-          </section>
+          </Pop>
 
           {remaining.length > 0 ? (
-            <section className={`${card} overflow-hidden`}>
+            <Pop as="section" delay={0.3} className={`${card} overflow-hidden`}>
               <div className="hidden sm:grid grid-cols-[56px_minmax(180px,1fr)_130px_150px] gap-4 px-5 py-3 border-b border-bd text-[11.5px] font-semibold uppercase tracking-[0.06em] text-mu">
                 <span>Rank</span><span>Predictor</span><span>Markets</span><span className="text-right">Points</span>
               </div>
@@ -165,7 +168,7 @@ export default function Leaderboard() {
                   </div>
                 );
               })}
-            </section>
+            </Pop>
           ) : null}
 
           {error ? <ErrorNote>{error}</ErrorNote> : null}

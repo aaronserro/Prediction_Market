@@ -2,6 +2,8 @@
 import { Link } from "react-router-dom";
 import { catLabel, fmtShortDate, fmtVol } from "../lib/format.js";
 import { CHART_W as W, toPath } from "../lib/history.js";
+import { Children } from "react";
+import { Pop } from "./motionComponents/Pop.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
 import { tabSpring } from "./motionComponents/transitions.js";
 
@@ -287,8 +289,15 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
   );
 }
 
-export function MarketGrid({ children }) {
-  return <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))]">{children}</div>;
+/** Cards pop in one after another; the wait is capped so a long list doesn't trickle in. */
+export function MarketGrid({ children, delay = 0 }) {
+  return (
+    <div className="grid gap-3.5 grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))]">
+      {Children.map(children, (child, i) => (
+        <Pop key={child.key} delay={delay + Math.min(i, 8) * 0.05} className="min-w-0 flex [&>*]:flex-1">{child}</Pop>
+      ))}
+    </div>
+  );
 }
 
 /* ── forms, buttons, notices ────────────────────────────────────────── */

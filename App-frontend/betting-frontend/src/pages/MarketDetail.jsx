@@ -5,6 +5,7 @@ import { newIdempotencyKey, request } from "../lib/api.js";
 import { getJSON, isBinary, outcomeLabel, pageItems, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import { fixtureSource, useDataSource } from "../lib/dataSource.js";
 import SignupGate from "../components/SignupGate.jsx";
+import { Pop } from "../components/motionComponents/Pop.jsx";
 import MarketChart from "../components/MarketChart.jsx";
 import { buildHistory, toPath, xTicks } from "../lib/history.js";
 import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
@@ -545,7 +546,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
 
   // Rules, comments and activity: under the outcomes normally, in the side column when embedded.
   const infoTabs = (
-          <div className={`${card} overflow-hidden`}>
+          <Pop delay={0.4} className={`${card} overflow-hidden`}>
             <Tabs
               value={tab}
               onChange={setTab}
@@ -646,7 +647,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                 )}
               </div>
             )}
-          </div>
+          </Pop>
   );
 
   const ghostBtn = "h-9 px-3.5 rounded-none border border-bd bg-sf text-tx2 text-[13.5px] font-medium cursor-pointer hover:bg-sf2";
@@ -654,13 +655,13 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
 
   return (
     <Page className="!pt-6">
-      <div className="flex items-center gap-2 text-[13px] text-mu mb-[18px]">
+      <Pop className="flex items-center gap-2 text-[13px] text-mu mb-[18px]">
         <Link to="/markets" className="text-mu hover:text-tx">Markets</Link>
         <span>/</span>
         <span className="text-tx2">{catLabel(market.category)}</span>
-      </div>
+      </Pop>
 
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+      <Pop className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div className="flex-[1_1_520px] min-w-0">
           <h1 className="m-0 mb-3 text-[clamp(24px,3vw,30px)] font-[750] tracking-[-0.035em] leading-[1.2]">{market.title}</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-mu">
@@ -682,20 +683,22 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
           </button>
           <button onClick={share} className={ghostBtn}>{shared ? "Link copied" : "Share"}</button>
         </div>}
-      </div>
+      </Pop>
 
       <div className="flex flex-wrap gap-5 items-start">
         {/* ── left column ── */}
         <div className="flex-[2_1_620px] min-w-0 flex flex-col gap-4">
+          <Pop delay={0.1}>
           {embedded ? (
             <MarketChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange}
               sample={src.name === "fixtures"} drawKey={market.id} reduced={reduced} />
           ) : (
             <PriceChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange} />
           )}
+          </Pop>
 
           {outcomes.length > 0 ? (
-            <div className={`${card} overflow-hidden`}>
+            <Pop delay={0.3} className={`${card} overflow-hidden`}>
               <div className={`grid ${rowCols} gap-3.5 px-[22px] py-3 border-b border-bd bg-sf2 text-xs text-mu font-medium`}>
                 <span>Outcome</span><span className="text-right">Chance</span><span className="hidden sm:block" />
               </div>
@@ -768,9 +771,9 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                   </div>
                 );
               })}
-            </div>
+            </Pop>
           ) : (
-            <div className={`${card} p-10 text-center text-[14px] text-mu`}>This market has no outcomes configured yet.</div>
+            <Pop delay={0.3} className={`${card} p-10 text-center text-[14px] text-mu`}>This market has no outcomes configured yet.</Pop>
           )}
 
           {!embedded && infoTabs}
@@ -779,7 +782,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         {/* ── right column ── */}
         <aside className={`flex-[1_1_300px] min-w-0 flex flex-col gap-4 ${embedded ? "" : "sticky top-20"}`}>
           {selected && (
-            <div className="bg-sf border border-bd rounded-2xl shadow-trade p-5">
+            <Pop delay={0.2} className="bg-sf border border-bd rounded-2xl shadow-trade p-5">
               <div className="text-[13px] text-mu mb-1">Trade</div>
               <div className="flex items-center gap-[9px] text-[18px] font-[620] tracking-[-0.02em] mb-4 min-w-0">
                 <span className="w-2.5 h-2.5 rounded-none flex-none" style={{ background: selected.color }} />
@@ -852,7 +855,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                   </div>
                 )}
               </div>
-            </div>
+            </Pop>
           )}
 
           {toast && (
@@ -867,7 +870,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
           {embedded && infoTabs}
 
           {!embedded && related.length > 0 && (
-            <div className={`${card} overflow-hidden`}>
+            <Pop delay={0.4} className={`${card} overflow-hidden`}>
               <div className="px-[18px] py-3.5 text-[14px] font-semibold border-b border-bd">Related markets</div>
               {related.map((r) => {
                 const s = summarize(r, relatedPrices[r.id]);
@@ -883,7 +886,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                   </Link>
                 );
               })}
-            </div>
+            </Pop>
           )}
         </aside>
       </div>

@@ -5,6 +5,7 @@ import { CATEGORIES, isOpenListing, summarize, useMarketData, volumeOf } from ".
 import { useDataSource } from "../lib/dataSource.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import SignupGate from "../components/SignupGate.jsx";
+import { Pop } from "../components/motionComponents/Pop.jsx";
 import { catLabel } from "../lib/format.js";
 
 const CHIPS = [{ value: "ALL", label: "All" }, ...CATEGORIES.map((c) => ({ value: c, label: catLabel(c) }))];
@@ -54,7 +55,7 @@ export default function Markets() {
 
   return (
     <Page>
-      <div className="mb-[22px]">
+      <Pop className="mb-[22px]">
         <PageHeader title="Markets" subtitle="Trade on the outcome of real-world events.">
           <label className="flex items-center gap-2.5 h-[42px] w-[min(100%,340px)] px-3.5 rounded-none bg-sf border border-bd2 text-mu">
             <span className="block w-3 h-3 rounded-full border-[1.6px] border-current flex-none" />
@@ -66,19 +67,19 @@ export default function Markets() {
             />
           </label>
         </PageHeader>
-      </div>
+      </Pop>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-[18px] mb-5 border-b border-bd">
+      <Pop delay={0.1} className="flex flex-wrap items-center justify-between gap-3 pb-[18px] mb-5 border-b border-bd">
         <Chips options={CHIPS} value={category} onChange={setCategory} />
         <Segmented options={SORTS} value={sort} onChange={setSort} />
-      </div>
+      </Pop>
 
       {error && <div className="mb-5"><ErrorNote>{error}</ErrorNote></div>}
 
       {loading ? (
         <Spinner />
       ) : filtered.length === 0 ? (
-        <div className="py-16 px-6 text-center border border-dashed border-bd2 rounded-2xl text-mu text-[14.5px]">
+        <Pop className="py-16 px-6 text-center border border-dashed border-bd2 rounded-2xl text-mu text-[14.5px]">
           <div>{search || category !== "ALL" ? "No markets match your filters." : "No markets available."}</div>
           {(search || category !== "ALL") && (
             <button
@@ -88,10 +89,10 @@ export default function Markets() {
               Clear filters
             </button>
           )}
-        </div>
+        </Pop>
       ) : (
         <>
-          <MarketGrid>
+          <MarketGrid delay={0.15}>
             {filtered.map((m) => <MarketCard key={m.id} market={m} summary={summarize(m, prices[m.id], trades[m.id])} onTrade={user ? undefined : (market, outcome, side) => setGate({ market, outcome, side })} />)}
           </MarketGrid>
           <p className="mt-7 text-center text-[13px] text-mu">
