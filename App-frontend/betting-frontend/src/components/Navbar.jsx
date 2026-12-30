@@ -6,6 +6,7 @@ import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
 import { AUTH_PAGES, useSideNav } from "../lib/useSideNav.js";
 import { Coin } from "./ui.jsx";
+import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { useTheme } from "../lib/theme.jsx";
@@ -168,7 +169,7 @@ function SideNav({ user, isAdmin, balance, onLogout }) {
   return (
     <aside className="hidden lg:flex pointer-events-none fixed inset-y-0 left-3 z-40 flex-col justify-center">
       <Link to="/dashboard" aria-label="Pryzm home" className="pointer-events-auto absolute top-5 left-3 [@media(max-height:639px)]:hidden">
-        <img src="/pryzm-logo-icon.png" alt="" className="w-10 h-10 block" />
+        <img src="/pryzm-logo-mark.png" alt="" className="w-11 h-11 block" />
       </Link>
       <Dock className="pointer-events-auto border border-bd bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md">
         <nav aria-label="Main" className="contents">
@@ -264,8 +265,8 @@ export default function Navbar() {
         </div>
 
         <Link to={user ? "/dashboard" : "/"} aria-label="Pryzm home" className="flex items-center gap-2.5 flex-none text-tx justify-self-center">
-          {/* The prism from storm/pryzm-logo.png (cropped to pryzm-logo-icon.png so the header stays light). */}
-          <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block" />
+          {/* The prism from storm/pryzm-logo.png (cut out on a transparent background as pryzm-logo-mark.png). */}
+          <img src="/pryzm-logo-mark.png" alt="" className="w-9 h-9 block" />
           <Wordmark height={19} title="Pryzm" className="hidden sm:block" />
         </Link>
 
@@ -278,7 +279,7 @@ export default function Navbar() {
                 className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-none border border-bd text-tx hover:bg-sf2"
               >
                 <Coin />
-                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]">{balance === null ? "—" : fmtPzc(balance)}</span>
+                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]"><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
               </Link>
               <Link
                 to="/wallet"
@@ -325,7 +326,7 @@ export default function Navbar() {
             ))}
             <Link to="/wallet" className="sm:hidden flex items-center justify-between px-3 py-2.5 rounded-lg text-[14px] text-tx2 hover:bg-sf2">
               <span>Wallet</span>
-              <span className="flex items-center gap-2 font-mono text-tx"><Coin />{balance === null ? "—" : fmtPzc(balance)}</span>
+              <span className="flex items-center gap-2 font-mono text-tx"><Coin /><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
             </Link>
           </div>
         </div>

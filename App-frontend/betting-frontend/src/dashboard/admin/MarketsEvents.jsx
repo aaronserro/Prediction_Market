@@ -1,4 +1,5 @@
 // src/dashboard/admin/MarketsEvents.jsx
+import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
@@ -181,7 +182,7 @@ export default function MarketsEvents() {
                             </td>
                             <td className={`${tdCls} text-tx2`}>{catLabel(market.category)}</td>
                             <td className={tdCls}><StatusPill status={market.status} /></td>
-                            <td className={`${tdCls} font-mono`}>{market.outcomes?.length ?? 0}</td>
+                            <td className={`${tdCls} font-mono`}><AnimatedNumber>{market.outcomes?.length ?? 0}</AnimatedNumber></td>
                             <td className={`${tdCls} text-mu whitespace-nowrap`}>{fmtShortDate(market.endDate)}</td>
                           </tr>
                         ))}
@@ -189,8 +190,8 @@ export default function MarketsEvents() {
                     </table>
                   </div>
                   <p className="m-0 py-4 text-center text-[13px] text-mu">
-                    Showing {filteredMarkets.length} market{filteredMarkets.length !== 1 ? "s" : ""}
-                    {markets.length !== filteredMarkets.length && ` (filtered from ${markets.length} total)`}
+                    Showing <AnimatedNumber>{filteredMarkets.length}</AnimatedNumber> market{filteredMarkets.length !== 1 ? "s" : ""}
+                    {markets.length !== filteredMarkets.length && <AnimatedNumber>{` (filtered from ${markets.length} total)`}</AnimatedNumber>}
                   </p>
                 </>
               )}

@@ -5,6 +5,7 @@ import { request } from "../lib/api.js";
 import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
 import { fmtPzc, fmtDate, fmtDateTime } from "../lib/format.js";
 import { Coin, ErrorNote, Page, PageHeader, Segmented, card } from "../components/ui.jsx";
+import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { totals } from "../lib/positions.js";
 
@@ -215,19 +216,19 @@ export default function Wallet() {
             <div className="text-[13px] text-mu mb-2">Available balance</div>
             <div className="flex items-center gap-3">
               <Coin size={30} ring={4} />
-              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none">{balance === null ? "—" : fmtPzc(balance)}</span>
+              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none"><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
               <span className="text-[15px] text-mu self-end pb-1">PZC</span>
             </div>
           </div>
           <div className="flex flex-col border-t border-bd">
             <div className="flex justify-between py-3 border-b border-bd text-[14px]">
-              <span className="text-tx2">In open positions</span><span className="font-mono">{fmtPzc(inPositions)}</span>
+              <span className="text-tx2">In open positions</span><span className="font-mono"><AnimatedNumber>{fmtPzc(inPositions)}</AnimatedNumber></span>
             </div>
             <div className="flex justify-between py-3 border-b border-bd text-[14px]">
-              <span className="text-tx2">Pending requests</span><span className="font-mono text-amt">{fmtPzc(pending)}</span>
+              <span className="text-tx2">Pending requests</span><span className="font-mono text-amt"><AnimatedNumber>{fmtPzc(pending)}</AnimatedNumber></span>
             </div>
             <div className="flex justify-between py-3 text-[14px] font-semibold">
-              <span>Total account value</span><span className="font-mono">{fmtPzc((balance ?? 0) + inPositions)}</span>
+              <span>Total account value</span><span className="font-mono"><AnimatedNumber>{fmtPzc((balance ?? 0) + inPositions)}</AnimatedNumber></span>
             </div>
           </div>
           <div className="mt-auto text-[12.5px] text-mu">
@@ -296,7 +297,7 @@ export default function Wallet() {
         <Pop delay={0.3} className={`${card} px-6 py-[22px]`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 mb-[22px]">
             <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Latest request</h2>
-            <span className="font-mono text-[14px] font-semibold">{fmtPzc(latest.amountCents)} PZC</span>
+            <span className="font-mono text-[14px] font-semibold"><AnimatedNumber>{fmtPzc(latest.amountCents)}</AnimatedNumber> PZC</span>
             <span className="text-[13.5px] text-mu">{latest.reason}</span>
             <span className="ml-auto"><Pill status={latest.status} /></span>
           </div>
@@ -322,9 +323,9 @@ export default function Wallet() {
                     <span className="text-[13px] text-tx2">{x.type}</span>
                     <span className="truncate">{x.desc}</span>
                     <span className={`text-right font-mono font-semibold ${x.amt > 0 ? "text-yes" : "text-tx"}`}>
-                      {x.amt > 0 ? "+" : x.amt < 0 ? "−" : ""}{fmtPzc(Math.abs(x.amt))}
+                      <AnimatedNumber>{x.amt > 0 ? "+" : x.amt < 0 ? "−" : ""}{fmtPzc(Math.abs(x.amt))}</AnimatedNumber>
                     </span>
-                    <span className="text-right font-mono text-mu">{x.balance == null ? "—" : fmtPzc(x.balance)}</span>
+                    <span className="text-right font-mono text-mu"><AnimatedNumber>{x.balance == null ? "—" : fmtPzc(x.balance)}</AnimatedNumber></span>
                   </div>
                 ))
               ) : (
@@ -360,7 +361,7 @@ export default function Wallet() {
               <div key={r.id} className="flex items-start gap-3 px-[22px] py-3.5 border-b border-bd last:border-b-0">
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-[15px] font-semibold tracking-[-0.02em]">
-                    {fmtPzc(r.amountCents)} <span className="font-sans font-normal text-[12.5px] text-mu">PZC</span>
+                    <AnimatedNumber>{fmtPzc(r.amountCents)}</AnimatedNumber> <span className="font-sans font-normal text-[12.5px] text-mu">PZC</span>
                   </div>
                   {r.reason && <div className="text-[13px] text-tx2 mt-[3px]">{r.reason}</div>}
                   <div className="text-xs text-mu mt-[3px]">{fmtDateTime(r.createdAt)}</div>

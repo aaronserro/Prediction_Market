@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { ErrorNote, Page, PageHeader, Spinner, card } from "../components/ui.jsx";
+import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { fmt, signed } from "../lib/format.js";
 import { getJSON, pageItems } from "../lib/markets.js";
@@ -35,11 +36,11 @@ function PodiumEntry({ entry, place }) {
       </div>
       <div className="mt-2 max-w-full truncate text-[14px] font-semibold">{entry.username}</div>
       <div className={`${heights[place]} mt-2 w-full rounded-t-xl border border-bd bg-sf flex flex-col items-center justify-center gap-1 shadow-sh`}>
-        <span className="font-mono text-[24px] font-semibold text-amt">#{place}</span>
+        <span className="font-mono text-[24px] font-semibold text-amt"><AnimatedNumber quick>#{place}</AnimatedNumber></span>
         <span className={`font-mono text-[13px] font-semibold ${entry.overallPoints < 0 ? "text-no" : "text-tx2"}`}>
-          {signed(entry.overallPoints)}
+          <AnimatedNumber>{signed(entry.overallPoints)}</AnimatedNumber>
         </span>
-        <span className="text-[11px] text-mu">{fmt(entry.resolvedMarketsCount)} resolved</span>
+        <span className="text-[11px] text-mu"><AnimatedNumber>{fmt(entry.resolvedMarketsCount)}</AnimatedNumber> resolved</span>
       </div>
     </div>
   );
@@ -95,7 +96,7 @@ export default function Leaderboard() {
         subtitle="Overall all-time rankings from signed log-score points earned in resolved markets."
       >
         <div className="text-right">
-          <div className="font-mono text-[22px] font-semibold">{fmt(totalElements)}</div>
+          <div className="font-mono text-[22px] font-semibold"><AnimatedNumber>{fmt(totalElements)}</AnimatedNumber></div>
           <div className="text-[12.5px] text-mu">ranked predictors</div>
         </div>
       </PageHeader>
@@ -127,11 +128,11 @@ export default function Leaderboard() {
               <Avatar name={currentEntry.username} />
               <div className="flex-1 min-w-[160px]">
                 <div className="text-[12.5px] text-prt">Your standing</div>
-                <div className="mt-0.5 text-[17px] font-semibold">#{currentEntry.position} · {formatRank(computeRank(currentEntry.overallPoints))}</div>
+                <div className="mt-0.5 text-[17px] font-semibold"><AnimatedNumber quick>#{currentEntry.position}</AnimatedNumber> · {formatRank(computeRank(currentEntry.overallPoints))}</div>
               </div>
               <RankBadge points={currentEntry.overallPoints} />
               <div className="text-right">
-                <div className={`font-mono text-[18px] font-semibold ${currentEntry.overallPoints < 0 ? "text-no" : "text-tx"}`}>{signed(currentEntry.overallPoints)}</div>
+                <div className={`font-mono text-[18px] font-semibold ${currentEntry.overallPoints < 0 ? "text-no" : "text-tx"}`}><AnimatedNumber>{signed(currentEntry.overallPoints)}</AnimatedNumber></div>
                 <div className="text-[12px] text-mu">points</div>
               </div>
             </Pop>
@@ -152,18 +153,18 @@ export default function Leaderboard() {
                 const isCurrent = Number(entry.userId) === Number(currentUserId);
                 return (
                   <div key={entry.userId} className={`grid grid-cols-[42px_minmax(0,1fr)_auto] sm:grid-cols-[56px_minmax(180px,1fr)_130px_150px] gap-3 sm:gap-4 items-center px-4 sm:px-5 py-3.5 border-b border-bd last:border-b-0 ${isCurrent ? "bg-prs" : "hover:bg-sf2"}`}>
-                    <span className="font-mono text-[14px] font-semibold text-mu">#{entry.position}</span>
+                    <span className="font-mono text-[14px] font-semibold text-mu"><AnimatedNumber quick>#{entry.position}</AnimatedNumber></span>
                     <div className="flex items-center gap-3 min-w-0">
                       <Avatar name={entry.username} />
                       <div className="min-w-0">
                         <div className="truncate text-[14px] font-semibold">{entry.username}{isCurrent ? " (you)" : ""}</div>
-                        <div className="sm:hidden text-[11.5px] text-mu">{fmt(entry.resolvedMarketsCount)} resolved</div>
+                        <div className="sm:hidden text-[11.5px] text-mu"><AnimatedNumber>{fmt(entry.resolvedMarketsCount)}</AnimatedNumber> resolved</div>
                       </div>
                     </div>
-                    <div className="hidden sm:block text-[13px] text-mu">{fmt(entry.resolvedMarketsCount)} resolved</div>
+                    <div className="hidden sm:block text-[13px] text-mu"><AnimatedNumber>{fmt(entry.resolvedMarketsCount)}</AnimatedNumber> resolved</div>
                     <div className="flex items-center justify-end gap-3">
                       <RankBadge points={entry.overallPoints} />
-                      <span className={`w-[72px] text-right font-mono text-[14px] font-semibold ${entry.overallPoints < 0 ? "text-no" : "text-tx"}`}>{signed(entry.overallPoints)}</span>
+                      <span className={`w-[72px] text-right font-mono text-[14px] font-semibold ${entry.overallPoints < 0 ? "text-no" : "text-tx"}`}><AnimatedNumber>{signed(entry.overallPoints)}</AnimatedNumber></span>
                     </div>
                   </div>
                 );

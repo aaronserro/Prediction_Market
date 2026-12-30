@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
+import { MotionConfig, motion } from "framer-motion";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { getJSON, pageItems } from "../lib/markets.js";
-import { fmtPzc } from "../lib/format.js";
-import rankImages, { computeRank, formatRank } from "../lib/rankImages.js";
+import { fmt, fmtPzc } from "../lib/format.js";
+import rankImages, { RANK_KEYS, computeRank, formatRank, rankProgress } from "../lib/rankImages.js";
 import { Page } from "../components/ui.jsx";
+import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { isOpenPosition, totals } from "../lib/positions.js";
 
@@ -39,6 +41,40 @@ function LoadError({ children, onRetry }) {
   );
 }
 
+const Fill = motion.div;
+
+/** How far through the current rank, and what comes next. */
+function RankProgress({ points }) {
+  const { have, need, pct, isMax } = rankProgress(points);
+  const next = isMax ? null : formatRank(RANK_KEYS[RANK_KEYS.indexOf(computeRank(points)) + 1]);
+  const label = isMax ? "Top rank reached" : `${fmt(have)} / ${fmt(need)} XP`;
+  return (
+    <div className="w-[240px]">
+      <div
+        role="progressbar"
+        aria-label="Rank progress"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        aria-valuetext={next ? `${label} to ${next}` : label}
+        className="h-2 rounded-full bg-bd overflow-hidden"
+      >
+        <MotionConfig reducedMotion="user">
+          <Fill
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: pct / 100 }}
+            transition={{ duration: 1, delay: 0.4, ease: "easeOut" }}
+            className="h-full origin-left bg-[linear-gradient(90deg,var(--pr),var(--yes))]"
+          />
+        </MotionConfig>
+      </div>
+      <div className="mt-2 text-[13px] text-mu">
+        {next ? <><AnimatedNumber quick>{label}</AnimatedNumber> to {next}</> : label}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const { balance, failed: walletFailed, refresh: refreshWallet } = useWallet();
@@ -68,7 +104,8 @@ export default function Dashboard() {
 
   // Cash plus open positions; unknown until both have loaded.
   const value = balance === null || !positions ? null : balance + totals(positions.filter(isOpenPosition)).value;
-  const rankKey = rank && computeRank(Number(rank.overallPoints) || 0);
+  const points = Number(rank?.overallPoints) || 0;
+  const rankKey = rank && computeRank(points);
 
   return (
     // Fills the screen above the footer (65px), and below the top bar (61px) where there is one.
@@ -80,11 +117,12 @@ export default function Dashboard() {
       </Pop>
 
       {/* The rank and value pop in once they load; their space is held so nothing jumps. */}
-      <div className="min-h-[164px] flex items-center justify-center">
+      <div className="min-h-[216px] flex items-center justify-center">
         {rankKey ? (
           <Pop delay={0.15} className="flex flex-col items-center gap-3">
             <img src={rankImages[rankKey]} alt="" className="block w-[104px]" />
             <div className="text-2xl font-[650] tracking-[-0.03em]">{formatRank(rankKey)}</div>
+            <RankProgress points={points} />
           </Pop>
         ) : failed.rank ? (
           <Pop><LoadError onRetry={loadRank}>Your rank couldn’t be loaded.</LoadError></Pop>
@@ -96,7 +134,7 @@ export default function Dashboard() {
           <Pop delay={0.3}>
             <div className="text-[15px] text-mu mb-2">Portfolio value</div>
             <div className="flex items-baseline justify-center gap-2.5 flex-wrap">
-              <span className="font-mono text-[clamp(44px,8vw,80px)] font-semibold tracking-[-0.05em] leading-none">{fmtPzc(value)}</span>
+              <span className="font-mono text-[clamp(44px,8vw,80px)] font-semibold tracking-[-0.05em] leading-none"><AnimatedNumber>{fmtPzc(value)}</AnimatedNumber></span>
               <span className="text-[17px] text-mu">PZC</span>
             </div>
           </Pop>

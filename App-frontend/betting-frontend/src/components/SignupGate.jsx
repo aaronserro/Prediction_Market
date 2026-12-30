@@ -1,3 +1,4 @@
+import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 import { Link } from "react-router-dom";
 import { Coin, Modal, OutcomePill, btnPrimary } from "./ui.jsx";
 import { fmtPzc } from "../lib/format.js";
@@ -31,7 +32,7 @@ export default function SignupGate({ intent, onClose }) {
             <span className="text-mu">{selling ? "Sell" : "Buy"}</span>
             <OutcomePill label={label} />
           </div>
-          {outcome.price != null && <span className="font-mono font-semibold">{fmtPzc(outcome.price)} PZC / share</span>}
+          {outcome.price != null && <span className="font-mono font-semibold"><AnimatedNumber quick>{fmtPzc(outcome.price)} PZC / share</AnimatedNumber></span>}
         </div>
       )}
 

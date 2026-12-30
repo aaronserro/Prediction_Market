@@ -5,6 +5,7 @@ import { CATEGORIES, isOpenListing, summarize, useMarketData, volumeOf } from ".
 import { useDataSource } from "../lib/dataSource.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import SignupGate from "../components/SignupGate.jsx";
+import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { catLabel } from "../lib/format.js";
 
@@ -96,8 +97,8 @@ export default function Markets() {
             {filtered.map((m) => <MarketCard key={m.id} market={m} summary={summarize(m, prices[m.id], trades[m.id])} onTrade={user ? undefined : (market, outcome, side) => setGate({ market, outcome, side })} />)}
           </MarketGrid>
           <p className="mt-7 text-center text-[13px] text-mu">
-            {filtered.length} market{filtered.length !== 1 ? "s" : ""}
-            {markets.length !== filtered.length && ` (filtered from ${markets.length} total)`}
+            <AnimatedNumber>{filtered.length}</AnimatedNumber> market{filtered.length !== 1 ? "s" : ""}
+            {markets.length !== filtered.length && <AnimatedNumber>{` (filtered from ${markets.length} total)`}</AnimatedNumber>}
           </p>
         </>
       )}

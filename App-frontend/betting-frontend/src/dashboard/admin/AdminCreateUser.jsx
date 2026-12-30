@@ -1,3 +1,4 @@
+import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useState, useEffect, useCallback } from "react";
 import AdminNavbar from "./AdminNavbar.jsx";
 import { Field, Modal, Notice, Page, PageHeader, Spinner, StatusPill, btnDanger, btnPrimary, btnSecondary, btnSmall, card, inputCls, tdCls, thCls } from "../../components/ui.jsx";
@@ -232,7 +233,7 @@ export default function AdminCreateUser() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
             <div>
               <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
-                All users <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{usersLoading ? "" : users.length}</span>
+                All users <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{usersLoading ? "" : users.length}</AnimatedNumber></span>
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -316,7 +317,7 @@ export default function AdminCreateUser() {
                 ["Account status", accountStatusOf(viewUser)],
                 ["Deactivated", viewUser.deactivatedAt ? fmtDateTime(viewUser.deactivatedAt) : "—"],
                 ["Joined", viewUser.createdAt ? fmtDateTime(viewUser.createdAt) : "—"],
-                ["Balance", viewUser.balanceCents != null ? `${fmtPzc(viewUser.balanceCents)} PZC` : "—", true],
+                ["Balance", viewUser.balanceCents != null ? <AnimatedNumber>{fmtPzc(viewUser.balanceCents)} PZC</AnimatedNumber> : "—", true],
               ].map(([label, value, mono]) => (
                 <div key={label} className="flex justify-between gap-4">
                   <span className="text-mu flex-none">{label}</span>

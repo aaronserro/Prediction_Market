@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { catLabel, fmtShortDate, fmtVol } from "../lib/format.js";
 import { CHART_W as W, toPath } from "../lib/history.js";
 import { Children } from "react";
+import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 import { Pop } from "./motionComponents/Pop.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
 import { tabSpring } from "./motionComponents/transitions.js";
@@ -145,7 +146,7 @@ export function Tabs({ tabs, value, onChange, height = 48 }) {
             >
               {t.label}{" "}
               {t.count !== undefined && t.count !== "" && (
-                <span className="font-mono text-xs font-normal text-mu">{t.count}</span>
+                <span className="font-mono text-xs font-normal text-mu"><AnimatedNumber>{t.count}</AnimatedNumber></span>
               )}
             </button>
           );
@@ -250,7 +251,7 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
         </div>
         {s.binary && (
           <div className="text-right flex-none">
-            <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] leading-tight">{pct(s.yes)}%</div>
+            <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber quick>{pct(s.yes)}%</AnimatedNumber></div>
             <div className="text-[11px] text-mu">chance</div>
           </div>
         )}
@@ -259,10 +260,10 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
       {s.binary ? (
         <div className="grid grid-cols-2 gap-2 mt-auto">
           <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("yes"), "YES", s.yes) : undefined} className={yesBigCls}>
-            Yes <span className="font-mono">{pct(s.yes)}</span>
+            Yes <span className="font-mono"><AnimatedNumber quick>{pct(s.yes)}</AnimatedNumber></span>
           </span>
           <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("no"), "NO", s.no) : undefined} className={noBigCls}>
-            No <span className="font-mono">{pct(s.no)}</span>
+            No <span className="font-mono"><AnimatedNumber quick>{pct(s.no)}</AnimatedNumber></span>
           </span>
         </div>
       ) : (
@@ -270,7 +271,7 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
           {(s.rows || (market.outcomes || []).slice(0, 3).map((o) => ({ id: o.id, label: o.label, pct: null }))).map((o) => (
             <div key={o.id} className="flex items-center gap-2.5 text-[13.5px]">
               <span className="flex-1 min-w-0 truncate text-tx2">{o.label}</span>
-              <span className="font-mono font-semibold w-[38px] text-right">{pct(o.pct)}%</span>
+              <span className="font-mono font-semibold w-[38px] text-right"><AnimatedNumber quick>{pct(o.pct)}%</AnimatedNumber></span>
               <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "YES", o.pct) : undefined} className={yesSmallCls}>Yes</span>
               <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "NO", o.pct == null ? null : 100 - o.pct) : undefined} className={noSmallCls}>No</span>
             </div>
@@ -281,7 +282,7 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
       <div className={`flex items-center gap-2 pt-3 text-xs ${storm ? "border-t border-white/10 text-[#aeb6d5]" : "border-t border-bd text-mu"}`}>
         <LiveDot pulse={false} color={upcoming ? "var(--am)" : "var(--yes)"} />
         <span>
-          <span className={`font-mono ${storm ? "text-[#d8e2ff]" : "text-tx2"}`}>{s.volume === null || s.volume === undefined ? "—" : fmtVol(s.volume)}</span> PZC vol
+          <span className={`font-mono ${storm ? "text-[#d8e2ff]" : "text-tx2"}`}><AnimatedNumber>{s.volume === null || s.volume === undefined ? "—" : fmtVol(s.volume)}</AnimatedNumber></span> PZC vol
         </span>
         <span className="ml-auto">Closes {fmtShortDate(market.endDate)}</span>
       </div>

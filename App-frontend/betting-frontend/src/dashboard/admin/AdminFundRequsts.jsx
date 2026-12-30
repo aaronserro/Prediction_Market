@@ -1,5 +1,6 @@
 // src/admin/AdminFundRequests.jsx
 
+import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
@@ -134,7 +135,7 @@ export default function AdminFundRequests() {
                       <td className={`${tdCls} font-[550]`}>
                         {req.username || req.userId || "—"}
                       </td>
-                      <td className={`${tdCls} text-right font-mono font-semibold whitespace-nowrap`}>{formatAmount(req.amountCents)}</td>
+                      <td className={`${tdCls} text-right font-mono font-semibold whitespace-nowrap`}><AnimatedNumber>{formatAmount(req.amountCents)}</AnimatedNumber></td>
                       <td className={`${tdCls} text-tx2 max-w-xs break-words`}>{req.reason}</td>
                       <td className={tdCls}><StatusPill status={req.status} /></td>
                       <td className={`${tdCls} text-mu whitespace-nowrap`}>{fmtDateTime(req.createdAt)}</td>

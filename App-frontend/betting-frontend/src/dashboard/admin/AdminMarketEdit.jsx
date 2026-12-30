@@ -1,4 +1,5 @@
 // src/dashboard/admin/AdminMarketEdit.jsx
+import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
@@ -219,8 +220,8 @@ export default function AdminMarketEdit() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-mu">
               <span className="px-[9px] py-[3px] rounded-md bg-prs text-prt font-semibold">{catLabel(market.category)}</span>
               <StatusPill status={market.status} />
-              <span><span className="font-mono text-tx2">{fmt(volume)}</span> PZC vol</span>
-              <span><span className="font-mono text-tx2">{trades.length}</span> trades</span>
+              <span><span className="font-mono text-tx2"><AnimatedNumber>{fmt(volume)}</AnimatedNumber></span> PZC vol</span>
+              <span><span className="font-mono text-tx2"><AnimatedNumber>{trades.length}</AnimatedNumber></span> trades</span>
             </div>
           </div>
           <Link to={`/markets/${market.id}`} className={btnSecondary}>View public page</Link>
@@ -280,7 +281,7 @@ export default function AdminMarketEdit() {
             <section className={`${card} overflow-hidden`}>
               <div className="px-[22px] py-[18px]">
                 <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
-                  Trades <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{trades.length}</span>
+                  Trades <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{trades.length}</AnimatedNumber></span>
                 </h2>
               </div>
               {tradesLoading ? (
@@ -306,8 +307,8 @@ export default function AdminMarketEdit() {
                           <td className={`${tdCls} font-[550]`}>{trade.user || "—"}</td>
                           <td className={`${tdCls} text-tx2`}>{trade.outcomeName || "—"}</td>
                           <td className={tdCls}>{trade.side ? <StatusPill status={trade.side} /> : "—"}</td>
-                          <td className={`${tdCls} text-right font-mono`}>{trade.quantity ?? "—"}</td>
-                          <td className={`${tdCls} text-right font-mono`}>{trade.pricePerShare == null ? "—" : fmtPzc(trade.pricePerShare)}</td>
+                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{trade.quantity ?? "—"}</AnimatedNumber></td>
+                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{trade.pricePerShare == null ? "—" : fmtPzc(trade.pricePerShare)}</AnimatedNumber></td>
                           <td className={`${tdCls} text-mu whitespace-nowrap`}>{trade.createdAt ? fmtDateTime(trade.createdAt) : "—"}</td>
                         </tr>
                       ))}
@@ -333,12 +334,12 @@ export default function AdminMarketEdit() {
             {market.outcomes && market.outcomes.length > 0 && (
               <div className={`${card} overflow-hidden`}>
                 <div className="px-[18px] py-3.5 text-[14px] font-semibold border-b border-bd">
-                  Outcomes <span className="font-mono text-[13px] font-medium text-mu ml-1">{market.outcomes.length}</span>
+                  Outcomes <span className="font-mono text-[13px] font-medium text-mu ml-1"><AnimatedNumber>{market.outcomes.length}</AnimatedNumber></span>
                 </div>
                 {market.outcomes.map((outcome, idx) => (
                   <div key={outcome.id || idx} className="flex items-center gap-3 px-[18px] py-3 border-b border-bd last:border-b-0 text-[14px]">
                     <span className="flex-1 min-w-0 truncate font-[550]">{outcome.label || outcome.description || `Outcome ${idx + 1}`}</span>
-                    <span className="font-mono font-semibold">{prices[outcome.id] != null ? `${prices[outcome.id]}%` : "—"}</span>
+                    <span className="font-mono font-semibold"><AnimatedNumber quick>{prices[outcome.id] != null ? `${prices[outcome.id]}%` : "—"}</AnimatedNumber></span>
                   </div>
                 ))}
               </div>

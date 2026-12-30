@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ErrorNote, Page, PageHeader, Spinner, Tabs, card, tdCls, thCls } from "../components/ui.jsx";
+import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { AnimatedGroup } from "../components/motionComponents/AnimatedGroup.jsx";
 import PositionsTable from "../components/PositionsTable.jsx";
 import { isOpenPosition } from "../lib/positions.js";
@@ -12,7 +13,7 @@ function Cell({ label, children, sub, color = "", last = false }) {
     <div className={`px-[22px] py-5 ${last ? "" : "border-r border-bd"}`}>
       <div className="text-[13px] text-mu mb-1.5">{label}</div>
       <div className={`font-mono text-[26px] font-semibold tracking-[-0.04em] leading-tight ${color}`}>{children}</div>
-      {sub && <div className={`font-mono text-[12.5px] mt-0.5 ${color}`}>{sub}</div>}
+      {sub && <div className={`font-mono text-[12.5px] mt-0.5 ${color}`}><AnimatedNumber>{sub}</AnimatedNumber></div>}
     </div>
   );
 }
@@ -59,10 +60,10 @@ export default function PortfolioPage() {
       <PageHeader title="Portfolio" subtitle="Track your active positions across markets" />
 
       <div className={`${card} overflow-hidden grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
-        <Cell label="Net worth">{fmtPzc(netWorth)} <Unit /></Cell>
-        <Cell label="Invested">{fmtPzc(invested)} <Unit /></Cell>
-        <Cell label="Current value">{fmtPzc(value)} <Unit /></Cell>
-        <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(openPlPct, 2)} · Realized ${signedPzc(realized)}`} last>{signedPzc(totalPl)}</Cell>
+        <Cell label="Net worth"><AnimatedNumber>{fmtPzc(netWorth)}</AnimatedNumber> <Unit /></Cell>
+        <Cell label="Invested"><AnimatedNumber>{fmtPzc(invested)}</AnimatedNumber> <Unit /></Cell>
+        <Cell label="Current value"><AnimatedNumber>{fmtPzc(value)}</AnimatedNumber> <Unit /></Cell>
+        <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(openPlPct, 2)} · Realized ${signedPzc(realized)}`} last><AnimatedNumber>{signedPzc(totalPl)}</AnimatedNumber></Cell>
       </div>
 
       {error ? <ErrorNote>{error}</ErrorNote> : null}
@@ -117,7 +118,7 @@ export default function PortfolioPage() {
                           </td>
                           <td className={`${tdCls} text-tx2`}>{p.outcomeName}</td>
                           <td className={`${tdCls} text-right font-mono ${r > 0 ? "text-yes" : r < 0 ? "text-no" : ""}`}>
-                            {signedPzc(r)} <Unit />
+                            <AnimatedNumber>{signedPzc(r)}</AnimatedNumber> <Unit />
                           </td>
                         </tr>
                       );
