@@ -98,7 +98,7 @@ export default function Markets() {
           </MarketGrid>
           <p className="mt-7 text-center text-[13px] text-mu">
             <AnimatedNumber>{filtered.length}</AnimatedNumber> market{filtered.length !== 1 ? "s" : ""}
-            {markets.length !== filtered.length && <AnimatedNumber>{` (filtered from ${markets.length} total)`}</AnimatedNumber>}
+            {open.length !== filtered.length && <AnimatedNumber>{` (filtered from ${open.length} open)`}</AnimatedNumber>}
           </p>
         </>
       )}

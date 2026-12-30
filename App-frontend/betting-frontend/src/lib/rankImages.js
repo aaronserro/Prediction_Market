@@ -50,3 +50,12 @@ export function rankProgress(points = 0) {
   const ceil = RANK_FLOORS[i + 1];
   return { have: points - floor, need: ceil - floor, pct: Math.max(0, Math.min(100, ((points - floor) / (ceil - floor)) * 100)), isMax: false };
 }
+
+/** A leaderboard entry from the API, in the shape LeaderboardCard takes. */
+export const toRanking = (entry) => ({
+  userId: String(entry.userId),
+  userName: entry.username || "Unknown",
+  rank: entry.position,
+  value: Number(entry.overallPoints) || 0,
+  byline: `${formatRank(computeRank(entry.overallPoints))} · ${entry.resolvedMarketsCount} resolved`,
+});

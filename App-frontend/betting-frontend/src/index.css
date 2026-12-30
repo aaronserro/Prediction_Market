@@ -24,6 +24,9 @@
   --am: #f5a50b;      /* the PZC coin */
   --ams: #fdf3dc;
   --amt: #8a5200;
+  --rank-1: #d99a0b;  /* leaderboard gold, silver, bronze */
+  --rank-2: #7d8499;
+  --rank-3: #b9673a;
   --yes: #07767c;     /* landing teal, a shade darker so Yes text passes 4.5:1 on its tint */
   --yess: #e3f4f4;
   --no: #c0244a;      /* landing crimson, a shade darker for the same reason */
@@ -68,6 +71,9 @@
   --am: #f5b84a;
   --ams: #2c2210;
   --amt: #f5b84a;
+  --rank-1: #e5ab3c;
+  --rank-2: #b9c0d6;
+  --rank-3: #c67a4c;
   --yes: #3fc9cf;
   --yess: #0b2a2f;
   --no: #ff6f8c;

@@ -172,7 +172,7 @@ export default function Dashboard() {
       {/* The veil quiets the stars behind the text, since these sections have no panels. */}
       <div ref={overview} className="relative isolate min-h-[calc(100svh-61px)] lg:min-h-[100svh] scroll-mt-[61px] lg:scroll-mt-0">
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--bg)_78%,transparent)_140px,color-mix(in_oklab,var(--bg)_78%,transparent)_calc(100%_-_60px),transparent)]" />
-        <DashboardOverview userId={userId} positions={positions} positionsFailed={failed.positions} onRetryPositions={loadPositions} />
+        <DashboardOverview positions={positions} positionsFailed={failed.positions} onRetryPositions={loadPositions} />
       </div>
     </main>
     <SiteFooter />

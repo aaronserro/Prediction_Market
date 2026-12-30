@@ -6,11 +6,12 @@ import { ArrowRight } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
+import { LeaderboardPodium } from "../components/LeaderboardCard.jsx";
 import { OutcomePill, Spinner } from "../components/ui.jsx";
-import { catLabel, fmt, fmtPzc, fmtShortDate, signed, signedPct, signedPzc, toTime } from "../lib/format.js";
+import { catLabel, fmt, fmtPzc, fmtShortDate, signedPct, signedPzc, toTime } from "../lib/format.js";
 import { fetchMarkets, getJSON, pageItems, summarize, useMarketData } from "../lib/markets.js";
 import { isOpenPosition, positionStats } from "../lib/positions.js";
-import rankImages, { computeRank, formatRank } from "../lib/rankImages.js";
+import { toRanking } from "../lib/rankImages.js";
 
 const MAX_POSITIONS = 4;
 const MAX_MARKETS = 6;
@@ -124,42 +125,7 @@ function Positions({ positions, failed, onRetry }) {
 }
 
 /* ── top 3 ──────────────────────────────────────────────────────────── */
-// Laid out 2nd, 1st, 3rd. Each stands on a beam of light; taller is higher.
-const STEPS = [
-  { order: "order-2", height: 196, color: "var(--am)", delay: 0.45 },
-  { order: "order-1", height: 148, color: "var(--pr)", delay: 0.3 },
-  { order: "order-3", height: 112, color: "var(--star-aqua)", delay: 0.15 },
-];
-
-function Podium({ entry, step, isYou }) {
-  const { order, height, color, delay } = step;
-  const rank = computeRank(entry.overallPoints);
-  return (
-    <Bar
-      initial={{ opacity: 0, y: height / 2 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ type: "spring", bounce: 0.25, duration: 0.9, delay }}
-      className={`${order} min-w-0 flex flex-col items-center text-center`}
-    >
-      <img src={rankImages[rank]} alt={formatRank(rank)} className="block w-11" />
-      <div className="mt-2 max-w-full truncate text-[14.5px] font-semibold">{entry.username}</div>
-      {isYou && <div className="text-[12px] font-medium text-prt">You</div>}
-      <div
-        className="relative mt-3 w-full overflow-hidden"
-        style={{ height, background: `linear-gradient(to bottom, color-mix(in oklab, ${color} 42%, transparent), transparent)` }}
-      >
-        <div className="absolute inset-x-0 top-0 h-[3px]" style={{ background: color, boxShadow: `0 0 18px ${color}` }} />
-        <div className="pt-4 text-[44px] font-[750] tracking-[-0.05em] leading-none">{entry.position}</div>
-        <div className={`mt-1.5 font-mono text-[13px] font-semibold ${entry.overallPoints < 0 ? "text-no" : "text-tx2"}`}>
-          <AnimatedNumber>{signed(entry.overallPoints)}</AnimatedNumber>
-        </div>
-      </div>
-    </Bar>
-  );
-}
-
-function TopThree({ userId }) {
+function TopThree() {
   const [entries, setEntries] = useState(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
@@ -174,9 +140,7 @@ function TopThree({ userId }) {
     <>
       <SectionHead title="Top 3" to="/leaderboard" link="Leaderboard" />
       {entries?.length ? (
-        <div className="grid grid-cols-3 items-end gap-1.5">
-          {entries.map((e, i) => <Podium key={e.userId} entry={e} step={STEPS[i]} isYou={Number(e.userId) === Number(userId)} />)}
-        </div>
+        <LeaderboardPodium size="lg" rankings={entries.map(toRanking)} />
       ) : entries ? (
         <p className="m-0 text-[14.5px] text-mu">No rankings yet. They start once markets are settled.</p>
       ) : failed ? (
@@ -253,14 +217,14 @@ function OpenMarkets() {
   );
 }
 
-export default function DashboardOverview({ userId, positions, positionsFailed, onRetryPositions }) {
+export default function DashboardOverview({ positions, positionsFailed, onRetryPositions }) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="max-w-page mx-auto px-6 pt-24 pb-24 grid gap-x-16 gap-y-16 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Pop as="section" inView className="min-w-0">
           <Positions positions={positions} failed={positionsFailed} onRetry={onRetryPositions} />
         </Pop>
-        <Pop as="section" inView delay={0.12} className="min-w-0"><TopThree userId={userId} /></Pop>
+        <Pop as="section" inView delay={0.12} className="min-w-0"><TopThree /></Pop>
         <section className="min-w-0 lg:col-span-2"><OpenMarkets /></section>
       </div>
     </MotionConfig>
