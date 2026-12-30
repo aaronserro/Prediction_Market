@@ -274,13 +274,13 @@ export default function Navbar() {
           <div className={user ? "contents" : "hidden sm:contents"}><ThemeToggle /></div>
           {user ? (
             <>
-              <Link
+              {balance !== null && <Link
                 to="/wallet"
                 className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-none border border-bd text-tx hover:bg-sf2"
               >
                 <Coin />
-                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]"><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
-              </Link>
+                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]"><AnimatedNumber>{fmtPzc(balance)}</AnimatedNumber></span>
+              </Link>}
               <Link
                 to="/wallet"
                 className="hidden md:flex h-9 px-3.5 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold items-center"
@@ -326,7 +326,7 @@ export default function Navbar() {
             ))}
             <Link to="/wallet" className="sm:hidden flex items-center justify-between px-3 py-2.5 rounded-lg text-[14px] text-tx2 hover:bg-sf2">
               <span>Wallet</span>
-              <span className="flex items-center gap-2 font-mono text-tx"><Coin /><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
+              {balance !== null && <span className="flex items-center gap-2 font-mono text-tx"><Coin /><AnimatedNumber>{fmtPzc(balance)}</AnimatedNumber></span>}
             </Link>
           </div>
         </div>

@@ -10,7 +10,7 @@ export async function fetchMe() {
 }
 // Generic by-status fetch
 export async function fetchFundRequestsByStatus(status) {
-  return pageItems(await http(`/api/v1/admin/fund-requests?status=${encodeURIComponent(status)}`));
+  return pageItems(await http(`/api/v1/admin/fund-requests?status=${encodeURIComponent(status)}&size=100`));
 }
 
 export async function approveFundRequest(id) {

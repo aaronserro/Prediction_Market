@@ -29,7 +29,7 @@ export default function PortfolioPage() {
   const [tab, setTab] = useState("open");
 
   useEffect(() => {
-    getJSON("/api/v1/positions/me")
+    getJSON("/api/v1/positions/me?size=100")
       .then((d) => {
         setPositions(pageItems(d));
         setSummary(d.summary || null);
@@ -43,32 +43,28 @@ export default function PortfolioPage() {
   const open = useMemo(() => positions.filter(isOpenPosition), [positions]);
   const resolved = useMemo(() => positions.filter((p) => !isOpenPosition(p)), [positions]);
 
-  const walletBalance = Number(summary?.walletBalanceCents) || 0;
-  const invested = Number(summary?.openCostBasisCents) || 0;
-  const value = Number(summary?.openPositionValueCents) || 0;
-  const unrealized = Number(summary?.unrealizedPnlCents) || 0;
-  const realized = Number(summary?.realizedPnlCents) || 0;
-  const totalPl = Number(summary?.totalPnlCents) || unrealized + realized;
-  const netWorth = Number(summary?.netWorthCents) || walletBalance + value;
+  // Null until it loads, so no zeros stand in for real figures.
+  const { openCostBasisCents: invested, openPositionValueCents: value, unrealizedPnlCents: unrealized,
+    realizedPnlCents: realized, totalPnlCents: totalPl, netWorthCents: netWorth } = summary ?? {};
   const openPlPct = invested ? (unrealized / invested) * 100 : 0;
   const plColor = totalPl > 0 ? "text-yes" : totalPl < 0 ? "text-no" : "";
-  const empty = !loading && positions.length === 0;
+  const empty = !loading && !error && positions.length === 0;
 
   return (
     <Page>
       <AnimatedGroup preset="scale" className="flex flex-col gap-5">
       <PageHeader title="Portfolio" subtitle="Track your active positions across markets" />
 
-      <div className={`${card} overflow-hidden grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
+      {summary && <div className={`${card} overflow-hidden grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]`}>
         <Cell label="Net worth"><AnimatedNumber>{fmtPzc(netWorth)}</AnimatedNumber> <Unit /></Cell>
         <Cell label="Invested"><AnimatedNumber>{fmtPzc(invested)}</AnimatedNumber> <Unit /></Cell>
         <Cell label="Current value"><AnimatedNumber>{fmtPzc(value)}</AnimatedNumber> <Unit /></Cell>
         <Cell label="Total P/L" color={plColor} sub={`Open ${signedPct(openPlPct, 2)} · Realized ${signedPzc(realized)}`} last><AnimatedNumber>{signedPzc(totalPl)}</AnimatedNumber></Cell>
-      </div>
+      </div>}
 
       {error ? <ErrorNote>{error}</ErrorNote> : null}
 
-      <section className={`${card} overflow-hidden`}>
+      {!error && <section className={`${card} overflow-hidden`}>
         {loading ? (
           <Spinner />
         ) : empty ? (
@@ -131,7 +127,7 @@ export default function PortfolioPage() {
             )}
           </>
         )}
-      </section>
+      </section>}
       </AnimatedGroup>
     </Page>
   );

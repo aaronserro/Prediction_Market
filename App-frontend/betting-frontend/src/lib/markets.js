@@ -77,22 +77,22 @@ export function loadPrices(market, { force = false } = {}) {
   }, force);
 }
 
-/** Trades for a market (requires auth). Resolves to null when unavailable. */
+/** The latest trades for a market, newest first (requires auth). Resolves to null when unavailable.
+ *  The list's `total` is how many trades the market has, which can be more than were loaded. */
 export function loadTrades(marketId, { force = false } = {}) {
   return cached(tradeCache, marketId, async () => {
     try {
-      return pageItems(await getJSON(`/api/v1/trades/${marketId}`));
+      const page = await getJSON(`/api/v1/trades/${marketId}?size=100`);
+      const items = pageItems(page);
+      return Object.assign(items, { total: page?.totalElements ?? items.length });
     } catch {
       return null;
     }
   }, force);
 }
 
-/** Loads prices (and optionally trades) for a list of markets. Pass a data
- *  `source` (see lib/dataSource.js) to read fixtures instead of the API. */
-export function useMarketData(markets, { trades = false, source } = {}) {
-  const getPrices = source?.loadPrices ?? loadPrices;
-  const getTrades = source?.loadTrades ?? loadTrades;
+/** Loads prices (and optionally trades, which need a signed-in user) for a list of markets. */
+export function useMarketData(markets, { trades = false } = {}) {
   const [prices, setPrices] = useState({});
   const [tradeMap, setTradeMap] = useState({});
   const key = markets.map((m) => m.id).join(",");
@@ -100,18 +100,18 @@ export function useMarketData(markets, { trades = false, source } = {}) {
   useEffect(() => {
     let alive = true;
     markets.forEach((m) => {
-      getPrices(m).then((p) => alive && setPrices((s) => ({ ...s, [m.id]: p })));
-      if (trades) getTrades(m.id).then((t) => alive && setTradeMap((s) => ({ ...s, [m.id]: t })));
+      loadPrices(m).then((p) => alive && setPrices((s) => ({ ...s, [m.id]: p })));
+      if (trades) loadTrades(m.id).then((t) => alive && setTradeMap((s) => ({ ...s, [m.id]: t })));
     });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, trades, source?.name]);
+  }, [key, trades]);
 
   return { prices, trades: tradeMap };
 }
 
 /* ── market shape helpers ── */
-const label = (o) => o?.label || o?.description || "Outcome";
+const label = (o) => o?.label || "";
 
 export function isBinary(market) {
   const outs = market?.outcomes || [];
@@ -120,14 +120,13 @@ export function isBinary(market) {
   return names[0] === "no" && names[1] === "yes";
 }
 
-export function yesOutcome(market) {
-  return (market?.outcomes || []).find((o) => label(o).trim().toLowerCase() === "yes");
-}
+const outcomeNamed = (market, name) => (market?.outcomes || []).find((o) => label(o).trim().toLowerCase() === name);
 
 export const outcomeLabel = label;
 
+/** Total traded, or null when it isn't known: no access to the trades, or not all of them loaded. */
 export function volumeOf(trades) {
-  if (!Array.isArray(trades)) return null;
+  if (!Array.isArray(trades) || trades.total > trades.length) return null;
   return trades.reduce((s, t) => s + (Number(t.totalAmount) || 0), 0);
 }
 
@@ -135,18 +134,12 @@ export function volumeOf(trades) {
 export function summarize(market, prices = {}, trades) {
   const binary = isBinary(market);
   const outs = (market.outcomes || []).map((o) => ({ id: o.id, label: label(o), pct: prices[o.id] ?? null }));
-  let yes = null;
-  if (binary) {
-    const y = yesOutcome(market);
-    yes = prices[y.id] ?? null;
-  }
   const rows = [...outs].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)).slice(0, 3);
   return {
     binary,
-    yes,
-    no: yes === null ? null : 100 - yes,
+    yes: binary ? prices[outcomeNamed(market, "yes").id] ?? null : null,
+    no: binary ? prices[outcomeNamed(market, "no").id] ?? null : null,
     rows,
     volume: volumeOf(trades),
-    tradeCount: Array.isArray(trades) ? trades.length : 0,
   };
 }

@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import AdminNavbar from "./AdminNavbar.jsx";
 import { Field, Modal, Notice, Page, PageHeader, Spinner, StatusPill, btnDanger, btnPrimary, btnSecondary, btnSmall, card, inputCls, tdCls, thCls } from "../../components/ui.jsx";
 import { request } from "../../lib/api.js";
-import { fmtDate, fmtDateTime, fmtPzc } from "../../lib/format.js";
+import { fmtDateTime } from "../../lib/format.js";
 
 const roleOf = (u) => u?.role ?? (u?.roles?.includes("ROLE_ADMIN") || u?.roles?.includes("ADMIN") ? "ADMIN" : "USER");
 const accountStatusOf = (u) => u?.accountEnabled === false ? "DEACTIVATED" : "ACTIVE";
@@ -24,6 +24,7 @@ export default function AdminCreateUser() {
 
   // --- Users list state ---
   const [users, setUsers] = useState([]);
+  const [totalUsers, setTotalUsers] = useState(null); // null until loaded
   const [usersLoading, setUsersLoading] = useState(true);
   const [usersError, setUsersError] = useState("");
   const [search, setSearch] = useState("");
@@ -38,8 +39,9 @@ export default function AdminCreateUser() {
     setUsersLoading(true);
     setUsersError("");
     try {
-      const data = await request("/api/v1/users");
-      setUsers(Array.isArray(data) ? data : data?.items ?? []);
+      const data = await request("/api/v1/users?size=100");
+      setUsers(data.items);
+      setTotalUsers(data.totalElements);
     } catch (err) {
       setUsersError(err.message || "Could not load users.");
     } finally {
@@ -233,7 +235,7 @@ export default function AdminCreateUser() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
             <div>
               <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
-                All users <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{usersLoading ? "" : users.length}</AnimatedNumber></span>
+                All users {totalUsers !== null && <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{totalUsers}</AnimatedNumber></span>}
               </h2>
             </div>
             <div className="flex items-center gap-2">
@@ -252,7 +254,7 @@ export default function AdminCreateUser() {
 
           {usersLoading ? (
             <Spinner />
-          ) : filtered.length === 0 ? (
+          ) : totalUsers === null ? null : filtered.length === 0 ? (
             <div className="py-12 text-center text-[14px] text-mu border-t border-bd">{search ? "No users match your search." : "No users found."}</div>
           ) : (
             <div className="overflow-x-auto">
@@ -263,7 +265,6 @@ export default function AdminCreateUser() {
                     <th className={`${thCls} hidden sm:table-cell`}>Email</th>
                     <th className={thCls}>Role</th>
                     <th className={thCls}>Status</th>
-                    <th className={`${thCls} hidden md:table-cell`}>Joined</th>
                     <th className={thCls} />
                   </tr>
                 </thead>
@@ -271,10 +272,9 @@ export default function AdminCreateUser() {
                   {filtered.map((u) => (
                     <tr key={u.id} className="hover:bg-sf2 transition-colors">
                       <td className={`${tdCls} font-[550]`}>{u.username}</td>
-                      <td className={`${tdCls} text-tx2 hidden sm:table-cell`}>{u.email || "—"}</td>
+                      <td className={`${tdCls} text-tx2 hidden sm:table-cell`}>{u.email}</td>
                       <td className={tdCls}><StatusPill status={roleOf(u)} /></td>
                       <td className={tdCls}><StatusPill status={accountStatusOf(u)} /></td>
-                      <td className={`${tdCls} text-mu hidden md:table-cell`}>{u.createdAt ? fmtDate(u.createdAt) : "—"}</td>
                       <td className={`${tdCls} text-right`}>
                         <div className="inline-flex gap-2">
                           <button onClick={() => handleView(u.id)} className={`${btnSecondary} ${btnSmall}`}>View</button>
@@ -315,13 +315,11 @@ export default function AdminCreateUser() {
                 ["Email", viewUser.email],
                 ["Role", roleOf(viewUser)],
                 ["Account status", accountStatusOf(viewUser)],
-                ["Deactivated", viewUser.deactivatedAt ? fmtDateTime(viewUser.deactivatedAt) : "—"],
-                ["Joined", viewUser.createdAt ? fmtDateTime(viewUser.createdAt) : "—"],
-                ["Balance", viewUser.balanceCents != null ? <AnimatedNumber>{fmtPzc(viewUser.balanceCents)} PZC</AnimatedNumber> : "—", true],
-              ].map(([label, value, mono]) => (
+                ["Deactivated", fmtDateTime(viewUser.deactivatedAt)],
+              ].filter(([, value]) => value).map(([label, value, mono]) => (
                 <div key={label} className="flex justify-between gap-4">
                   <span className="text-mu flex-none">{label}</span>
-                  <span className={`text-right break-all ${mono ? "font-mono" : "font-[550]"}`}>{value ?? "—"}</span>
+                  <span className={`text-right break-all ${mono ? "font-mono" : "font-[550]"}`}>{value}</span>
                 </div>
               ))}
             </div>

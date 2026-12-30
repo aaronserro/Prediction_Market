@@ -67,11 +67,13 @@ export function fromLocalInput(v) {
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 19);
 }
 
+/* Missing or invalid dates format as "", so callers can leave the row out. */
+
 /** "Dec 10" for this year, "Sep 30, 2027" otherwise. */
 export function fmtShortDate(d) {
-  if (!d) return "—";
+  if (!d) return "";
   const date = toDate(d);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "";
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleDateString("en-US", sameYear
     ? { month: "short", day: "numeric" }
@@ -79,16 +81,16 @@ export function fmtShortDate(d) {
 }
 
 export function fmtDate(d, opts = { month: "short", day: "numeric", year: "numeric" }) {
-  if (!d) return "—";
+  if (!d) return "";
   const date = toDate(d);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("en-US", opts);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-US", opts);
 }
 
 export function fmtDateTime(d) {
-  if (!d) return "—";
+  if (!d) return "";
   const date = toDate(d);
   return Number.isNaN(date.getTime())
-    ? "—"
+    ? ""
     : date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 }
 

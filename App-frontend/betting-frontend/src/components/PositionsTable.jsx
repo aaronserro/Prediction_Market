@@ -27,14 +27,14 @@ export default function PositionsTable({ positions, marketsById }) {
               className={`grid ${COLS} gap-3 items-center px-[22px] py-3.5 border-b border-bd last:border-b-0 text-tx text-[14px] hover:bg-sf2 transition-colors`}
             >
               <span className="min-w-0">
-                <span className="block font-[550] truncate">{p.marketTitle || "Market"}</span>
+                <span className="block font-[550] truncate">{p.marketTitle}</span>
                 {m && (
                   <span className="block text-xs text-mu mt-0.5">
-                    {catLabel(m.category)} · Closes {fmtShortDate(m.endDate)}
+                    {catLabel(m.category)}{m.endDate && ` · Closes ${fmtShortDate(m.endDate)}`}
                   </span>
                 )}
               </span>
-              <span className="min-w-0"><OutcomePill label={p.outcomeName || "Outcome"} /></span>
+              <span className="min-w-0"><OutcomePill label={p.outcomeName} /></span>
               <span className="text-right font-mono"><AnimatedNumber>{fmt(s.qty)}</AnimatedNumber></span>
               <span className="text-right font-mono text-mu"><AnimatedNumber>{fmtPzc(s.avg)}</AnimatedNumber></span>
               <span className="text-right font-mono"><AnimatedNumber quick>{fmtPzc(s.now)}</AnimatedNumber></span>

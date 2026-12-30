@@ -86,9 +86,9 @@ function Position({ position }) {
       className="group grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_132px] items-center gap-x-6 gap-y-3 py-4 border-b border-bd last:border-b-0 text-tx"
     >
       <div className="min-w-0">
-        <div className="line-clamp-2 leading-[1.35] text-[15.5px] font-semibold tracking-[-0.01em] group-hover:text-pr transition-colors">{position.marketTitle || "Market"}</div>
+        <div className="line-clamp-2 leading-[1.35] text-[15.5px] font-semibold tracking-[-0.01em] group-hover:text-pr transition-colors">{position.marketTitle}</div>
         <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-mu">
-          <span className="min-w-0"><OutcomePill label={position.outcomeName || "Outcome"} /></span>
+          <span className="min-w-0"><OutcomePill label={position.outcomeName} /></span>
           <span className="flex-none">{fmt(s.qty)} share{s.qty === 1 ? "" : "s"}</span>
         </div>
       </div>

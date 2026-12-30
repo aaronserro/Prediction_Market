@@ -2,12 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { request } from "../lib/api.js";
-import { fetchMarkets, getJSON, pageItems } from "../lib/markets.js";
+import { getJSON, pageItems } from "../lib/markets.js";
 import { fmtPzc, fmtDate, fmtDateTime } from "../lib/format.js";
 import { Coin, ErrorNote, Page, PageHeader, Segmented, card } from "../components/ui.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
-import { totals } from "../lib/positions.js";
 
 // Users enter PZC major units; the API stores integer cents.
 const PRESETS = [10, 50, 100, 500];
@@ -21,13 +20,14 @@ const marketIdOf = (refId) => /market=([0-9a-f-]{36})/i.exec(refId)?.[1] ?? /^MA
 function describeTx(tx, titles) {
   const ref = tx.refId || "";
   const amt = (tx.type === "DEBIT" ? -1 : 1) * (Number(tx.amountCents) || 0);
-  const title = titles[marketIdOf(ref)] || "a market";
+  const title = titles[marketIdOf(ref)];
+  const on = (what) => (title ? `${what} · ${title}` : what);
   const qty = /qty=(\d+)/.exec(ref)?.[1];
   const base = { id: tx.transactionId, date: tx.createdAt, amt, balance: tx.balanceAfterCents };
 
-  if (ref.startsWith("BUY:")) return { ...base, type: "Trades", desc: `Bought ${qty ? `${qty} shares` : "shares"} · ${title}` };
-  if (ref.startsWith("SELL:")) return { ...base, type: "Trades", desc: `Sold ${qty ? `${qty} shares` : "shares"} · ${title}` };
-  if (ref.startsWith("MARKET_SETTLEMENT:")) return { ...base, type: "Payouts", desc: `Payout · ${title}` };
+  if (ref.startsWith("BUY:")) return { ...base, type: "Trades", desc: on(`Bought ${qty ? `${qty} ` : ""}shares`) };
+  if (ref.startsWith("SELL:")) return { ...base, type: "Trades", desc: on(`Sold ${qty ? `${qty} ` : ""}shares`) };
+  if (ref.startsWith("MARKET_SETTLEMENT:")) return { ...base, type: "Payouts", desc: on("Payout") };
   if (ref.startsWith("FUND_REQUEST:")) return { ...base, type: "Funding", desc: `Fund request #${ref.slice("FUND_REQUEST:".length)}` };
   if (ref === "SIGNUP_BONUS") return { ...base, type: "Funding", desc: "Signup bonus" };
   return { ...base, type: "Funding", desc: ref || (amt >= 0 ? "Deposit" : "Withdrawal") };
@@ -56,13 +56,13 @@ function Stepper({ request }) {
     {
       ...(pending ? cur : done),
       label: "Under review",
-      sub: pending ? "Usually within 24 hours" : "Reviewed by admin",
+      sub: pending ? "" : fmtDateTime(request.processedAt),
       line: pending ? "var(--bd)" : rejected ? "var(--no)" : "var(--pr)",
     },
     {
       ...(pending ? todo : rejected ? bad : done),
       label: rejected ? "Rejected" : "Credited to wallet",
-      sub: pending ? "Pending" : rejected ? "Not credited · contact support" : `${fmtPzc(request.amountCents)} PZC added`,
+      sub: pending || rejected ? "" : `${fmtPzc(request.amountCents)} PZC added`,
       line: "transparent",
     },
   ];
@@ -79,7 +79,7 @@ function Stepper({ request }) {
           </div>
           <div className="pr-3">
             <div className={`text-[14px] font-semibold ${s.title}`}>{s.label}</div>
-            <div className="text-[12.5px] text-mu mt-0.5">{s.sub}</div>
+            {s.sub && <div className="text-[12.5px] text-mu mt-0.5">{s.sub}</div>}
           </div>
         </div>
       ))}
@@ -92,18 +92,17 @@ export default function Wallet() {
   const userId = userIdOf(user);
   const { wallet, balance, refresh: refreshWallet } = useWallet();
 
-  const [requests, setRequests] = useState([]);
-  const [positions, setPositions] = useState([]);
+  const [requests, setRequests] = useState(null); // null until loaded
+  const [summary, setSummary] = useState(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState(REASONS[0]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [txTab, setTxTab] = useState("All");
-  const [ledger, setLedger] = useState([]);
+  const [ledger, setLedger] = useState(null); // null until loaded
   const [ledgerNext, setLedgerNext] = useState(null); // next page index, null when done
   const [ledgerLoading, setLedgerLoading] = useState(false);
-  const [ledgerUnavailable, setLedgerUnavailable] = useState(false);
   const [marketTitles, setMarketTitles] = useState({});
   // One key per request intent, reused if the same submission is retried.
   const intentRef = useRef(null);
@@ -114,13 +113,10 @@ export default function Wallet() {
     try {
       const res = await getJSON(`/api/v1/users/${userId}/wallet/transactions?page=${page}&size=${TX_PAGE_SIZE}`);
       const items = Array.isArray(res?.items) ? res.items : [];
-      setLedger((cur) => (page === 0 ? items : [...cur, ...items]));
+      setLedger((cur) => (page === 0 ? items : [...(cur || []), ...items]));
       setLedgerNext(res?.hasNext ? page + 1 : null);
-      setLedgerUnavailable(false);
     } catch (e) {
-      // Older backend without the endpoint: fall back to approved fund requests.
-      if (e.status === 404) setLedgerUnavailable(true);
-      else setError(e.message || String(e));
+      setError(e.message || String(e));
     } finally {
       setLedgerLoading(false);
     }
@@ -129,7 +125,7 @@ export default function Wallet() {
   const refreshRequests = useCallback(async () => {
     if (!userId) return;
     try {
-      const list = await getJSON(`/api/v1/users/${userId}/wallet/fund-requests`);
+      const list = await getJSON(`/api/v1/users/${userId}/wallet/fund-requests?size=100`);
       setRequests(
         pageItems(list).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
       );
@@ -141,10 +137,11 @@ export default function Wallet() {
   useEffect(() => { refreshRequests(); }, [refreshRequests]);
   useEffect(() => { loadLedger(0); }, [loadLedger]);
   useEffect(() => {
-    getJSON("/api/v1/positions/me").then((d) => setPositions(pageItems(d))).catch(() => {});
-    fetchMarkets()
-      .then((list) => setMarketTitles(Object.fromEntries((Array.isArray(list) ? list : []).map((m) => [m.id, m.title]))))
-      .catch(() => {});
+    // Every market the user has traded has a position, which carries its title.
+    getJSON("/api/v1/positions/me?size=100").then((d) => {
+      setSummary(d.summary);
+      setMarketTitles(Object.fromEntries(pageItems(d).map((p) => [p.marketId, p.marketTitle])));
+    }).catch(() => {});
   }, []);
 
   const amt = parseFloat(amount);
@@ -161,7 +158,7 @@ export default function Wallet() {
     }
     // Optimistically show the new request at the top of the list.
     const optimistic = { id: `tmp-${Date.now()}`, amountCents, reason, status: "PENDING", createdAt: new Date().toISOString() };
-    setRequests((r) => [optimistic, ...r]);
+    setRequests((r) => [optimistic, ...(r || [])]);
     try {
       await request(`/api/v1/users/${userId}/wallet/fund-requests`, {
         method: "POST",
@@ -181,18 +178,10 @@ export default function Wallet() {
     }
   }
 
-  const inPositions = totals(positions).value;
-  const pending = requests.filter((r) => r.status === "PENDING").reduce((s, r) => s + (Number(r.amountCents) || 0), 0);
-  const latest = requests[0];
+  const pending = requests?.filter((r) => r.status === "PENDING").reduce((s, r) => s + (Number(r.amountCents) || 0), 0);
+  const latest = requests?.[0];
 
-  const txs = useMemo(() => {
-    if (ledgerUnavailable) {
-      return requests
-        .filter((r) => r.status === "APPROVED")
-        .map((r) => ({ id: r.id, date: r.processedAt || r.createdAt, type: "Funding", desc: r.reason || "Fund request", amt: Number(r.amountCents) || 0, balance: null }));
-    }
-    return ledger.map((tx) => describeTx(tx, marketTitles));
-  }, [ledgerUnavailable, requests, ledger, marketTitles]);
+  const txs = useMemo(() => (ledger || []).map((tx) => describeTx(tx, marketTitles)), [ledger, marketTitles]);
   const shownTxs = txTab === "All" ? txs : txs.filter((x) => x.type === txTab);
 
   return (
@@ -202,7 +191,7 @@ export default function Wallet() {
       {success && (
         <Pop className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 rounded-xl bg-yess text-yes text-[14px]">
           <span className="font-semibold">Request submitted.</span>
-          <span className="text-tx2">You’ll receive an email when it’s processed.</span>
+          <span className="text-tx2">An admin will review it.</span>
           <button onClick={() => setSuccess(false)} className="ml-auto border-0 bg-transparent text-mu text-[13px] cursor-pointer hover:text-tx">
             Dismiss
           </button>
@@ -212,28 +201,26 @@ export default function Wallet() {
 
       <div className="flex flex-wrap gap-4 items-stretch">
         <Pop delay={0.1} className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[22px]`}>
-          <div>
+          {balance !== null && <div>
             <div className="text-[13px] text-mu mb-2">Available balance</div>
             <div className="flex items-center gap-3">
               <Coin size={30} ring={4} />
-              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none"><AnimatedNumber>{balance === null ? "—" : fmtPzc(balance)}</AnimatedNumber></span>
+              <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] leading-none"><AnimatedNumber>{fmtPzc(balance)}</AnimatedNumber></span>
               <span className="text-[15px] text-mu self-end pb-1">PZC</span>
             </div>
-          </div>
+          </div>}
           <div className="flex flex-col border-t border-bd">
-            <div className="flex justify-between py-3 border-b border-bd text-[14px]">
-              <span className="text-tx2">In open positions</span><span className="font-mono"><AnimatedNumber>{fmtPzc(inPositions)}</AnimatedNumber></span>
-            </div>
-            <div className="flex justify-between py-3 border-b border-bd text-[14px]">
+            {summary && <div className="flex justify-between py-3 border-b border-bd text-[14px]">
+              <span className="text-tx2">In open positions</span><span className="font-mono"><AnimatedNumber>{fmtPzc(summary.openPositionValueCents)}</AnimatedNumber></span>
+            </div>}
+            {requests && <div className="flex justify-between py-3 border-b border-bd text-[14px]">
               <span className="text-tx2">Pending requests</span><span className="font-mono text-amt"><AnimatedNumber>{fmtPzc(pending)}</AnimatedNumber></span>
-            </div>
-            <div className="flex justify-between py-3 text-[14px] font-semibold">
-              <span>Total account value</span><span className="font-mono"><AnimatedNumber>{fmtPzc((balance ?? 0) + inPositions)}</AnimatedNumber></span>
-            </div>
+            </div>}
+            {summary && <div className="flex justify-between py-3 text-[14px] font-semibold">
+              <span>Total account value</span><span className="font-mono"><AnimatedNumber>{fmtPzc(summary.netWorthCents)}</AnimatedNumber></span>
+            </div>}
           </div>
-          <div className="mt-auto text-[12.5px] text-mu">
-            {wallet?.updatedAt ? `Last updated ${fmtDateTime(wallet.updatedAt)} · ` : ""}1 winning share pays 1.00 PZC
-          </div>
+          {wallet?.updatedAt && <div className="mt-auto text-[12.5px] text-mu">Last updated {fmtDateTime(wallet.updatedAt)}</div>}
         </Pop>
 
         <Pop delay={0.2} className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[18px]`}>
@@ -289,7 +276,7 @@ export default function Wallet() {
           >
             {submitting ? "Submitting…" : "Submit Request"}
           </button>
-          <p className="m-0 text-[12.5px] text-mu">An admin will review your request. You'll be notified once it's processed.</p>
+          <p className="m-0 text-[12.5px] text-mu">An admin will review your request.</p>
         </Pop>
       </div>
 
@@ -325,19 +312,18 @@ export default function Wallet() {
                     <span className={`text-right font-mono font-semibold ${x.amt > 0 ? "text-yes" : "text-tx"}`}>
                       <AnimatedNumber>{x.amt > 0 ? "+" : x.amt < 0 ? "−" : ""}{fmtPzc(Math.abs(x.amt))}</AnimatedNumber>
                     </span>
-                    <span className="text-right font-mono text-mu"><AnimatedNumber>{x.balance == null ? "—" : fmtPzc(x.balance)}</AnimatedNumber></span>
+                    <span className="text-right font-mono text-mu"><AnimatedNumber>{fmtPzc(x.balance)}</AnimatedNumber></span>
                   </div>
                 ))
               ) : (
                 <div className="px-[22px] py-10 text-center text-[14px] text-mu">
                   {ledgerLoading
                     ? "Loading…"
-                    : ledgerUnavailable && (txTab === "Trades" || txTab === "Payouts")
-                      ? `${txTab} history isn’t available yet.`
-                      : txTab === "All" ? "No transactions yet." : `No ${txTab.toLowerCase()} yet.`}
+                    : !ledger ? "Transactions couldn’t be loaded."
+                    : txTab === "All" ? "No transactions yet." : `No ${txTab.toLowerCase()} yet.`}
                 </div>
               )}
-              {!ledgerUnavailable && ledgerNext !== null && (
+              {ledgerNext !== null && (
                 <div className="px-[22px] py-3 border-t border-bd text-center">
                   <button
                     onClick={() => loadLedger(ledgerNext)}
@@ -352,7 +338,7 @@ export default function Wallet() {
           </div>
         </Pop>
 
-        <Pop as="section" delay={0.45} className={`${card} flex-[1_1_320px] min-w-0 overflow-hidden`}>
+        {requests && <Pop as="section" delay={0.45} className={`${card} flex-[1_1_320px] min-w-0 overflow-hidden`}>
           <div className="px-[22px] py-[18px] border-b border-bd">
             <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Request history</h2>
           </div>
@@ -372,7 +358,7 @@ export default function Wallet() {
           ) : (
             <div className="px-[22px] py-10 text-center text-[14px] text-mu">No fund requests yet</div>
           )}
-        </Pop>
+        </Pop>}
       </div>
     </Page>
   );

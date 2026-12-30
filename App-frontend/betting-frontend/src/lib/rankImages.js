@@ -19,7 +19,7 @@ export default rankImages;
 
 /** "BRONZE_1" → "Bronze 1",  "GOLD_3" → "Gold 3" */
 export function formatRank(raw) {
-  if (!raw) return "—";
+  if (!raw) return "";
   return raw
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
@@ -54,7 +54,7 @@ export function rankProgress(points = 0) {
 /** A leaderboard entry from the API, in the shape LeaderboardCard takes. */
 export const toRanking = (entry) => ({
   userId: String(entry.userId),
-  userName: entry.username || "Unknown",
+  userName: entry.username ?? "",
   rank: entry.position,
   value: Number(entry.overallPoints) || 0,
   byline: `${formatRank(computeRank(entry.overallPoints))} · ${entry.resolvedMarketsCount} resolved`,

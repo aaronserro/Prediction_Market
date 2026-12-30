@@ -2,13 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ErrorNote, LiveDot, Page as SitePage, Segmented, Spinner, Tabs, card } from "../components/ui.jsx";
 import { newIdempotencyKey, request } from "../lib/api.js";
-import { getJSON, isBinary, outcomeLabel, pageItems, summarize, useMarketData, volumeOf } from "../lib/markets.js";
-import { fixtureSource, useDataSource } from "../lib/dataSource.js";
+import { fetchMarkets, getJSON, isBinary, loadPrices, loadTrades, outcomeLabel, pageItems, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import SignupGate from "../components/SignupGate.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import MarketChart from "../components/MarketChart.jsx";
-import { buildHistory, toPath, xTicks } from "../lib/history.js";
+import { RANGES as SPANS, buildHistory, changeSince, toPath, xTicks } from "../lib/history.js";
 import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
 import { useWallet } from "../lib/wallet.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -18,18 +17,11 @@ const RANGES = ["1D", "1W", "1M", "ALL"];
 const QTYS = [10, 50, 100];
 const MAX_TRADE_QUANTITY = 10_000;
 const CHART_H = 260;
-const WATCH_KEY = "pryzm-watch";
-
-const readWatch = () => {
-  try { return JSON.parse(localStorage.getItem(WATCH_KEY) || "[]"); } catch { return []; }
-};
-
 const NONE = [];
 
 /* Upgraded buttons for the embedded view. */
 const tint = (c, pct) => `color-mix(in oklab, ${c} ${pct}%, transparent)`;
 const pressable = "transition-[transform,background-color,color,border-color,box-shadow,filter] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-sf disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100";
-const Diamond = () => <span className="w-[5px] h-[5px] mt-2 bg-am rotate-45 flex-none" />;
 
 /** Maps backend trade errors to user-facing text. */
 function tradeErrorMessage(err) {
@@ -62,23 +54,26 @@ async function postTrade(side, body, idempotencyKey) {
   }
 }
 
+/** The price now, and a chart of past trades once there are some. */
 function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) {
   const lead = outcomes.find((o) => o.isYes) || outcomes[0];
   const lines = binary
     ? [{ id: lead?.id, color: "var(--pr)" }]
     : [...outcomes].sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).slice(0, 4).map((o) => ({ id: o.id, color: o.color }));
-  const legend = [...outcomes].sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).slice(0, 4);
+  const legend = [...outcomes].filter((o) => o.p !== null).sort((a, b) => b.p - a.p).slice(0, 4);
+  const traded = lines.some((ln) => history.series[ln.id]?.some((v) => v !== null));
+  if (!traded && (binary ? lead.p === null : !legend.length)) return null;
 
   return (
     <div className={`${card} px-[22px] py-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         {binary ? (
           <div className="flex items-baseline gap-2.5">
-            <span className="font-mono text-4xl font-semibold tracking-[-0.05em] text-pr leading-none"><AnimatedNumber quick>{lead?.p ?? "—"}%</AnimatedNumber></span>
-            <span className="text-[14px] text-mu">chance</span>
-            {weekChange !== 0 && (
+            {lead.p !== null && <><span className="font-mono text-4xl font-semibold tracking-[-0.05em] text-pr leading-none"><AnimatedNumber quick>{lead.p}%</AnimatedNumber></span>
+            <span className="text-[14px] text-mu">chance</span></>}
+            {!!weekChange && (
               <span className={`font-mono text-[13px] font-medium ${weekChange > 0 ? "text-yes" : "text-no"}`}>
-                {weekChange > 0 ? "▲" : "▼"} <AnimatedNumber>{Math.abs(weekChange).toFixed(1)}</AnimatedNumber> past week
+                {weekChange > 0 ? "▲" : "▼"} <AnimatedNumber>{Math.abs(weekChange)}</AnimatedNumber> past week
               </span>
             )}
           </div>
@@ -87,14 +82,15 @@ function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) 
             {legend.map((o) => (
               <span key={o.id} className="flex items-center gap-[7px] text-[13.5px] text-tx2">
                 <span className="w-[9px] h-[9px] rounded-none" style={{ background: o.color }} />
-                {o.label} <span className="font-mono font-semibold text-tx"><AnimatedNumber quick>{o.p ?? "—"}%</AnimatedNumber></span>
+                {o.label} <span className="font-mono font-semibold text-tx"><AnimatedNumber quick>{o.p}%</AnimatedNumber></span>
               </span>
             ))}
           </div>
         )}
-        <Segmented options={RANGES} value={range} onChange={setRange} mono />
+        {traded && <Segmented options={RANGES} value={range} onChange={setRange} mono />}
       </div>
 
+      {traded && <>
       <div className="relative mt-[18px] pr-10" style={{ height: CHART_H }}>
         <div className="absolute inset-0 flex flex-col justify-between font-mono text-[11px] text-mu">
           {["100%", "75%", "50%", "25%", "0%"].map((l) => (
@@ -117,13 +113,13 @@ function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) 
       <div className="flex justify-between mt-2 pr-10 font-mono text-[11px] text-mu">
         {xTicks(history.start, history.end, range).map((t, i) => <span key={i}>{t}</span>)}
       </div>
+      </>}
     </div>
   );
 }
 
 function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCancel, onConfirm, busy }) {
   const isBuy = action === "BUY";
-  const price = isBuy ? outcome.buy : outcome.sell;
   const [quote, setQuote] = useState(null);
   const maxSellQuantity = Math.min(Math.floor(held), MAX_TRADE_QUANTITY);
   // Sells are limited by both shares held and the backend's per-trade maximum.
@@ -140,7 +136,7 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
     let alive = true;
     setQuote(null);
     getJSON(`/api/v1/markets/${market.id}/outcomes/${outcome.id}/quote?quantity=${qty}`)
-      .then((q) => alive && setQuote(Number(q)))
+      .then((q) => alive && setQuote(q == null ? null : Number(q)))
       .catch(() => {});
     return () => { alive = false; };
   }, [isBuy, market.id, outcome.id, qty]);
@@ -150,8 +146,6 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
-
-  const total = isBuy && Number.isFinite(quote) ? quote : price * qty;
 
   const liquidityB = Number(market.liquidityB) || 0;
   const lmsrOutcomes = (market.outcomes || []).map((o) => {
@@ -166,7 +160,6 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
       projected: Math.max(0, projected),
     };
   });
-  const fixedEstimate = Number.isFinite(Number(price)) ? Number(price) * qty : 0;
   const averageLmsrPrice = isBuy && Number.isFinite(quote) && qty > 0
     ? quote / qty
     : null;
@@ -229,12 +222,12 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
           <div className="flex flex-col gap-2.5 px-4 py-3.5 rounded-xl bg-sf2 text-[14px]">
             <div className="flex justify-between"><span className="text-mu">Action</span><span className={`font-semibold ${isBuy ? "text-yes" : "text-amt"}`}>{action}</span></div>
             <div className="flex justify-between gap-4"><span className="text-mu">Outcome</span><span className="font-semibold truncate">{outcome.label}</span></div>
-            <div className="flex justify-between"><span className="text-mu">Price</span><span className="font-mono">{fmtPzc(price)} PZC / share</span></div>
+            <div className="flex justify-between"><span className="text-mu">Current price</span><span className="font-mono">{fmtPzc(outcome.p)} PZC / share</span></div>
             <div className="pt-2.5 mt-0.5 border-t border-bd">
-              <div className="flex justify-between mb-2">
+              {liquidityB > 0 && <div className="flex justify-between mb-2">
                 <span className="text-mu">Liquidity (b)</span>
-                <span className="font-mono font-semibold">{liquidityB || "—"}</span>
-              </div>
+                <span className="font-mono font-semibold">{liquidityB}</span>
+              </div>}
               <div className="text-[12px] text-mu mb-1">Outstanding shares</div>
               <div className="flex flex-col gap-1.5">
                 {lmsrOutcomes.map((o) => (
@@ -245,29 +238,17 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
                 ))}
               </div>
             </div>
-            {isBuy && (
+            {quote !== null && (
               <>
                 <div className="flex justify-between gap-4">
-                  <span className="text-mu">Fixed-price estimate</span>
-                  <span className="font-mono">{fmtPzc(fixedEstimate)} PZC</span>
+                  <span className="text-mu">Average price</span>
+                  <span className="font-mono">{fmtPzc(averageLmsrPrice)} PZC / share</span>
                 </div>
-                {averageLmsrPrice !== null && (
-                  <div className="flex justify-between gap-4">
-                    <span className="text-mu">Average LMSR price</span>
-                    <span className="font-mono">{fmtPzc(averageLmsrPrice)} PZC / share</span>
-                  </div>
-                )}
+                <div className="flex justify-between pt-2.5 border-t border-bd">
+                  <span className="font-semibold">Total cost</span>
+                  <span className="font-mono text-[17px] font-semibold text-amt">{fmtPzc(quote)} PZC</span>
+                </div>
               </>
-            )}
-            <div className="flex justify-between pt-2.5 border-t border-bd">
-              <span className="font-semibold">{isBuy ? "Total cost" : "Total proceeds"}</span>
-              <span className="font-mono text-[17px] font-semibold text-amt">{isBuy ? "" : "≈ "}{fmtPzc(total)} PZC</span>
-            </div>
-            {isBuy && (
-              <div className="flex justify-between gap-4">
-                <span className="text-mu truncate">Payout if {outcome.label}</span>
-                <span className="font-mono text-yes font-semibold">{fmtPzc(100 * qty)} PZC</span>
-              </div>
             )}
             {!isBuy && (
               <div className="flex justify-between gap-4">
@@ -275,7 +256,6 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
                 <span className={`font-mono ${overHeld ? "text-no font-semibold" : ""}`}>{fmt(held)} shares</span>
               </div>
             )}
-            <div className="text-[12px] text-mu">Per-trade limit: {MAX_TRADE_QUANTITY.toLocaleString()} shares</div>
           </div>
           {error && <div className="mt-3 rounded-xl px-4 py-3 text-[13.5px] bg-nos text-no">{error}</div>}
         </div>
@@ -303,8 +283,8 @@ function EmbeddedShell({ children, className = "" }) {
 
 /**
  * @param embedded  render inside another page (/storm-test/:marketId). Off by default.
- *                  When on: no site footer, no Watch/Share or related markets, rules,
- *                  comments and activity sit in the side column, and the chart and
+ *                  When on: no site footer, no Share or related markets, rules
+ *                  and activity sit in the side column, and the chart and
  *                  trade buttons use the upgraded MarketChart and button styles.
  *                  Switching markets keeps the current one on screen until the next loads.
  * @param reduced   with embedded: skip the chart's draw-in animation.
@@ -333,20 +313,13 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
   const [tradeError, setTradeError] = useState("");
   const tradeIntentRef = useRef(null);
   const [toast, setToast] = useState(null); // { kind, text }
-  const [watched, setWatched] = useState(() => readWatch().includes(marketId));
   const [shared, setShared] = useState(false);
-  const [comments, setComments] = useState(null); // null = no comments API for this source
   const [gate, setGate] = useState(null);
 
-  // Signed in: real API. Signed out: fixtures. A signed-in user opening a
-  // fixture-only market (e.g. from /storm-test) falls back to a read-only preview.
-  const preferred = useDataSource();
-  const [src, setSrc] = useState(preferred);
-  const preview = Boolean(user) && src.name === "fixtures";
-  const canTrade = Boolean(user) && !preview;
+  const canTrade = Boolean(user);
 
   const loadPositions = useCallback(
-    () => getJSON("/api/v1/positions/me").then((d) => setPositions(pageItems(d))).catch(() => {}),
+    () => getJSON("/api/v1/positions/me?size=100").then((d) => setPositions(pageItems(d))).catch(() => {}),
     []
   );
 
@@ -355,27 +328,16 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
     setLoading(true);
     setError("");
     if (!embedded) setSel(0);
-    setWatched(readWatch().includes(marketId));
-    setComments(null);
-    const find = () =>
-      preferred.fetchMarket(marketId)
-        .then((m) => ({ m, s: preferred }))
-        .catch((e) => {
-          if (preferred === fixtureSource) throw e;
-          return fixtureSource.fetchMarket(marketId).then((m) => ({ m, s: fixtureSource })).catch(() => { throw e; });
-        });
-    find()
-      .then(async ({ m, s }) => {
+    getJSON(`/api/v1/markets/${marketId}`)
+      .then(async (m) => {
+        // Trades and positions are only available when signed in.
+        const [p, t] = await Promise.all([loadPrices(m, { force: true }), user ? loadTrades(m.id, { force: true }) : null]);
         if (!alive) return;
-        const [p, t, c] = await Promise.all([s.loadPrices(m, { force: true }), s.loadTrades(m.id, { force: true }), s.loadComments(m.id)]);
-        if (!alive) return;
-        setSrc(s);
         setMarket(m);
         setPrices(p);
         setTrades(t);
-        setComments(c);
-        s.fetchMarkets().then((d) => alive && setAllMarkets(Array.isArray(d) ? d : [])).catch(() => {});
-        if (user && s !== fixtureSource) loadPositions();
+        fetchMarkets().then((d) => alive && setAllMarkets(d)).catch(() => {});
+        if (user) loadPositions();
       })
       .catch((e) => alive && setError(e.message || "Failed to load market"))
       .finally(() => {
@@ -384,7 +346,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         if (embedded) setSel(0);
       });
     return () => { alive = false; };
-  }, [marketId, loadPositions, preferred, user, embedded]);
+  }, [marketId, loadPositions, user, embedded]);
 
   useEffect(() => {
     if (!toast) return;
@@ -407,9 +369,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         isYes,
         p,
         totalOutstanding: Number(o.totalOutstanding) || 0,
-        buy: p === null ? "—" : Math.max(1, p),
-        sell: p === null ? "—" : Math.max(1, p - 1),
-        vol: trades ? volumeOf(own) : null,
+        vol: volumeOf(trades) === null ? null : volumeOf(own),
         color: binary ? (isYes ? "var(--yes)" : "var(--no)") : COLORS[i % COLORS.length],
       };
     });
@@ -417,11 +377,9 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
 
   const history = useMemo(() => (market ? buildHistory(market, trades, prices, range) : null), [market, trades, prices, range]);
   const weekChange = useMemo(() => {
-    if (!market || !binary) return 0;
-    const yes = outcomes.find((o) => o.isYes);
-    const pts = buildHistory(market, trades, prices, "1W").series[yes?.id] || [];
-    return pts.length ? Math.round((pts[pts.length - 1] - pts[0]) * 10) / 10 : 0;
-  }, [market, binary, outcomes, trades, prices]);
+    const yes = binary ? outcomes.find((o) => o.isYes) : null;
+    return yes ? changeSince(trades, yes.id, yes.p, SPANS["1W"]) : null;
+  }, [binary, outcomes, trades]);
 
   const related = useMemo(
     () =>
@@ -430,7 +388,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         .slice(0, 3),
     [allMarkets, market]
   );
-  const { prices: relatedPrices } = useMarketData(embedded ? NONE : related, { source: src });
+  const { prices: relatedPrices } = useMarketData(embedded ? NONE : related);
 
   // Embedded: keep showing the previous market while the next one loads.
   if (loading && !(embedded && market)) return <Page><Spinner /></Page>;
@@ -459,10 +417,10 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
 
   const open = (outcomeIndex, action) => {
     const o = outcomes[outcomeIndex];
-    if (!isActive || prices[o?.id] === undefined || preview) return;
+    if (!isActive || prices[o?.id] === undefined) return;
     if (!user) {
       setSel(outcomeIndex);
-      setGate({ market, outcome: { label: o.label, price: action === "BUY" ? o.buy : o.sell }, side: action });
+      setGate({ market, outcome: { label: o.label, price: action === "BUY" ? o.p : null }, side: action });
       return;
     }
     const held = heldOf(o.id);
@@ -507,12 +465,10 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         { marketId: market.id, outcomeId: o.id, quantity: qty },
         tradeIntentRef.current.key
       );
-      const n = res.quantity ?? res.filledQuantity ?? qty;
-      const at = res.pricePerShare ?? res.pricePerShareCents ?? (isBuy ? o.buy : o.sell);
-      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${n} shares of ${o.label} at ${fmtPzc(at)} PZC` });
+      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${res.quantity} shares of ${o.label} at ${fmtPzc(res.pricePerShare)} PZC` });
       tradeIntentRef.current = null;
       setModal(null);
-      const [p, t] = await Promise.all([src.loadPrices(market, { force: true }), src.loadTrades(market.id, { force: true })]);
+      const [p, t] = await Promise.all([loadPrices(market, { force: true }), loadTrades(market.id, { force: true })]);
       setPrices(p);
       setTrades(t);
       loadPositions();
@@ -523,14 +479,6 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
     } finally {
       setBusy(false);
     }
-  };
-
-  const toggleWatch = () => {
-    if (!user) { setGate({ market, reason: "Sign up to build a watchlist" }); return; }
-    const list = readWatch();
-    const next = watched ? list.filter((id) => id !== market.id) : [...list, market.id];
-    try { localStorage.setItem(WATCH_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
-    setWatched(!watched);
   };
 
   const share = async () => {
@@ -545,7 +493,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
     } catch { /* dismissed */ }
   };
 
-  // Rules, comments and activity: under the outcomes normally, in the side column when embedded.
+  // Rules and activity: under the outcomes normally, in the side column when embedded.
   const infoTabs = (
           <Pop delay={0.4} className={`${card} overflow-hidden`}>
             <Tabs
@@ -553,91 +501,36 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
               onChange={setTab}
               tabs={[
                 { value: "rules", label: "Rules" },
-                { value: "comments", label: "Comments", count: comments ? comments.length : "" },
-                { value: "activity", label: "Activity", count: trades ? trades.length : "" },
+                { value: "activity", label: "Activity", count: trades ? trades.total : "" },
               ]}
             />
             {tab === "rules" && (
               <div className="px-[22px] py-5 flex flex-col gap-[18px]">
                 {market.description && <p className="m-0 text-[14.5px] leading-[1.65] text-tx2">{market.description}</p>}
                 <div className="grid gap-3.5 p-4 rounded-xl bg-sf2 grid-cols-[repeat(auto-fit,minmax(160px,1fr))]">
-                  <div><div className="text-xs text-mu mb-[3px]">Closes</div><div className="text-[14px] font-[550]">{fmtDateTime(market.endDate)}</div></div>
-                  <div><div className="text-xs text-mu mb-[3px]">Created</div><div className="text-[14px] font-[550]">{fmtDate(market.createdAt)}</div></div>
+                  {market.endDate && <div><div className="text-xs text-mu mb-[3px]">Closes</div><div className="text-[14px] font-[550]">{fmtDateTime(market.endDate)}</div></div>}
+                  {market.createdAt && <div><div className="text-xs text-mu mb-[3px]">Created</div><div className="text-[14px] font-[550]">{fmtDate(market.createdAt)}</div></div>}
                   <div><div className="text-xs text-mu mb-[3px]">Outcomes</div><div className="text-[14px] font-[550]"><AnimatedNumber>{outcomes.length}</AnimatedNumber></div></div>
-                  <div><div className="text-xs text-mu mb-[3px]">Resolution source</div><div className="text-[14px] font-[550]">{market.resolutionSource || "—"}</div></div>
+                  {market.resolutionSource && <div><div className="text-xs text-mu mb-[3px]">Resolution source</div><div className="text-[14px] font-[550]">{market.resolutionSource}</div></div>}
                 </div>
-                <div className="flex flex-col gap-[9px] text-[14px] text-tx2">
-                  <div className="flex gap-2.5"><Diamond />Market resolves based on official results</div>
-                  <div className="flex gap-2.5"><Diamond />Trades execute instantly at displayed prices</div>
-                  <div className="flex gap-2.5"><Diamond />Winning shares pay out 1.00 PZC each</div>
-                </div>
-              </div>
-            )}
-            {tab === "comments" && (
-              <div className="px-[22px] py-[18px] flex flex-col gap-1">
-                <div className="flex gap-2.5 mb-3">
-                  <input
-                    disabled={canTrade}
-                    readOnly={!user}
-                    onFocus={() => !user && setGate({ market, reason: "Sign up to join the discussion" })}
-                    placeholder="Add a comment"
-                    className="flex-1 min-w-0 h-[42px] rounded-none border border-bd2 bg-sf text-tx px-3.5 text-[14px] outline-none disabled:opacity-60 placeholder:text-mu"
-                  />
-                  <button
-                    disabled={canTrade}
-                    onClick={() => !user && setGate({ market, reason: "Sign up to join the discussion" })}
-                    className="h-[42px] px-4 border-0 rounded-none bg-act enabled:hover:bg-acth text-onact text-[14px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Post
-                  </button>
-                </div>
-                {comments === null ? (
-                  <div className="py-8 border-t border-bd text-center text-[14px] text-mu">Comments are coming soon.</div>
-                ) : comments.length === 0 ? (
-                  <div className="py-8 border-t border-bd text-center text-[14px] text-mu">No comments yet. Start the conversation.</div>
-                ) : (
-                  comments.map((c) => (
-                    <div key={c.id} className="flex gap-3 py-3 border-t border-bd">
-                      <div className="w-8 h-8 rounded-full bg-sf2 text-tx2 flex items-center justify-center text-[13px] font-semibold flex-none">
-                        {c.user.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                          <span className="font-semibold">{c.user}</span>
-                          {c.holding && (
-                            <span className={`px-[7px] py-px rounded-none text-[11.5px] font-semibold ${
-                              c.holding.outcome.toLowerCase() === "no" ? "bg-nos text-no" : c.holding.outcome.toLowerCase() === "yes" ? "bg-yess text-yes" : "bg-prs text-prt"
-                            }`}>
-                              Holds <AnimatedNumber>{fmt(c.holding.shares)}</AnimatedNumber> {c.holding.outcome}
-                            </span>
-                          )}
-                          <span className="text-mu">{timeAgo(c.createdAt)}</span>
-                        </div>
-                        <div className="text-[14px] leading-[1.55] text-tx2 mt-1">{c.text}</div>
-                        <div className="text-xs text-mu mt-1.5">♥ <AnimatedNumber>{c.likes}</AnimatedNumber></div>
-                      </div>
-                    </div>
-                  ))
-                )}
               </div>
             )}
             {tab === "activity" && (
               <div className="px-[22px] pt-1.5 pb-2.5">
                 {trades === null ? (
-                  <div className="py-8 text-center text-[14px] text-mu">Sign in to see recent trades.</div>
+                  <div className="py-8 text-center text-[14px] text-mu">{user ? "Trades couldn’t be loaded." : "Sign in to see recent trades."}</div>
                 ) : activity.length === 0 ? (
                   <div className="py-8 text-center text-[14px] text-mu">No trades yet. Be the first.</div>
                 ) : (
                   activity.map((a) => {
                     const buy = a.side === "BUY";
-                    const name = a.user || "trader";
                     return (
                       <div key={a.id} className="flex items-center gap-3 py-[11px] border-b border-bd last:border-b-0 text-[14px]">
                         <div className="w-7 h-7 rounded-full bg-sf2 text-tx2 flex items-center justify-center text-xs font-semibold flex-none">
-                          {name.charAt(0).toUpperCase()}
+                          {(a.user || "").charAt(0).toUpperCase()}
                         </div>
                         <span className="flex-1 min-w-0">
-                          <span className="font-semibold">{name === user?.username ? "You" : name}</span>{" "}
+                          <span className="font-semibold">{a.user === user?.username ? "You" : a.user}</span>{" "}
                           <span className={`font-[550] ${buy ? "text-yes" : "text-no"}`}>{buy ? "bought" : "sold"}</span>{" "}
                           <span className="font-mono"><AnimatedNumber>{a.quantity}</AnimatedNumber></span> {a.outcomeName} at <span className="font-mono"><AnimatedNumber>{fmtPzc(a.pricePerShare)}</AnimatedNumber> PZC</span>
                         </span>
@@ -674,14 +567,11 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                 {isResolved ? "RESOLVED" : market.status === "UPCOMING" ? "UPCOMING" : "CLOSED"}
               </span>
             )}
-            <span><span className="font-mono text-tx2"><AnimatedNumber>{volume === null ? "—" : fmtPzc(volume)}</AnimatedNumber></span> PZC vol</span>
-            <span>Closes {fmtDate(market.endDate)}</span>
+            {volume !== null && <span><span className="font-mono text-tx2"><AnimatedNumber>{fmtPzc(volume)}</AnimatedNumber></span> PZC vol</span>}
+            {market.endDate && <span>Closes {fmtDate(market.endDate)}</span>}
           </div>
         </div>
         {!embedded && <div className="flex gap-2">
-          <button onClick={toggleWatch} className={`${ghostBtn} ${watched ? "!text-prt !bg-prs !border-prs" : ""}`}>
-            {watched ? "Watching" : "Watch"}
-          </button>
           <button onClick={share} className={ghostBtn}>{shared ? "Link copied" : "Share"}</button>
         </div>}
       </Pop>
@@ -692,7 +582,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
           <Pop delay={0.1}>
           {embedded ? (
             <MarketChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange}
-              sample={src.name === "fixtures"} drawKey={market.id} reduced={reduced} />
+              drawKey={market.id} reduced={reduced} />
           ) : (
             <PriceChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange} />
           )}
@@ -701,11 +591,11 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
           {outcomes.length > 0 ? (
             <Pop delay={0.3} className={`${card} overflow-hidden`}>
               <div className={`grid ${rowCols} gap-3.5 px-[22px] py-3 border-b border-bd bg-sf2 text-xs text-mu font-medium`}>
-                <span>Outcome</span><span className="text-right">Chance</span><span className="hidden sm:block" />
+                <span>Outcome</span><span className="text-right">{outcomes.some((o) => o.p !== null) && "Chance"}</span><span className="hidden sm:block" />
               </div>
               {outcomes.map((o, i) => {
                 const on = i === sel;
-                const disabled = !isActive || o.p === null || preview;
+                const disabled = !isActive || o.p === null;
                 const noShares = canTrade && heldOf(o.id) <= 0;
                 return (
                   <div
@@ -723,10 +613,10 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                             <span className="px-[7px] py-px rounded-none bg-yess text-yes text-[11.5px] font-semibold flex-none">Winner</span>
                           )}
                         </div>
-                        <div className="text-xs text-mu mt-0.5"><span className="font-mono"><AnimatedNumber>{o.vol === null ? "—" : fmtPzc(o.vol)}</AnimatedNumber></span> PZC vol</div>
+                        {o.vol !== null && <div className="text-xs text-mu mt-0.5"><span className="font-mono"><AnimatedNumber>{fmtPzc(o.vol)}</AnimatedNumber></span> PZC vol</div>}
                       </div>
                     </div>
-                    <div className="text-right font-mono text-[18px] font-semibold tracking-[-0.03em]"><AnimatedNumber quick>{o.p ?? "—"}%</AnimatedNumber></div>
+                    <div className="text-right font-mono text-[18px] font-semibold tracking-[-0.03em]">{o.p !== null && <AnimatedNumber quick>{o.p}%</AnimatedNumber>}</div>
                     <div className="col-span-2 sm:col-span-1 grid grid-cols-2 gap-2">
                       {embedded ? (
                         <button
@@ -736,7 +626,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                           style={{ borderColor: tint("var(--yes)", 30) }}
                         >
                           <span>Buy {binary ? o.label : ""}</span>
-                          <span className="font-mono px-1.5 py-px rounded-md text-[13px]" style={{ background: tint("var(--yes)", 16) }}><AnimatedNumber quick>{o.buy}</AnimatedNumber></span>
+                          {o.p !== null && <span className="font-mono px-1.5 py-px rounded-md text-[13px]" style={{ background: tint("var(--yes)", 16) }}><AnimatedNumber quick>{o.p}</AnimatedNumber></span>}
                         </button>
                       ) : (
                       <button
@@ -744,7 +634,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                         onClick={(e) => { e.stopPropagation(); open(i, "BUY"); }}
                         className="h-10 border-0 rounded-none bg-yess text-yes text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        Buy <span className="font-mono"><AnimatedNumber quick>{o.buy}</AnimatedNumber></span>
+                        Buy {o.p !== null && <span className="font-mono"><AnimatedNumber quick>{o.p}</AnimatedNumber></span>}
                       </button>
                       )}
                       {embedded ? (
@@ -756,7 +646,6 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                           style={{ borderColor: tint("var(--no)", 30) }}
                         >
                           <span>Sell</span>
-                          <span className="font-mono px-1.5 py-px rounded-md text-[13px]" style={{ background: tint("var(--no)", 16) }}><AnimatedNumber quick>{o.sell}</AnimatedNumber></span>
                         </button>
                       ) : (
                       <button
@@ -765,7 +654,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                         onClick={(e) => { e.stopPropagation(); open(i, "SELL"); }}
                         className="h-10 border-0 rounded-none bg-nos text-no text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
-                        Sell <span className="font-mono"><AnimatedNumber quick>{o.sell}</AnimatedNumber></span>
+                        Sell
                       </button>
                       )}
                     </div>
@@ -789,21 +678,11 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                 <span className="w-2.5 h-2.5 rounded-none flex-none" style={{ background: selected.color }} />
                 <span className="truncate">{selected.label}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2 mb-4">
-                <div className="p-3 rounded-none bg-sf2">
-                  <div className="text-xs text-mu">Buy price</div>
-                  <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] mt-0.5"><AnimatedNumber quick>{selected.buy}</AnimatedNumber></div>
-                </div>
-                <div className="p-3 rounded-none bg-sf2">
-                  <div className="text-xs text-mu">Sell price</div>
-                  <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] mt-0.5"><AnimatedNumber quick>{selected.sell}</AnimatedNumber></div>
-                </div>
-              </div>
-              {preview ? (
-                <div className="px-3.5 py-3 rounded-none bg-sf2 text-tx2 text-[13.5px] font-[550]">
-                  This is a sample market and isn’t open for trading.
-                </div>
-              ) : isActive ? (
+              {selected.p !== null && <div className="p-3 mb-4 rounded-none bg-sf2">
+                <div className="text-xs text-mu">Current price</div>
+                <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] mt-0.5"><AnimatedNumber quick>{selected.p}</AnimatedNumber></div>
+              </div>}
+              {isActive ? (
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     onClick={() => open(sel, "BUY")}
@@ -827,35 +706,32 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                 </div>
               ) : isResolved ? (
                 <div className="px-3.5 py-3 rounded-none bg-yess text-yes text-[13.5px] font-[550]">
-                  Market resolved{winner ? ` · Winner: ${winner.label}` : ""}. Winning shares paid 1.00 PZC each.
+                  Market resolved{winner ? ` · Winner: ${winner.label}` : ""}.
                 </div>
               ) : (
                 <div className="px-3.5 py-3 rounded-none bg-ams text-amt text-[13.5px] font-[550]">
                   {market.status === "UPCOMING"
-                    ? `Trading opens ${fmtShortDate(market.startDate)}.`
+                    ? market.startDate ? `Trading opens ${fmtShortDate(market.startDate)}.` : "Trading hasn’t opened yet."
                     : "Trading is closed. This market is awaiting resolution."}
                 </div>
               )}
-              <div className="flex flex-col gap-[9px] mt-4 pt-4 border-t border-bd text-[13.5px]">
-                {canTrade && <div className="flex justify-between gap-3">
+              {(!canTrade || holding || balance !== null) && <div className="flex flex-col gap-[9px] mt-4 pt-4 border-t border-bd text-[13.5px]">
+                {holding && <div className="flex justify-between gap-3">
                   <span className="text-mu">Your position</span>
                   <span className="font-mono text-right">
                     <AnimatedNumber>{heldSelected > 0
                       ? `${fmt(heldSelected)} shares · avg ${fmtPzc(holding.avgBuyPriceCents)} PZC`
-                      : holding
-                        ? `Closed · realized ${signedPzc(holding.realizedPnlCents)} PZC`
-                        : "—"}</AnimatedNumber>
+                      : `Closed · realized ${signedPzc(holding.realizedPnlCents)} PZC`}</AnimatedNumber>
                   </span>
                 </div>}
-                <div className="flex justify-between gap-3"><span className="text-mu">Payout if correct</span><span className="font-mono">1.00 PZC / share</span></div>
-                {canTrade ? (
-                  <div className="flex justify-between gap-3"><span className="text-mu">Available</span><span className="font-mono"><AnimatedNumber>{balance === null ? "—" : `${fmtPzc(balance)} PZC`}</AnimatedNumber></span></div>
-                ) : !user && (
+                {canTrade ? balance !== null && (
+                  <div className="flex justify-between gap-3"><span className="text-mu">Available</span><span className="font-mono"><AnimatedNumber>{`${fmtPzc(balance)} PZC`}</AnimatedNumber></span></div>
+                ) : (
                   <div className="text-mu">
                     New account registration is paused. <Link to="/login" className="text-pr hover:text-prh font-medium">Log in</Link> to trade with free PZC.
                   </div>
                 )}
-              </div>
+              </div>}
             </Pop>
           )}
 
@@ -883,7 +759,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                     className="flex items-center gap-3 px-[18px] py-3 border-b border-bd last:border-b-0 text-tx text-[13.5px] hover:bg-sf2"
                   >
                     <span className="flex-1 min-w-0 leading-[1.35]">{r.title}</span>
-                    <span className="font-mono text-[14px] font-semibold"><AnimatedNumber quick>{p ?? "—"}%</AnimatedNumber></span>
+                    {p != null && <span className="font-mono text-[14px] font-semibold"><AnimatedNumber quick>{p}%</AnimatedNumber></span>}
                   </Link>
                 );
               })}

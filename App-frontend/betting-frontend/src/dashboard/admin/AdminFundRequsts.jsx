@@ -19,7 +19,7 @@ const TABS = [
 ];
 
 export default function AdminFundRequests() {
-  const [requests, setRequests] = useState([]);
+  const [requests, setRequests] = useState(null); // null until loaded
   const [currentStatus, setCurrentStatus] = useState("PENDING");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -32,6 +32,7 @@ export default function AdminFundRequests() {
     (async () => {
       setLoading(true);
       setErrorMsg("");
+      setRequests(null);
       try {
         const data = await fetchFundRequestsByStatus(currentStatus);
         // Each request includes userId and username.
@@ -50,9 +51,6 @@ export default function AdminFundRequests() {
 
     return () => { cancelled = true; };
   }, [currentStatus, navigate]);
-
-  // Fund request amounts are stored in integer cents.
-  const formatAmount = (amountCents) => (amountCents == null ? "—" : `${fmtPzc(amountCents)} PZC`);
 
   // 409 = the request is no longer PENDING (processed elsewhere); drop it from this list.
   function handleConflict(id, err) {
@@ -108,11 +106,11 @@ export default function AdminFundRequests() {
           <Tabs
             value={currentStatus}
             onChange={setCurrentStatus}
-            tabs={TABS.map((t) => ({ value: t.id, label: t.label, count: t.id === currentStatus && !loading ? requests.length : "" }))}
+            tabs={TABS.map((t) => ({ value: t.id, label: t.label, count: t.id === currentStatus && requests ? requests.length : "" }))}
           />
           {loading ? (
             <Spinner />
-          ) : requests.length === 0 ? (
+          ) : !requests ? null : requests.length === 0 ? (
             <div className="py-12 text-center text-[14px] text-mu">No {currentStatus.toLowerCase()} fund requests.</div>
           ) : (
             <div className="overflow-x-auto -mt-px">
@@ -133,9 +131,9 @@ export default function AdminFundRequests() {
                     <tr key={req.id} className="hover:bg-sf2 transition-colors">
                       <td className={`${tdCls} font-mono text-mu`}>{req.id}</td>
                       <td className={`${tdCls} font-[550]`}>
-                        {req.username || req.userId || "—"}
+                        {req.username || req.userId}
                       </td>
-                      <td className={`${tdCls} text-right font-mono font-semibold whitespace-nowrap`}><AnimatedNumber>{formatAmount(req.amountCents)}</AnimatedNumber></td>
+                      <td className={`${tdCls} text-right font-mono font-semibold whitespace-nowrap`}><AnimatedNumber>{`${fmtPzc(req.amountCents)} PZC`}</AnimatedNumber></td>
                       <td className={`${tdCls} text-tx2 max-w-xs break-words`}>{req.reason}</td>
                       <td className={tdCls}><StatusPill status={req.status} /></td>
                       <td className={`${tdCls} text-mu whitespace-nowrap`}>{fmtDateTime(req.createdAt)}</td>

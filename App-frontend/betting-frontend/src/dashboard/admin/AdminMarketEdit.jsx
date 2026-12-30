@@ -5,8 +5,8 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
 import { ErrorNote, Field, Notice, Page, Spinner, StatusPill, btnAmber, btnPrimary, btnSecondary, card, inputCls, tdCls, textareaCls, thCls } from "../../components/ui.jsx";
 import { request } from "../../lib/api.js";
-import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fromLocalInput, toLocalInput } from "../../lib/format.js";
-import { errorFromResponse, loadPrices, pageItems } from "../../lib/markets.js";
+import { catLabel, fmtDate, fmtDateTime, fmtPzc, fromLocalInput, toLocalInput } from "../../lib/format.js";
+import { errorFromResponse, loadPrices, loadTrades, volumeOf } from "../../lib/markets.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://api.pryzm.ca" : "http://localhost:8080");
 
@@ -42,8 +42,8 @@ export default function AdminMarketEdit() {
   const [prices, setPrices] = useState({});
 
   // Trades data
-  const [trades, setTrades] = useState([]);
-  const [tradesLoading, setTradesLoading] = useState(false);
+  const [trades, setTrades] = useState(null); // null when they couldn't be loaded
+  const [tradesLoading, setTradesLoading] = useState(true);
 
   // Fetch market details
   useEffect(() => {
@@ -82,34 +82,16 @@ export default function AdminMarketEdit() {
     fetchMarket();
   }, [marketId]);
 
-  // Fetch trades for this market (shell - backend endpoint not implemented yet)
+  // Fetch the latest trades for this market
   useEffect(() => {
-    const fetchTrades = async () => {
-      setTradesLoading(true);
-
-      try {
-        // TODO: Implement backend endpoint /api/v1/admin/markets/{marketId}/trades
-        const res = await fetch(`${API_BASE_URL}/api/v1/trades/${marketId}`, {
-          method: "GET",
-          credentials: "include",
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setTrades(pageItems(data).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)));
-        } else {
-          setTrades([]);
-        }
-      } catch {
-        setTrades([]);
-      } finally {
-        setTradesLoading(false);
-      }
-    };
-
-    if (marketId) {
-      fetchTrades();
-    }
+    let alive = true;
+    setTradesLoading(true);
+    loadTrades(marketId, { force: true }).then((t) => {
+      if (!alive) return;
+      setTrades(t);
+      setTradesLoading(false);
+    });
+    return () => { alive = false; };
   }, [marketId]);
 
   // Save market changes
@@ -204,7 +186,7 @@ export default function AdminMarketEdit() {
     );
   }
 
-  const volume = trades.reduce((sum, t) => sum + (Number(t.totalAmount) || 0), 0);
+  const volume = volumeOf(trades);
   const isResolved = market.status === "RESOLVED";
   const resolvePending = market.status === "CLOSED" && !!market.winningOutcomeId;
   const winner = market.outcomes?.find((o) => o.id === market.winningOutcomeId);
@@ -220,8 +202,8 @@ export default function AdminMarketEdit() {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-mu">
               <span className="px-[9px] py-[3px] rounded-md bg-prs text-prt font-semibold">{catLabel(market.category)}</span>
               <StatusPill status={market.status} />
-              <span><span className="font-mono text-tx2"><AnimatedNumber>{fmt(volume)}</AnimatedNumber></span> PZC vol</span>
-              <span><span className="font-mono text-tx2"><AnimatedNumber>{trades.length}</AnimatedNumber></span> trades</span>
+              {volume !== null && <span><span className="font-mono text-tx2"><AnimatedNumber>{fmtPzc(volume)}</AnimatedNumber></span> PZC vol</span>}
+              {trades && <span><span className="font-mono text-tx2"><AnimatedNumber>{trades.total}</AnimatedNumber></span> trades</span>}
             </div>
           </div>
           <Link to={`/markets/${market.id}`} className={btnSecondary}>View public page</Link>
@@ -281,11 +263,13 @@ export default function AdminMarketEdit() {
             <section className={`${card} overflow-hidden`}>
               <div className="px-[22px] py-[18px]">
                 <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
-                  Trades <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{trades.length}</AnimatedNumber></span>
+                  Trades {trades && <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{trades.total}</AnimatedNumber></span>}
                 </h2>
               </div>
               {tradesLoading ? (
                 <Spinner />
+              ) : !trades ? (
+                <div className="py-10 text-center text-[14px] text-mu border-t border-bd">Trades couldn’t be loaded.</div>
               ) : trades.length === 0 ? (
                 <div className="py-10 text-center text-[14px] text-mu border-t border-bd">No trades yet.</div>
               ) : (
@@ -304,12 +288,12 @@ export default function AdminMarketEdit() {
                     <tbody>
                       {trades.map((trade, idx) => (
                         <tr key={trade.id ?? idx} className="hover:bg-sf2 transition-colors">
-                          <td className={`${tdCls} font-[550]`}>{trade.user || "—"}</td>
-                          <td className={`${tdCls} text-tx2`}>{trade.outcomeName || "—"}</td>
-                          <td className={tdCls}>{trade.side ? <StatusPill status={trade.side} /> : "—"}</td>
-                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{trade.quantity ?? "—"}</AnimatedNumber></td>
-                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{trade.pricePerShare == null ? "—" : fmtPzc(trade.pricePerShare)}</AnimatedNumber></td>
-                          <td className={`${tdCls} text-mu whitespace-nowrap`}>{trade.createdAt ? fmtDateTime(trade.createdAt) : "—"}</td>
+                          <td className={`${tdCls} font-[550]`}>{trade.user}</td>
+                          <td className={`${tdCls} text-tx2`}>{trade.outcomeName}</td>
+                          <td className={tdCls}><StatusPill status={trade.side} /></td>
+                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{trade.quantity}</AnimatedNumber></td>
+                          <td className={`${tdCls} text-right font-mono`}><AnimatedNumber>{fmtPzc(trade.pricePerShare)}</AnimatedNumber></td>
+                          <td className={`${tdCls} text-mu whitespace-nowrap`}>{fmtDateTime(trade.createdAt)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -323,8 +307,8 @@ export default function AdminMarketEdit() {
           <aside className="flex-[1_1_300px] min-w-0 flex flex-col gap-4">
             <div className={`${card} p-5 flex flex-col gap-3 text-[13.5px]`}>
               <div className="text-[14px] font-semibold">Market info</div>
-              <div className="flex justify-between gap-3"><span className="text-mu">Created</span><span>{fmtDate(market.createdAt)}</span></div>
-              <div className="flex justify-between gap-3"><span className="text-mu">Closes</span><span>{fmtDate(market.endDate)}</span></div>
+              {market.createdAt && <div className="flex justify-between gap-3"><span className="text-mu">Created</span><span>{fmtDate(market.createdAt)}</span></div>}
+              {market.endDate && <div className="flex justify-between gap-3"><span className="text-mu">Closes</span><span>{fmtDate(market.endDate)}</span></div>}
               <div>
                 <div className="text-mu mb-1">Market ID</div>
                 <div className="font-mono text-xs break-all text-tx2">{market.id}</div>
@@ -339,7 +323,7 @@ export default function AdminMarketEdit() {
                 {market.outcomes.map((outcome, idx) => (
                   <div key={outcome.id || idx} className="flex items-center gap-3 px-[18px] py-3 border-b border-bd last:border-b-0 text-[14px]">
                     <span className="flex-1 min-w-0 truncate font-[550]">{outcome.label || outcome.description || `Outcome ${idx + 1}`}</span>
-                    <span className="font-mono font-semibold"><AnimatedNumber quick>{prices[outcome.id] != null ? `${prices[outcome.id]}%` : "—"}</AnimatedNumber></span>
+                    {prices[outcome.id] != null && <span className="font-mono font-semibold"><AnimatedNumber quick>{prices[outcome.id]}%</AnimatedNumber></span>}
                   </div>
                 ))}
               </div>

@@ -34,7 +34,7 @@ export default function Leaderboard() {
         return [...byUser.values()].sort((a, b) => a.position - b.position);
       });
       setPage(Number(response?.page) || 0);
-      setTotalElements(Number(response?.totalElements) || nextItems.length);
+      setTotalElements(Number(response?.totalElements) || 0);
       setHasNext(Boolean(response?.hasNext));
     } catch (requestError) {
       setError(requestError?.message || "The leaderboard could not be loaded.");
@@ -56,10 +56,10 @@ export default function Leaderboard() {
         title="Leaderboard"
         subtitle="Overall all-time rankings from signed log-score points earned in resolved markets."
       >
-        <div className="text-right">
+        {entries.length > 0 && <div className="text-right">
           <div className="font-mono text-[22px] font-semibold"><AnimatedNumber>{fmt(totalElements)}</AnimatedNumber></div>
           <div className="text-[12.5px] text-mu">ranked predictors</div>
-        </div>
+        </div>}
       </PageHeader>
       </Pop>
 

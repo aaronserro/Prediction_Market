@@ -206,7 +206,6 @@ export function LineChart({ lines, height, area = false, gridLines = 3 }) {
 export function MarketCard({ market, summary, onTrade, onOpen, variant = "default" }) {
   const upcoming = market.status === "UPCOMING";
   const s = summary || {};
-  const pct = (v) => (v === null || v === undefined ? "—" : v);
   const byLabel = (l) => (market.outcomes || []).find((o) => (o.label || "").trim().toLowerCase() === l);
 
   // Buttons are spans inside the card link; intercept the click when gating.
@@ -251,9 +250,9 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
           </div>
           <div className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em]">{market.title}</div>
         </div>
-        {s.binary && (
+        {s.binary && s.yes != null && (
           <div className="text-right flex-none">
-            <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber quick>{pct(s.yes)}%</AnimatedNumber></div>
+            <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber quick>{s.yes}%</AnimatedNumber></div>
             <div className="text-[11px] text-mu">chance</div>
           </div>
         )}
@@ -262,10 +261,10 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
       {s.binary ? (
         <div className="grid grid-cols-2 gap-2 mt-auto">
           <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("yes"), "YES", s.yes) : undefined} className={yesBigCls}>
-            Yes <span className="font-mono"><AnimatedNumber quick>{pct(s.yes)}</AnimatedNumber></span>
+            Yes {s.yes != null && <span className="font-mono"><AnimatedNumber quick>{s.yes}</AnimatedNumber></span>}
           </span>
           <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(byLabel("no"), "NO", s.no) : undefined} className={noBigCls}>
-            No <span className="font-mono"><AnimatedNumber quick>{pct(s.no)}</AnimatedNumber></span>
+            No {s.no != null && <span className="font-mono"><AnimatedNumber quick>{s.no}</AnimatedNumber></span>}
           </span>
         </div>
       ) : (
@@ -273,21 +272,21 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
           {(s.rows || (market.outcomes || []).slice(0, 3).map((o) => ({ id: o.id, label: o.label, pct: null }))).map((o) => (
             <div key={o.id} className="flex items-center gap-2.5 text-[13.5px]">
               <span className="flex-1 min-w-0 truncate text-tx2">{o.label}</span>
-              <span className="font-mono font-semibold w-[38px] text-right"><AnimatedNumber quick>{pct(o.pct)}%</AnimatedNumber></span>
+              {o.pct != null && <span className="font-mono font-semibold w-[38px] text-right"><AnimatedNumber quick>{o.pct}%</AnimatedNumber></span>}
               <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "YES", o.pct) : undefined} className={yesSmallCls}>Yes</span>
-              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "NO", o.pct == null ? null : 100 - o.pct) : undefined} className={noSmallCls}>No</span>
+              <span role={tradeable ? "button" : undefined} onClick={tradeable ? trade(o, "NO", null) : undefined} className={noSmallCls}>No</span>
             </div>
           ))}
         </div>
       )}
 
-      <div className={`flex items-center gap-2 pt-3 text-xs ${storm ? "border-t border-white/10 text-[#aeb6d5]" : "border-t border-bd text-mu"}`}>
+      {(s.volume != null || market.endDate) && <div className={`flex items-center gap-2 pt-3 text-xs ${storm ? "border-t border-white/10 text-[#aeb6d5]" : "border-t border-bd text-mu"}`}>
         <LiveDot pulse={false} color={upcoming ? "var(--am)" : "var(--yes)"} />
-        <span>
-          <span className={`font-mono ${storm ? "text-[#d8e2ff]" : "text-tx2"}`}><AnimatedNumber>{s.volume === null || s.volume === undefined ? "—" : fmtVol(s.volume)}</AnimatedNumber></span> PZC vol
-        </span>
-        <span className="ml-auto">Closes {fmtShortDate(market.endDate)}</span>
-      </div>
+        {s.volume != null && <span>
+          <span className={`font-mono ${storm ? "text-[#d8e2ff]" : "text-tx2"}`}><AnimatedNumber>{fmtVol(s.volume)}</AnimatedNumber></span> PZC vol
+        </span>}
+        {market.endDate && <span className="ml-auto">Closes {fmtShortDate(market.endDate)}</span>}
+      </div>}
     </Link>
   );
 }
@@ -387,18 +386,3 @@ export function Modal({ onClose, children, maxWidth = 420 }) {
 /** Table header row cell classes. */
 export const thCls = "px-[22px] py-2.5 text-left text-xs text-mu font-medium bg-sf2 border-y border-bd whitespace-nowrap";
 export const tdCls = "px-[22px] py-3.5 text-[14px] border-b border-bd";
-
-/** Two-tone switch used on Settings. */
-export function Toggle({ on, onChange, label }) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      className={`relative inline-flex h-6 w-[42px] flex-none items-center rounded-full p-[3px] border-0 cursor-pointer transition-colors ${on ? "bg-pr" : "bg-bd2"}`}
-    >
-      <span className={`block h-[18px] w-[18px] rounded-full bg-white shadow-seg transition-transform ${on ? "translate-x-[18px]" : ""}`} />
-    </button>
-  );
-}

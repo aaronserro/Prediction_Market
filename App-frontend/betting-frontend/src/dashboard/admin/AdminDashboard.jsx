@@ -8,8 +8,6 @@ import { ErrorNote, Page, PageHeader, Spinner, StatusPill, btnSecondary, card, t
 import { request } from "../../lib/api.js";
 import { catLabel, fmtDateTime, fmtPzc, fmtShortDate } from "../../lib/format.js";
 
-const EMPTY_PAGE = { items: [], totalElements: 0 };
-
 function pageData(value) {
   return {
     items: Array.isArray(value?.items) ? value.items : [],
@@ -21,7 +19,7 @@ function StatCard({ label, value, hint }) {
   return (
     <div className={`${card} px-[22px] py-5`}>
       <div className="text-[13px] text-mu mb-1.5">{label}</div>
-      <div className="font-mono text-[26px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber>{value ?? "—"}</AnimatedNumber></div>
+      <div className="font-mono text-[26px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber>{value}</AnimatedNumber></div>
       {hint && <div className="mt-1 text-[12.5px] text-mu">{hint}</div>}
     </div>
   );
@@ -85,7 +83,7 @@ function PendingRequests({ requests }) {
         <div key={fundRequest.id} className="flex items-center gap-3 px-[22px] py-3 border-b border-bd last:border-b-0 text-[13.5px]">
           <div className="flex-1 min-w-0">
             <div className="font-[550] truncate">{fundRequest.username || `User ${fundRequest.userId}`}</div>
-            <div className="mt-0.5 text-[12px] text-mu truncate">{fundRequest.reason} · {fmtDateTime(fundRequest.createdAt)}</div>
+            <div className="mt-0.5 text-[12px] text-mu truncate">{[fundRequest.reason, fmtDateTime(fundRequest.createdAt)].filter(Boolean).join(" · ")}</div>
           </div>
           <span className="font-mono font-semibold whitespace-nowrap"><AnimatedNumber>{fmtPzc(fundRequest.amountCents)}</AnimatedNumber> PZC</span>
         </div>
@@ -104,7 +102,7 @@ function ActiveMarkets({ markets }) {
         <Link key={market.id} to={`/admin/markets/${market.id}`} className="flex items-center gap-3 px-[22px] py-3 border-b border-bd last:border-b-0 text-[13.5px] hover:bg-sf2 transition-colors">
           <div className="flex-1 min-w-0">
             <div className="font-[550] truncate">{market.title}</div>
-            <div className="mt-0.5 text-[12px] text-mu">{catLabel(market.category)} · closes {fmtShortDate(market.endDate)}</div>
+            <div className="mt-0.5 text-[12px] text-mu">{catLabel(market.category)}{market.endDate && ` · closes ${fmtShortDate(market.endDate)}`}</div>
           </div>
           <StatusPill status={market.status} />
         </Link>
@@ -114,9 +112,9 @@ function ActiveMarkets({ markets }) {
 }
 
 export default function AdminDashboard() {
-  const [usersPage, setUsersPage] = useState(EMPTY_PAGE);
-  const [pendingPage, setPendingPage] = useState(EMPTY_PAGE);
-  const [activeMarketsPage, setActiveMarketsPage] = useState(EMPTY_PAGE);
+  const [usersPage, setUsersPage] = useState(null);
+  const [pendingPage, setPendingPage] = useState(null);
+  const [activeMarketsPage, setActiveMarketsPage] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -161,15 +159,18 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
-          <StatCard label="User accounts" value={loading ? "…" : usersPage.totalElements} hint="All provisioned accounts" />
-          <StatCard label="Pending fund requests" value={loading ? "…" : pendingPage.totalElements} hint="Awaiting an administrator decision" />
-          <StatCard label="Active markets" value={loading ? "…" : activeMarketsPage.totalElements} hint="Currently open for trading" />
-        </div>
+        {/* All three load together. */}
+        {usersPage && (
+          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            <StatCard label="User accounts" value={usersPage.totalElements} hint="All provisioned accounts" />
+            <StatCard label="Pending fund requests" value={pendingPage.totalElements} hint="Awaiting an administrator decision" />
+            <StatCard label="Active markets" value={activeMarketsPage.totalElements} hint="Currently open for trading" />
+          </div>
+        )}
 
         {loading ? (
           <div className={card}><Spinner /></div>
-        ) : (
+        ) : usersPage && (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)] items-start">
             <UsersTable users={usersPage.items} />
             <div className="flex flex-col gap-4">

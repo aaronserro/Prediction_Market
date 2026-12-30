@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Chips, ErrorNote, MarketCard, MarketGrid, Page, PageHeader, Segmented, Spinner } from "../components/ui.jsx";
-import { CATEGORIES, isOpenListing, summarize, useMarketData, volumeOf } from "../lib/markets.js";
-import { useDataSource } from "../lib/dataSource.js";
+import { CATEGORIES, fetchMarkets, isOpenListing, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import SignupGate from "../components/SignupGate.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
@@ -22,8 +21,6 @@ export default function Markets() {
   const [sort, setSort] = useState("Trending");
   const [gate, setGate] = useState(null);
   const { user } = useAuth();
-  // Signed in: real API. Signed out: fixtures (see FIXTURES.md).
-  const source = useDataSource();
 
   const setSearch = (q) => setParams(q ? { q } : {}, { replace: true });
 
@@ -31,26 +28,26 @@ export default function Markets() {
     let alive = true;
     setLoading(true);
     setError("");
-    source.fetchMarkets(category)
-      .then((data) => alive && setMarkets(Array.isArray(data) ? data : []))
+    fetchMarkets(category)
+      .then((data) => alive && setMarkets(data))
       .catch((e) => { if (alive) { setError(e.message); setMarkets([]); } })
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [category, source]);
+  }, [category]);
 
   const open = useMemo(() => markets.filter(isOpenListing), [markets]);
-  const { prices, trades } = useMarketData(open, { trades: true, source });
+  const { prices, trades } = useMarketData(open, { trades: !!user });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = open.filter((m) => !q || m.title.toLowerCase().includes(q));
     const key = {
-      Trending: (m) => -(trades[m.id]?.length || 0),
+      Trending: (m) => -(trades[m.id]?.total || 0),
       Volume: (m) => -(volumeOf(trades[m.id]) || 0),
       "Closing soon": (m) => new Date(m.endDate).getTime() || Infinity,
-    }[sort];
+    }[user ? sort : "Closing soon"];
     return [...list].sort((a, b) => key(a) - key(b));
-  }, [open, search, sort, trades]);
+  }, [open, search, sort, trades, user]);
 
   const clear = () => { setCategory("ALL"); setSearch(""); };
 
@@ -72,14 +69,15 @@ export default function Markets() {
 
       <Pop delay={0.1} className="flex flex-wrap items-center justify-between gap-3 pb-[18px] mb-5 border-b border-bd">
         <Chips options={CHIPS} value={category} onChange={setCategory} />
-        <Segmented options={SORTS} value={sort} onChange={setSort} />
+        {/* The other two orders go by trades, which signed-out visitors can't load. */}
+        {user && <Segmented options={SORTS} value={sort} onChange={setSort} />}
       </Pop>
 
       {error && <div className="mb-5"><ErrorNote>{error}</ErrorNote></div>}
 
       {loading ? (
         <Spinner />
-      ) : filtered.length === 0 ? (
+      ) : error ? null : filtered.length === 0 ? (
         <Pop className="py-16 px-6 text-center border border-dashed border-bd2 rounded-2xl text-mu text-[14.5px]">
           <div>{search || category !== "ALL" ? "No markets match your filters." : "No markets available."}</div>
           {(search || category !== "ALL") && (

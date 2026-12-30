@@ -5,7 +5,6 @@
 //  - a soft fill under a Yes/No line and a marker at the current price
 //  - a hover (or arrow-key) readout with the date and every line's probability
 //  - lines that draw left to right over 0.8s when the market or range changes
-//  - an optional "Sample data" tag
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Segmented, card } from "./ui.jsx";
@@ -81,7 +80,7 @@ const fmtTick = (t, range) =>
     ? new Date(t).toLocaleTimeString("en-US", { hour: "numeric" })
     : new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-export default function MarketChart({ outcomes, history, range, setRange, binary, weekChange, sample = false, drawKey, reduced = false }) {
+export default function MarketChart({ outcomes, history, range, setRange, binary, weekChange, drawKey, reduced = false }) {
   const [boxRef, w] = useWidth();
   const [hover, setHover] = useState(null); // index into the series
   const [focusLine, setFocusLine] = useState(null); // outcome id emphasised from the legend
@@ -96,7 +95,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
   );
 
   const n = history.series[lines[0]?.id]?.length || 0;
-  const { lo, hi, step } = domainOf(lines.map((l) => history.series[l.id] || []));
+  const { lo, hi, step } = domainOf(lines.map((l) => (history.series[l.id] || []).filter((v) => v !== null)));
   const plotW = Math.max(0, w - AXIS_W);
   const x = (i) => (n <= 1 ? 0 : (i / (n - 1)) * plotW);
   const y = (v) => PAD_T + (1 - (v - lo) / (hi - lo)) * (H - PAD_T - PAD_B);
@@ -104,10 +103,10 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
   const timeAt = (i) => history.start + ((history.end - history.start) * i) / Math.max(1, n - 1);
 
   const paths = lines.map((l) => {
-    const pts = (history.series[l.id] || []).map((v, i) => [x(i), y(v)]);
-    return { ...l, d: smoothPath(pts), last: pts[pts.length - 1] };
+    const pts = (history.series[l.id] || []).map((v, i) => [x(i), y(v), v]).filter((pt) => pt[2] !== null);
+    return { ...l, d: smoothPath(pts), first: pts[0], last: pts[pts.length - 1] };
   });
-  const area = binary && paths[0]?.d ? `${paths[0].d} L${plotW.toFixed(1)} ${H} L0 ${H} Z` : null;
+  const area = binary && paths[0]?.d ? `${paths[0].d} L${plotW.toFixed(1)} ${H} L${paths[0].first[0].toFixed(1)} ${H} Z` : null;
   const gid = `mc-${String(drawKey || "base").replace(/[^a-zA-Z0-9_-]/g, "")}-${range}`;
 
   const pick = (clientX, el) => {
@@ -133,7 +132,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         {binary ? (
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] text-pr leading-none">{lead?.p ?? "—"}%</span>
+            <span className="font-mono text-[44px] font-semibold tracking-[-0.05em] text-pr leading-none">{lead.p}%</span>
             <span className="text-[14px] text-mu whitespace-nowrap">chance of Yes</span>
             {weekChange !== 0 && (
               <span className={`font-mono text-[13px] font-medium whitespace-nowrap ${weekChange > 0 ? "text-yes" : "text-no"}`}>
@@ -155,17 +154,12 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
                 }`}
               >
                 <span className="w-[9px] h-[9px] rounded-none" style={{ background: o.color }} />
-                {o.label} <span className="font-mono font-semibold text-tx">{o.p ?? "—"}%</span>
+                {o.label} {o.p !== null && <span className="font-mono font-semibold text-tx">{o.p}%</span>}
               </button>
             ))}
           </div>
         )}
         <div className="flex items-center gap-2.5">
-          {sample && (
-            <span className="px-2 py-[3px] rounded-md border border-bd2 text-[11.5px] text-mu" title="These markets have no real trades yet; the history is generated.">
-              Sample data
-            </span>
-          )}
           <Segmented options={RANGES} value={range} onChange={setRange} mono />
         </div>
       </div>
@@ -235,7 +229,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
                 <line x1={x(hover)} x2={x(hover)} y1={PAD_T - 6} y2={H} stroke="var(--bd2)" />
                 {paths.map((p) => {
                   const v = history.series[p.id]?.[hover];
-                  return v === undefined ? null : <circle key={p.id} cx={x(hover)} cy={y(v)} r={4.5} fill={p.color} stroke="var(--sf)" strokeWidth={2} />;
+                  return v == null ? null : <circle key={p.id} cx={x(hover)} cy={y(v)} r={4.5} fill={p.color} stroke="var(--sf)" strokeWidth={2} />;
                 })}
               </g>
             )}

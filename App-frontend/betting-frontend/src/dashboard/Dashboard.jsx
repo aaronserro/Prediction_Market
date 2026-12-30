@@ -2,14 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useAuth } from "../auth/AuthContext.jsx";
-import { useWallet, userIdOf } from "../lib/wallet.jsx";
+import { userIdOf } from "../lib/wallet.jsx";
 import { getJSON, pageItems } from "../lib/markets.js";
 import { fmt, fmtPzc } from "../lib/format.js";
 import rankImages, { RANK_KEYS, computeRank, formatRank, rankProgress } from "../lib/rankImages.js";
 import { SiteFooter } from "../components/ui.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
-import { isOpenPosition, totals } from "../lib/positions.js";
 import DashboardOverview, { LoadError } from "./DashboardOverview.jsx";
 
 // [greeting, what follows the username]
@@ -85,7 +84,6 @@ function RankProgress({ points }) {
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { balance, failed: walletFailed, refresh: refreshWallet } = useWallet();
   const userId = userIdOf(user);
   const overview = useRef(null);
   const reduced = useReducedMotion();
@@ -93,6 +91,7 @@ export default function Dashboard() {
   const [greeting, end] = picked;
   // Each is null until it loads, and has its own `failed` flag.
   const [positions, setPositions] = useState(null);
+  const [value, setValue] = useState(null); // net worth, in cents
   const [rank, setRank] = useState(null);
   const [failed, setFailed] = useState({});
 
@@ -100,20 +99,16 @@ export default function Dashboard() {
     setFailed((f) => ({ ...f, [key]: false }));
     promise.then(set).catch(() => setFailed((f) => ({ ...f, [key]: true })));
   }, []);
-  const loadPositions = useCallback(() => load("positions", getJSON("/api/v1/positions/me").then(pageItems), setPositions), [load]);
+  const loadPositions = useCallback(() => load("positions", getJSON("/api/v1/positions/me?size=100"), (d) => {
+    setPositions(pageItems(d));
+    setValue(d.summary.netWorthCents);
+  }), [load]);
   const loadRank = useCallback(() => { if (userId) load("rank", getJSON(`/api/v1/ranks/${userId}`), setRank); }, [load, userId]);
 
   useEffect(() => { lastShown = picked; }, [picked]);
   useEffect(() => { loadPositions(); }, [loadPositions]);
   useEffect(() => { loadRank(); }, [loadRank]);
 
-  const retryValue = () => {
-    if (failed.positions) loadPositions();
-    if (walletFailed) refreshWallet();
-  };
-
-  // Cash plus open positions; unknown until both have loaded.
-  const value = balance === null || !positions ? null : balance + totals(positions.filter(isOpenPosition)).value;
   const points = Number(rank?.overallPoints) || 0;
   const rankKey = rank && computeRank(points);
 
@@ -153,8 +148,8 @@ export default function Dashboard() {
               <span className="text-[17px] text-mu">PZC</span>
             </div>
           </Pop>
-        ) : failed.positions || walletFailed ? (
-          <Pop><LoadError onRetry={retryValue}>Your portfolio value couldn’t be loaded.</LoadError></Pop>
+        ) : failed.positions ? (
+          <Pop><LoadError onRetry={loadPositions}>Your portfolio value couldn’t be loaded.</LoadError></Pop>
         ) : null}
       </FadeOnScroll>
 

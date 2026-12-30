@@ -48,7 +48,7 @@ export default function MarketsEvents() {
         endpoint = `${API_BASE_URL}/api/v1/markets/status/${statusFilter}`;
       }
 
-      const res = await fetch(endpoint, {
+      const res = await fetch(`${endpoint}?size=100`, {
         method: "GET",
         credentials: "include",
       });
@@ -110,7 +110,7 @@ export default function MarketsEvents() {
             onChange={setActiveTab}
             tabs={[
               { value: "create", label: "Create market" },
-              { value: "manage", label: "Manage markets", count: activeTab === "manage" && !loading ? markets.length : "" },
+              { value: "manage", label: "Manage markets", count: activeTab === "manage" && !loading && !error ? markets.length : "" },
             ]}
           />
 
@@ -147,7 +147,7 @@ export default function MarketsEvents() {
 
               {loading ? (
                 <Spinner />
-              ) : filteredMarkets.length === 0 ? (
+              ) : error ? null : filteredMarkets.length === 0 ? (
                 <div className="mx-[22px] mb-[22px] py-14 px-6 text-center border border-dashed border-bd2 rounded-2xl">
                   <div className="text-[16px] font-[620] mb-1.5">No markets found</div>
                   <p className="m-0 mx-auto max-w-md text-[14px] text-mu">

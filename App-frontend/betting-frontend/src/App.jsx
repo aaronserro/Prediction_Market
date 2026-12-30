@@ -87,7 +87,7 @@ export default function App() {
           />
           <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
           <Route path="/wallet" element={<ProtectedRoute><Wallet /></ProtectedRoute>} />
-          {/* Public: signed-out visitors browse fixture markets (see FIXTURES.md). */}
+          {/* Public: signed-out visitors can browse markets. */}
           <Route path="/markets" element={<Markets />} />
           <Route path="/portfolio" element={<ProtectedRoute><PortfolioPage /></ProtectedRoute>} />
           <Route path="/leaderboard" element={<ProtectedRoute><Leaderboard /></ProtectedRoute>} />
