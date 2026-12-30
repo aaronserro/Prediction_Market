@@ -28,6 +28,7 @@ import Leaderboard from './pages/Leaderboard.jsx';
 import StormTest from './pages/StormTest.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
 import { WalletProvider } from './lib/wallet.jsx';
+import { useSideNav } from './lib/useSideNav.js';
 
 function HomeRoute() {
   const { user, loading } = useAuth();
@@ -42,6 +43,11 @@ function HomeRoute() {
 
   return <LandingPage />;
 }
+/** Holds the pages, moved over to make room for the side nav when it shows. */
+function Content({ children }) {
+  return <div className={useSideNav() ? 'lg:pl-[232px]' : undefined}>{children}</div>;
+}
+
 export default function App() {
   return (
     <ThemeProvider>
@@ -51,6 +57,7 @@ export default function App() {
         <StarryBackground />
         <MobileSplash />
         <Navbar />
+        <Content>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<GuestRoute><Login /></GuestRoute>} />
@@ -82,6 +89,7 @@ export default function App() {
           <Route path="/storm-test" element={<StormTest />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        </Content>
       </div>
     </WalletProvider>
     </AuthProvider>

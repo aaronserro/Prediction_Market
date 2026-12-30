@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
+import { AUTH_PAGES, useSideNav } from "../lib/useSideNav.js";
 import { Coin } from "./ui.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import Wordmark from "./Wordmark.jsx";
@@ -20,9 +21,6 @@ const LINKS = [
 const GUEST_LINKS = [
   { to: "/markets", label: "Markets" },
 ];
-
-// These render their own header through AuthShell.
-const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", "/verify-email"];
 
 const isActive = (pathname, to) => pathname === to || pathname.startsWith(to + "/");
 
@@ -61,7 +59,8 @@ function SearchBox() {
   );
 }
 
-function UserMenu({ user, isAdmin, onLogout }) {
+/** The account button and its menu. `side` is the side nav's version: full width, with the name, opening upwards. */
+function UserMenu({ user, isAdmin, onLogout, side = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -75,19 +74,20 @@ function UserMenu({ user, isAdmin, onLogout }) {
   const item = "block w-full text-left px-3 py-2 text-[14px] text-tx2 hover:bg-sf2 hover:text-tx";
 
   return (
-    <div className="relative" ref={ref}>
+    <div className={`relative ${side ? "flex-1 min-w-0" : ""}`} ref={ref}>
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Account menu"
-        className="flex items-center gap-1.5 pl-1.5 pr-1 h-9 bg-transparent border-0 cursor-pointer"
+        className={`flex items-center h-9 bg-transparent border-0 cursor-pointer ${side ? "w-full gap-2.5 px-1.5 hover:bg-sf2" : "gap-1.5 pl-1.5 pr-1"}`}
       >
-        <span className="w-[30px] h-[30px] rounded-full bg-prs text-prt flex items-center justify-center text-[13px] font-[650]">
+        <span className="flex-none w-[30px] h-[30px] rounded-full bg-prs text-prt flex items-center justify-center text-[13px] font-[650]">
           {user.username.charAt(0).toUpperCase()}
         </span>
-        <span className="hidden sm:block w-1.5 h-1.5 border-r-[1.5px] border-b-[1.5px] border-mu rotate-45 -translate-y-0.5" />
+        {side && <span className="flex-1 min-w-0 truncate text-left text-[14px] font-medium text-tx">{user.username}</span>}
+        <span className={`hidden sm:block flex-none w-1.5 h-1.5 border-r-[1.5px] border-b-[1.5px] border-mu ${side ? "-rotate-[135deg] translate-y-0.5" : "rotate-45 -translate-y-0.5"}`} />
       </button>
       {open && (
-        <div className="absolute right-0 mt-1.5 w-48 py-1 bg-sf border border-bd rounded-xl shadow-lift z-50">
+        <div className={`absolute w-48 ${side ? "left-0 bottom-full mb-1.5" : "right-0 mt-1.5"} py-1 bg-sf border border-bd rounded-xl shadow-lift z-50`}>
           <div className="px-3 py-2 text-[13px] text-mu truncate">{user.username}</div>
           <div className="border-t border-bd my-1" />
           <Link to="/wallet" className={item} onClick={() => setOpen(false)}>Wallet</Link>
@@ -103,12 +103,68 @@ function UserMenu({ user, isAdmin, onLogout }) {
   );
 }
 
+/** Signed-in navigation on wide screens: a full-height bar on the left with the links stacked. */
+function SideNav({ user, isAdmin, balance, onLogout }) {
+  const { pathname } = useLocation();
+  return (
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 w-[232px] flex-col gap-5 px-4 py-5 overflow-y-auto border-r border-bd bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md">
+      <Link to="/dashboard" aria-label="Pryzm home" className="flex items-center gap-2.5 px-1 text-tx">
+        <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block" />
+        <Wordmark height={19} title="Pryzm" />
+      </Link>
+
+      <div className="flex"><SearchBox /></div>
+
+      <nav aria-label="Main" className="flex flex-col gap-1">
+        <AnimatedBackground
+          defaultValue={LINKS.find(({ to }) => isActive(pathname, to))?.to}
+          className="bg-prs"
+          transition={tabSpring}
+          enableHover
+        >
+          {LINKS.map(({ to, label }) => {
+            const on = isActive(pathname, to);
+            return (
+              <Link
+                key={to}
+                to={to}
+                data-id={to}
+                aria-current={on ? "page" : undefined}
+                className={`flex items-center h-11 px-3 text-[15px] transition-colors duration-300 ${
+                  on ? "text-tx font-semibold" : "text-mu font-medium"
+                } data-[checked=true]:text-prt`}
+              >
+                {label}
+              </Link>
+            );
+          })}
+        </AnimatedBackground>
+      </nav>
+
+      <div className="mt-auto flex flex-col gap-2">
+        <Link to="/wallet" className="flex items-center justify-between h-10 px-3 border border-bd text-tx hover:bg-sf2">
+          <span className="flex items-center gap-2 text-[13px] text-mu"><Coin />Balance</span>
+          <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]">{balance === null ? "—" : fmtPzc(balance)}</span>
+        </Link>
+        <Link to="/wallet" className="flex items-center justify-center h-10 bg-act hover:bg-acth text-onact text-[14px] font-semibold">
+          Add funds
+        </Link>
+        <div className="flex items-center gap-2 pt-3 mt-1 border-t border-bd">
+          <UserMenu side user={user} isAdmin={isAdmin} onLogout={onLogout} />
+          <ThemeToggle />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { balance } = useWallet();
   const nav = useNavigate();
   const { pathname } = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sideNav = useSideNav();
 
   useEffect(() => { setMobileOpen(false); }, [pathname]);
 
@@ -130,9 +186,11 @@ export default function Navbar() {
   };
 
   return (
+    <>
+    {sideNav && <SideNav user={user} isAdmin={isAdmin} balance={balance} onLogout={onLogout} />}
     <header
       data-theme={storm ? "dark" : undefined}
-      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md border-bd"}`}
+      className={`sticky top-0 z-40 border-b ${sideNav ? "lg:hidden" : ""} ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md border-bd"}`}
     >
       {/* Three columns so the logo sits in the exact centre: search and links | logo | account. */}
       <div className="max-w-page mx-auto px-4 sm:px-6 h-[60px] grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 min-w-0">
@@ -236,5 +294,6 @@ export default function Navbar() {
         </div>
       )}
     </header>
+    </>
   );
 }

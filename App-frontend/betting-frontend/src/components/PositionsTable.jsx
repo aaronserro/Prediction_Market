@@ -3,13 +3,13 @@ import { OutcomePill } from "./ui.jsx";
 import { catLabel, fmt, fmtPzc, fmtShortDate, signedPzc, signedPct } from "../lib/format.js";
 import { positionStats } from "../lib/positions.js";
 
-const COLS = "grid-cols-[minmax(0,2.6fr)_minmax(0,1.1fr)_repeat(5,minmax(0,0.8fr))]";
+const COLS = "grid-cols-[minmax(0,2fr)_minmax(0,1fr)_repeat(3,minmax(0,0.6fr))_repeat(2,minmax(0,0.9fr))]";
 
 /** Open positions table. Pass `marketsById` to show a category · close date subline. */
-export default function PositionsTable({ positions, marketsById, stackedPl = false }) {
+export default function PositionsTable({ positions, marketsById }) {
   return (
     <div className="overflow-x-auto">
-      <div className={stackedPl ? "min-w-[820px]" : "min-w-[760px]"}>
+      <div className="min-w-[680px]">
         <div className={`grid ${COLS} gap-3 px-[22px] py-2.5 border-y border-bd bg-sf2 text-xs text-mu font-medium`}>
           <span>Market</span><span>Outcome</span>
           <span className="text-right">Shares</span><span className="text-right">Avg</span>
@@ -40,7 +40,7 @@ export default function PositionsTable({ positions, marketsById, stackedPl = fal
               <span className="text-right font-mono">{fmtPzc(s.value)}</span>
               <span className={`text-right font-mono font-semibold ${plColor}`}>
                 {signedPzc(s.pl)}
-                <span className={`font-normal text-xs ${stackedPl ? "block" : "ml-1"}`}>{signedPct(s.plPct)}</span>
+                <span className="block font-normal text-xs">{signedPct(s.plPct)}</span>
               </span>
             </Link>
           );

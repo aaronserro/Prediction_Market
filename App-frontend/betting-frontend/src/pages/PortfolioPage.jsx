@@ -91,7 +91,7 @@ export default function PortfolioPage() {
             />
             {tab === "open" ? (
               open.length ? (
-                <div className="-mt-px"><PositionsTable positions={open} marketsById={marketsById} stackedPl /></div>
+                <div className="-mt-px"><PositionsTable positions={open} marketsById={marketsById} /></div>
               ) : (
                 <div className="py-12 text-center text-[14px] text-mu">No open positions.</div>
               )

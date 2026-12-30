@@ -12,15 +12,18 @@ export function WalletProvider({ children }) {
   const userId = userIdOf(user);
   const [wallet, setWallet] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false); // the last load failed
 
   const refresh = useCallback(async () => {
-    if (!userId) { setWallet(null); return null; }
+    if (!userId) { setWallet(null); setFailed(false); return null; }
     setLoading(true);
     try {
       const w = await getJSON(`/api/v1/users/${userId}/wallet`);
       setWallet(w);
+      setFailed(false);
       return w;
     } catch {
+      setFailed(true);
       return null;
     } finally {
       setLoading(false);
@@ -32,7 +35,7 @@ export function WalletProvider({ children }) {
   const balance = wallet ? Number(wallet.balanceCents) || 0 : null;
 
   return (
-    <WalletCtx.Provider value={{ wallet, balance, loading, refresh }}>
+    <WalletCtx.Provider value={{ wallet, balance, loading, failed, refresh }}>
       {children}
     </WalletCtx.Provider>
   );
