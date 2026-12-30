@@ -26,7 +26,7 @@ function RankBadge({ points, className = "w-9" }) {
 
 function PodiumEntry({ entry, place }) {
   const first = place === 1;
-  const heights = { 1: "h-28", 2: "h-24", 3: "h-20" };
+  const heights = { 1: "h-32", 2: "h-28", 3: "h-24" };
   return (
     <div className={`flex flex-col items-center min-w-0 ${first ? "order-2" : place === 2 ? "order-1" : "order-3"}`}>
       <div className={`relative rounded-full ring-2 ${first ? "ring-am" : "ring-bd2"}`}>
@@ -123,7 +123,7 @@ export default function Leaderboard() {
       {entries.length > 0 ? (
         <>
           {currentEntry ? (
-            <Pop as="section" delay={0.1} className="rounded-2xl border border-pr/30 bg-prs px-5 py-4 flex flex-wrap items-center gap-4">
+            <Pop as="section" delay={0.1} className="rounded-2xl border border-[color-mix(in_oklab,var(--pr)_30%,transparent)] bg-prs px-5 py-4 flex flex-wrap items-center gap-4">
               <Avatar name={currentEntry.username} />
               <div className="flex-1 min-w-[160px]">
                 <div className="text-[12.5px] text-prt">Your standing</div>
