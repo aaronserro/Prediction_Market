@@ -1,0 +1,74 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@import 'heroui-native/styles';
+
+/* Pryzm fonts, as loaded in app/_layout.tsx. HeroUI needs all four. */
+@theme {
+  --font-normal: 'Geist_400Regular';
+  --font-medium: 'Geist_500Medium';
+  --font-semibold: 'Geist_600SemiBold';
+  --font-bold: 'Geist_700Bold';
+}
+
+/* HeroUI's colour names mapped to the palettes in src/theme.ts. Keep the two in step.
+   The paired selectors replace @variant: iOS/Android read the :root form, and on web
+   the plain class is needed to outrank HeroUI's own defaults (Uniwind 1.14). */
+@layer theme {
+  :root:where(.light, .light *),
+  .light {
+    --background: #f6f5f9;
+    --foreground: #15121d;
+    --surface: #ffffff;
+    --surface-foreground: #15121d;
+    --surface-secondary: #f1f0f5;
+    --surface-secondary-foreground: #15121d;
+    --surface-tertiary: #f1f0f5;
+    --surface-tertiary-foreground: #15121d;
+    --overlay: #ffffff;
+    --overlay-foreground: #15121d;
+    --muted: #6f6b7d;
+    --default: #f1f0f5;
+    --default-foreground: #15121d;
+    --accent: #6d3ae6;
+    --field-background: #ffffff;
+    --field-foreground: #15121d;
+    --success: #0f8a52;
+    --danger: #d43a47;
+    --warning: #f5a50b;
+    --border: #e6e4ec;
+    --separator: #e6e4ec;
+    --link: #6d3ae6;
+    --segment: #ffffff;
+    --segment-foreground: #15121d;
+    --accent-foreground: #ffffff;
+  }
+
+  :root:where(.dark, .dark *),
+  .dark {
+    --background: #0b0a10;
+    --foreground: #f3f2f7;
+    --surface: #13121a;
+    --surface-foreground: #f3f2f7;
+    --surface-secondary: #1c1a25;
+    --surface-secondary-foreground: #f3f2f7;
+    --surface-tertiary: #1c1a25;
+    --surface-tertiary-foreground: #f3f2f7;
+    --overlay: #13121a;
+    --overlay-foreground: #f3f2f7;
+    --muted: #918da1;
+    --default: #1c1a25;
+    --default-foreground: #f3f2f7;
+    --accent: #8b5cf6;
+    --field-background: #13121a;
+    --field-foreground: #f3f2f7;
+    --success: #34c47e;
+    --danger: #f2646f;
+    --warning: #fbbf24;
+    --border: #26232f;
+    --separator: #26232f;
+    --link: #8b5cf6;
+    --segment: #36323f;
+    --segment-foreground: #f3f2f7;
+    --accent-foreground: #ffffff;
+  }
+}

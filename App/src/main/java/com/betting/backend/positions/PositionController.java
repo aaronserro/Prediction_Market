@@ -18,13 +18,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.betting.backend.config.PageResponse;
+import com.betting.backend.positions.dto.PositionPageResponse;
+import com.betting.backend.positions.dto.PositionSummaryResponse;
 import com.betting.backend.user.User;
 import com.betting.backend.user.UserRepository;
 import com.betting.backend.markets.PricingService;
 import com.betting.backend.markets.Market;
 import com.betting.backend.markets.MarketRepository;
 import com.betting.backend.markets.MarketStatus;
+import com.betting.backend.wallet.Repository.WalletRepository;
 
 /**
  * Read-only endpoint for the user's portfolio.
@@ -41,20 +43,23 @@ public class PositionController {
     private final UserRepository userRepository;
     private final PricingService pricingService;
     private final MarketRepository marketRepository;
+    private final WalletRepository walletRepository;
 
     public PositionController(PositionRepository positionRepository,
                               UserRepository userRepository,
                               PricingService pricingService,
-                              MarketRepository marketRepository) {
+                              MarketRepository marketRepository,
+                              WalletRepository walletRepository) {
         this.positionRepository = positionRepository;
         this.userRepository = userRepository;
         this.pricingService = pricingService;
         this.marketRepository = marketRepository;
+        this.walletRepository = walletRepository;
     }
 
     @GetMapping("/me")
     @Transactional(readOnly = true)
-        public ResponseEntity<PageResponse<PositionResponse>> getMyPositions(
+    public ResponseEntity<PositionPageResponse> getMyPositions(
             Principal principal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -65,19 +70,17 @@ public class PositionController {
         var positions = positionRepository.findAllByUser_IdWithMarket(user.getId(),
             PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "createdAt")));
+        List<Position> allPositions = positionRepository.findAllByUser_IdWithMarketUnpaged(user.getId());
 
         List<PositionResponse> out = new ArrayList<>();
         for (Position p : positions) {
             UUID outcomeId = p.getOutcome().getId();
 
             // Use marketId and marketName from Position entity, with fallback to outcome's market
-            UUID marketId = p.getMarketId();
+            UUID marketId = getMarketId(p);
             String marketTitle = p.getMarketName();
 
             // Fallback for existing positions that don't have marketId/marketName populated
-            if (marketId == null && p.getOutcome().getMarket() != null) {
-                marketId = p.getOutcome().getMarket().getId();
-            }
             if (marketTitle == null && p.getOutcome().getMarket() != null) {
                 marketTitle = p.getOutcome().getMarket().getTitle();
             }
@@ -116,10 +119,53 @@ public class PositionController {
             ));
         }
 
-        PageResponse<PositionResponse> response = new PageResponse<>(out, positions.getNumber(),
+        PositionPageResponse response = new PositionPageResponse(out, positions.getNumber(),
             positions.getSize(), positions.getTotalElements(), positions.getTotalPages(),
-            positions.hasNext());
+            positions.hasNext(), summarizePositions(user.getId(), allPositions));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(response);
+    }
+
+    private PositionSummaryResponse summarizePositions(Long userId, List<Position> positions) {
+        long walletBalanceCents = walletRepository.findByUser_Id(userId)
+                .map(wallet -> wallet.getBalanceCents())
+                .orElse(0L);
+        long openCostBasisCents = 0L;
+        long openPositionValueCents = 0L;
+        long realizedPnlCents = 0L;
+
+        for (Position position : positions) {
+            realizedPnlCents = Math.addExact(realizedPnlCents,
+                    position.getRealizedPnl() == null ? 0L : position.getRealizedPnl());
+
+            int quantity = position.getQuantity();
+            if (quantity <= 0) {
+                continue;
+            }
+
+            UUID marketId = getMarketId(position);
+            UUID outcomeId = position.getOutcome().getId();
+            long currentPriceCents = getCurrentPriceCents(marketId, outcomeId);
+            long marketValueCents = Math.multiplyExact((long) quantity, currentPriceCents);
+
+            openCostBasisCents = Math.addExact(openCostBasisCents, position.getCostBasisCents());
+            openPositionValueCents = Math.addExact(openPositionValueCents, marketValueCents);
+        }
+
+        long unrealizedPnlCents = Math.subtractExact(openPositionValueCents, openCostBasisCents);
+        long totalPnlCents = Math.addExact(unrealizedPnlCents, realizedPnlCents);
+        long netWorthCents = Math.addExact(walletBalanceCents, openPositionValueCents);
+
+        return new PositionSummaryResponse(walletBalanceCents, openCostBasisCents,
+                openPositionValueCents, unrealizedPnlCents, realizedPnlCents,
+                totalPnlCents, netWorthCents);
+    }
+
+    private UUID getMarketId(Position position) {
+        UUID marketId = position.getMarketId();
+        if (marketId == null && position.getOutcome().getMarket() != null) {
+            marketId = position.getOutcome().getMarket().getId();
+        }
+        return marketId;
     }
 
     /**

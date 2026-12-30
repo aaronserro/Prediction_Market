@@ -1,228 +1,224 @@
+// Design mockup: Home rebuilt with HeroUI Native. The provider and theme are
+// scoped to this screen, so the rest of the app is unaffected.
+import "../../global.css";
+
 import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Button, Chip, HeroUINativeProvider, ListGroup, Separator, Tabs } from "heroui-native";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PryzmLogo, RankBadge, XpBar } from "../../src/components/graphics";
-import { FeedCard, MarketCard, WatchCard } from "../../src/components/MarketCards";
-import { ApiFailure, Card, Chips, CoinDot, DataUnavailable, EmptyState, Icon, LoadingState, PulseDot, Segmented, Txt } from "../../src/components/ui";
-import { fmt, sgn } from "../../src/data/pryzm";
-import { cardData, myRank } from "../../src/lib/market";
+import { ScopedTheme } from "uniwind";
+import { CountingNumber, formatCount } from "../../src/components/CountingNumber";
+import { NetWorthChart } from "../../src/components/NetWorthChart";
+import { ApiFailure, Icon, IconName } from "../../src/components/ui";
+import { normSeries } from "../../src/data/pryzm";
+import { openMarket } from "../../src/lib/market";
 import { apiErrorMessage } from "../../src/services/api/client";
-import { formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
 
+type Holding = { key: string; marketId: string; outcome?: number; title: string; side: string; shares: number; value: number; pnl: number };
+
+type Props = {
+  /** Amounts in PZC; null until loaded. */
+  cash: number | null; invested: number | null; pnl: number | null;
+  holdings: Holding[];
+  decimals: number;
+  error?: string | null; refreshing?: boolean; onRefresh?: () => void;
+};
+
 export default function Home() {
-  const { c, bal, unread, total, pl, watch, px, markets, categories, user, marketById, realDataUnavailable, fixtureDataEnabled } = useStore();
-  const insets = useSafeAreaInsets();
-  const [mode, setMode] = useState<"Markets" | "Feed">("Markets");
-  const [cat, setCat] = useState("All");
-  const [feedH, setFeedH] = useState(0);
-  const cats = ["All", ...categories];
+  const { fixtureDataEnabled, theme } = useStore();
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ScopedTheme theme={theme}>
+        <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
+          {fixtureDataEnabled ? <FixtureHome /> : <ProductionHome />}
+        </HeroUINativeProvider>
+      </ScopedTheme>
+    </GestureHandlerRootView>
+  );
+}
 
-  if (!fixtureDataEnabled) return <ProductionHome />;
+function FixtureHome() {
+  const { bal, posValue, pl, pos, px, marketById } = useStore();
+  const holdings = pos.flatMap((x): Holding[] => {
+    const market = marketById(x.mid);
+    const price = px[x.mid]?.[x.oi];
+    if (!market || price === undefined) return [];
+    return [{ key: `${x.mid}:${x.oi}`, marketId: x.mid, outcome: x.oi, title: market.title, side: market.o[x.oi][0], shares: x.qty, value: x.qty * price, pnl: x.qty * (price - x.avg) }];
+  });
+  return <HomeView cash={bal} invested={posValue} pnl={pl} holdings={holdings} decimals={0} />;
+}
 
-  if (realDataUnavailable || !user) {
-    return (
-      <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 16 }}><PryzmLogo size={28} /><Txt s={17} w={650}>Pryzm</Txt></View>
-        <DataUnavailable title="Real market data is not configured" message="Authentication can use the live API, but markets, balances, and portfolio data still need backend endpoint contracts." />
-      </View>
-    );
-  }
+function ProductionHome() {
+  const { wallet, apiPositions, positionsPage, refreshAccountData } = useStore();
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const rank = myRank(user);
+  const load = useCallback(
+    () => refreshAccountData().then(() => setError(null), (reason: unknown) => setError(apiErrorMessage(reason))),
+    [refreshAccountData],
+  );
+  useEffect(() => { void load(); }, [load]);
 
-  const cards = markets.filter((m) => cat === "All" || m.cat === cat).map((m) => cardData(m, px, watch, c));
-  const watchCards = watch.map(marketById).filter((market) => market !== undefined).map((market) => cardData(market, px, watch, c));
-  const feed = markets.filter((m) => !m.up).sort((a, b) => b.vol - a.vol).map((m) => cardData(m, px, watch, c));
+  const refresh = () => {
+    setRefreshing(true);
+    void load().finally(() => setRefreshing(false));
+  };
+
+  // Never show a zero balance before the real one has loaded.
+  const ready = positionsPage.state === "ready" || apiPositions.length > 0;
+  const holdings = apiPositions.map((x): Holding => ({
+    key: x.outcomeId, marketId: x.marketId, title: x.marketTitle, side: x.outcomeName, shares: x.quantity,
+    value: x.marketValueCents / 100, pnl: x.unrealizedPnlCents / 100,
+  }));
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 4, paddingHorizontal: 16, paddingBottom: 10 }}>
-        <PryzmLogo size={28} />
-        <Txt s={17} w={650} ls={-0.02}>Pryzm</Txt>
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push("/wallet")} style={{ height: 34, paddingLeft: 10, paddingRight: 12, borderRadius: 999, borderWidth: 1, borderColor: c.bd, backgroundColor: c.sf, flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <CoinDot />
-          <Txt s={13.5} w={600} mono ls={-0.02}>{fmt(bal)}</Txt>
-        </Pressable>
-        <Pressable onPress={() => router.push("/notifications")} style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 1, borderColor: c.bd, backgroundColor: c.sf, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="notifications-outline" size={19} color={c.tx} />
-          {unread > 0 && (
-            <View style={{ position: "absolute", top: -5, right: -5, minWidth: 19, height: 19, paddingHorizontal: 4, borderRadius: 99, backgroundColor: c.no, borderWidth: 2, borderColor: c.bg, alignItems: "center", justifyContent: "center" }}>
-              <Txt s={10.5} w={600} mono c="#fff">{unread}</Txt>
-            </View>
-          )}
-        </Pressable>
+    <HomeView
+      cash={wallet ? wallet.balanceCents / 100 : null}
+      invested={ready ? apiPositions.reduce((sum, x) => sum + x.marketValueCents, 0) / 100 : null}
+      pnl={ready ? apiPositions.reduce((sum, x) => sum + x.unrealizedPnlCents, 0) / 100 : null}
+      holdings={holdings}
+      decimals={2}
+      error={error}
+      refreshing={refreshing}
+      onRefresh={refresh}
+    />
+  );
+}
+
+const RANGES = ["1W", "1M", "3M", "1Y", "All"];
+const NUMERIC = { fontVariant: ["tabular-nums" as const] };
+
+function HomeView({ cash, invested, pnl, holdings, decimals, error, refreshing = false, onRefresh }: Props) {
+  const { c } = useStore();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [range, setRange] = useState("1M");
+  // There is no net-worth history in the backend yet, so the curve is a labelled sample.
+  const sample = useMemo(() => normSeries(41 + RANGES.indexOf(range) * 17, 26), [range]);
+
+  const total = cash === null || invested === null ? null : cash + invested;
+  const totalText = total === null ? "—" : formatCount(total, { decimals });
+  // Sized for the final value, so the text does not shrink while it counts up.
+  const size = Math.min(56, Math.floor((width - 90) / (totalText.length * 0.6)));
+  const cost = invested !== null && pnl !== null ? invested - pnl : 0;
+  const top = [...holdings].sort((a, b) => b.value - a.value).slice(0, 4);
+
+  return (
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerStyle={{ paddingTop: insets.top + 28, paddingBottom: 32 }}
+      showsVerticalScrollIndicator={false}
+      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={c.pr} /> : undefined}
+    >
+      <View className="items-center gap-3 px-5">
+        <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          accessibilityLabel={total === null ? "Net worth loading" : `Net worth ${totalText} PZC`}
+          className="font-semibold text-foreground"
+          style={[NUMERIC, { fontSize: size, letterSpacing: size * -0.03 }]}
+        >
+          {total === null ? "—" : <CountingNumber value={total} decimals={decimals} />}
+          <Text className="font-medium text-muted" style={{ fontSize: 18, letterSpacing: 0 }}> PZC</Text>
+        </Text>
+        {pnl !== null ? (
+          <Chip variant="soft" size="lg" className="self-center" color={pnl >= 0 ? "success" : "danger"} accessibilityLabel={`Open P/L ${formatCount(pnl, { decimals, signed: true })} PZC`}>
+            <Icon name={pnl >= 0 ? "arrow-up" : "arrow-down"} size={13} color={pnl >= 0 ? c.yes : c.no} />
+            <Chip.Label style={NUMERIC}>
+              <CountingNumber value={pnl} decimals={decimals} signed />
+              {cost > 0 ? ` (${Math.abs((pnl / cost) * 100).toFixed(1)}%)` : ""} open P/L
+            </Chip.Label>
+          </Chip>
+        ) : null}
       </View>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-        <Segmented items={["Markets", "Feed"] as const} value={mode} onChange={setMode} />
+
+      {error ? <ApiFailure message={error} retry={onRefresh} /> : null}
+
+      <View className="mt-6">
+        <NetWorthChart values={sample} color={c.pr} />
+      </View>
+      <Tabs value={range} onValueChange={setRange} className="mt-4 px-5">
+        <Tabs.List className="w-full">
+          <Tabs.Indicator />
+          {RANGES.map((label) => (
+            <Tabs.Trigger key={label} value={label} className="flex-1">
+              <Tabs.Label>{label}</Tabs.Label>
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+      </Tabs>
+      <Text className="mt-2 text-center font-normal text-xs text-muted">Sample chart, not your real history</Text>
+
+      <View className="mt-6 flex-row gap-3 px-5">
+        <Button size="lg" className="flex-1 rounded-full" onPress={() => router.push("/search")}>
+          <Button.Label>Trade</Button.Label>
+        </Button>
+        <Button size="lg" variant="tertiary" className="flex-1 rounded-full" onPress={() => router.push("/wallet")}>
+          <Button.Label>Add funds</Button.Label>
+        </Button>
       </View>
 
-      {mode === "Markets" ? (
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, gap: 18 }} showsVerticalScrollIndicator={false}>
-          <Card onPress={() => router.navigate("/(tabs)/portfolio")} style={{ padding: 16, gap: 14 }}>
-            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-              <View>
-                <Txt s={13} c={c.mu} style={{ marginBottom: 4 }}>Welcome back, {user.name}</Txt>
-                <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
-                  <Txt s={30} w={600} mono ls={-0.05}>{fmt(total)}</Txt>
-                  <Txt s={13} c={c.mu}>PZC</Txt>
-                </View>
-                <Txt s={13} w={500} mono c={pl >= 0 ? c.yes : c.no} style={{ marginTop: 2 }}>
-                  {sgn(pl)} <Txt s={13} c={c.mu}>open P/L</Txt>
-                </Txt>
-              </View>
-              <Pressable onPress={() => router.push("/profile")} style={{ alignItems: "center", gap: 3 }}>
-                <RankBadge rank={rank.rk} width={46} />
-                <Txt s={11.5} w={600} c={c.tx2}>{rank.label}</Txt>
-              </Pressable>
-            </View>
-            <View>
-              <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 6 }}>
-                <Txt s={12} c={c.mu}>Progress to {rank.nextLabel}</Txt>
-                <Txt s={12} mono c={c.tx2}>{rank.xpText}</Txt>
-              </View>
-              <XpBar pct={rank.xpPct} track={c.sf2} from={c.pr} to={c.am} />
-            </View>
-          </Card>
+      <Section title="Accounts">
+        <AccountRow icon="wallet-outline" title="Cash" detail="Ready to trade" value={cash} decimals={decimals} onPress={() => router.push("/wallet")} />
+        <Separator className="mx-4" />
+        <AccountRow icon="trending-up-outline" title="Predictions" detail={invested === null ? "Loading" : `${holdings.length} open ${holdings.length === 1 ? "position" : "positions"}`} value={invested} decimals={decimals} onPress={() => router.push("/portfolio")} />
+      </Section>
 
-          {watchCards.length > 0 && (
-            <View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 }}>
-                <Icon name="bookmark" size={15} color={c.am} />
-                <Txt s={17} w={650} ls={-0.025}>Watchlist</Txt>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={220} decelerationRate="fast" style={{ marginHorizontal: -16 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingBottom: 2 }}>
-                {watchCards.map((d) => <WatchCard key={d.id} d={d} />)}
-              </ScrollView>
-            </View>
-          )}
-
-          <View>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <PulseDot size={7} color={c.yes} />
-                <Txt s={17} w={650} ls={-0.025}>Live markets</Txt>
-              </View>
-              <Pressable onPress={() => router.navigate("/(tabs)/search")} hitSlop={8}>
-                <Txt s={13.5} w={550} c={c.pr}>See all</Txt>
-              </Pressable>
-            </View>
-            <View style={{ marginHorizontal: -16, marginBottom: 12 }}>
-              <Chips items={cats} value={cat} onChange={setCat} />
-            </View>
-            <View style={{ gap: 10 }}>
-              {cards.map((d) => <MarketCard key={d.id} d={d} />)}
-            </View>
-          </View>
-        </ScrollView>
-      ) : (
-        <View style={{ flex: 1 }} onLayout={(e) => setFeedH(e.nativeEvent.layout.height)}>
-          {feedH > 0 && (
-            <FlatList
-              data={feed}
-              keyExtractor={(d) => d.id}
-              pagingEnabled
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              getItemLayout={(_, i) => ({ length: feedH, offset: feedH * i, index: i })}
-              renderItem={({ item, index }) => (
-                <View style={{ height: feedH, paddingTop: 2, paddingHorizontal: 16, paddingBottom: 14 }}>
-                  <FeedCard d={item} idx={index + 1} total={feed.length} first={index === 0} />
+      {top.length ? (
+        <Section title="Top holdings" action={<Button size="sm" variant="ghost" onPress={() => router.push("/portfolio")}><Button.Label className="text-accent">See all</Button.Label></Button>}>
+          {top.map((h, i) => (
+            <Fragment key={h.key}>
+              {i ? <Separator className="mx-4" /> : null}
+              <ListGroup.Item onPress={() => openMarket(h.marketId, h.outcome)}>
+                <ListGroup.ItemContent>
+                  <ListGroup.ItemTitle numberOfLines={2}>{h.title}</ListGroup.ItemTitle>
+                  <ListGroup.ItemDescription>{h.side} · {formatCount(h.shares)} shares</ListGroup.ItemDescription>
+                </ListGroup.ItemContent>
+                <View className="items-end gap-0.5">
+                  <Text className="font-semibold text-base text-foreground" style={NUMERIC}><CountingNumber value={h.value} decimals={decimals} /></Text>
+                  <Text className={`font-medium text-sm ${h.pnl >= 0 ? "text-success" : "text-danger"}`} style={NUMERIC}><CountingNumber value={h.pnl} decimals={decimals} signed /></Text>
                 </View>
-              )}
-            />
-          )}
-        </View>
-      )}
+              </ListGroup.Item>
+            </Fragment>
+          ))}
+        </Section>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <View className="mt-8 px-5">
+      <View className="mb-2 min-h-9 flex-row items-center justify-between">
+        <Text className="font-semibold text-xl text-foreground">{title}</Text>
+        {action}
+      </View>
+      <ListGroup className="p-0">{children}</ListGroup>
     </View>
   );
 }
 
-function ProductionHome() {
-  const {
-    c, session, wallet, apiPositions, apiPrices, marketQueries, watch,
-    loadMarketsByStatus, loadMarketPrices, refreshAccountData,
-  } = useStore();
-  const insets = useSafeAreaInsets();
-  const [refreshing, setRefreshing] = useState(false);
-  const [accountError, setAccountError] = useState<string | null>(null);
-
-  const activeQuery = marketQueries["status:ACTIVE"];
-  const upcomingQuery = marketQueries["status:UPCOMING"];
-  const markets = [...(activeQuery?.items ?? []), ...(upcomingQuery?.items ?? [])]
-    .filter((market, index, all) => all.findIndex((item) => item.id === market.id) === index);
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    setAccountError(null);
-    const [active, upcoming, account] = await Promise.allSettled([
-      loadMarketsByStatus("ACTIVE"),
-      loadMarketsByStatus("UPCOMING"),
-      refreshAccountData(),
-    ]);
-    const loaded = [active, upcoming]
-      .flatMap((result) => result.status === "fulfilled" ? result.value : []);
-    await Promise.allSettled(loaded.map(loadMarketPrices));
-    if (account.status === "rejected") setAccountError(apiErrorMessage(account.reason));
-    setRefreshing(false);
-  }, [loadMarketPrices, loadMarketsByStatus, refreshAccountData]);
-
-  useEffect(() => {
-    void Promise.allSettled([
-      loadMarketsByStatus("ACTIVE"),
-      loadMarketsByStatus("UPCOMING"),
-      refreshAccountData(),
-    ]).then(async ([active, upcoming, account]) => {
-      const loaded = [active, upcoming].flatMap((result) => result.status === "fulfilled" ? result.value : []);
-      await Promise.allSettled(loaded.map(loadMarketPrices));
-      if (account.status === "rejected") setAccountError(apiErrorMessage(account.reason));
-    });
-  }, [loadMarketPrices, loadMarketsByStatus, refreshAccountData]);
-
-  const marketValue = apiPositions.reduce((sum, position) => sum + position.marketValueCents, 0);
-  const openPnl = apiPositions.reduce((sum, position) => sum + position.unrealizedPnlCents, 0);
-  const cards = markets.map((market) => cardData(market, apiPrices, watch, c));
-  const loading = !markets.length && (activeQuery?.state === "loading" || upcomingQuery?.state === "loading" || refreshing);
-
+function AccountRow({ icon, title, detail, value, decimals, onPress }: { icon: IconName; title: string; detail: string; value: number | null; decimals: number; onPress: () => void }) {
+  const { c } = useStore();
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 4, paddingHorizontal: 16, paddingBottom: 10 }}>
-        <PryzmLogo size={28} />
-        <Txt s={17} w={650}>Pryzm</Txt>
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push("/wallet")} style={{ minHeight: 34, paddingHorizontal: 11, borderRadius: 999, borderWidth: 1, borderColor: c.bd, backgroundColor: c.sf, flexDirection: "row", alignItems: "center", gap: 7 }}>
-          <CoinDot />
-          <Txt s={13.5} w={600} mono>{formatPzc(wallet?.balanceCents ?? 0)}</Txt>
-        </Pressable>
-      </View>
-      <ScrollView
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}
-      >
-        <Card onPress={() => router.navigate("/(tabs)/portfolio")} style={{ padding: 16, gap: 8 }}>
-          <Txt s={13} c={c.mu}>Welcome back, {session?.username ?? "trader"}</Txt>
-          <Txt s={29} w={600} mono>{formatPzc((wallet?.balanceCents ?? 0) + marketValue)} <Txt s={13} c={c.mu}>PZC</Txt></Txt>
-          <Txt s={13} mono c={openPnl >= 0 ? c.yes : c.no}>{openPnl >= 0 ? "+" : "−"}{formatPzc(Math.abs(openPnl))} <Txt s={13} c={c.mu}>open P/L</Txt></Txt>
-        </Card>
-
-        {accountError && <ApiFailure message={accountError} retry={() => { void refreshAccountData().catch((error: unknown) => setAccountError(apiErrorMessage(error))); }} />}
-        {activeQuery?.state === "error" && <ApiFailure message={`Active markets: ${activeQuery.error}`} retry={() => { void loadMarketsByStatus("ACTIVE"); }} />}
-        {upcomingQuery?.state === "error" && <ApiFailure message={`Upcoming markets: ${upcomingQuery.error}`} retry={() => { void loadMarketsByStatus("UPCOMING"); }} />}
-
-        <View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <Txt s={17} w={650}>Active and upcoming markets</Txt>
-            <Pressable onPress={() => router.navigate("/(tabs)/search")}><Txt s={13.5} w={550} c={c.pr}>See all</Txt></Pressable>
-          </View>
-          {loading ? <LoadingState label="Loading markets…" /> : cards.length ? (
-            <View style={{ gap: 10 }}>{cards.map((data) => <MarketCard key={data.id} d={data} />)}</View>
-          ) : (
-            <EmptyState title="No active or upcoming markets" message="Pull down to check again." />
-          )}
+    <ListGroup.Item onPress={onPress}>
+      <ListGroup.ItemPrefix>
+        <View className="size-10 items-center justify-center rounded-full bg-default">
+          <Icon name={icon} size={19} color={c.tx} />
         </View>
-      </ScrollView>
-    </View>
+      </ListGroup.ItemPrefix>
+      <ListGroup.ItemContent>
+        <ListGroup.ItemTitle>{title}</ListGroup.ItemTitle>
+        <ListGroup.ItemDescription>{detail}</ListGroup.ItemDescription>
+      </ListGroup.ItemContent>
+      <Text className="font-semibold text-base text-foreground" style={NUMERIC}>
+        {value === null ? "—" : <CountingNumber value={value} decimals={decimals} />}
+      </Text>
+      <ListGroup.ItemSuffix />
+    </ListGroup.Item>
   );
 }
