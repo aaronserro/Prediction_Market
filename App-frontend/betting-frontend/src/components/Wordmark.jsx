@@ -3,7 +3,7 @@
 import { useId } from "react";
 
 export default function Wordmark({ height = 20, className = "", title = "Pryzm" }) {
-  const id = `pz-wm-${useId().replace(/:/g, "")}`;
+  const id = `pz-wm-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
     <svg
       viewBox="40 40 1385 293"

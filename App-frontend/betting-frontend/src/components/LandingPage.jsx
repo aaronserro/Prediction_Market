@@ -18,6 +18,7 @@ import { startPrismLanding } from "../landing/prismEngine.js";
 import { InView } from "./motionComponents/InView.jsx";
 import { TextEffect } from "./motionComponents/TextEffect.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
+import { ShootingStars } from "./ShootingStars.jsx";
 import {
   Dialog,
   DialogClose,
@@ -280,6 +281,16 @@ export default function LandingPage() {
           <path d="M863 56H1076V98L919 274H1082V317H857V279L1015 98H863Z" />
           <path d="M1135 157L1182 214V317H1135ZM1135 56H1184L1272 176 1358 56H1409V317H1363V129L1272 244 1135 62Z" />
         </svg>
+
+        {/* A twinkling starfield with three layers of shooting stars, in the brand's blues, violets and teal.
+            The prism's WebGL canvas is opaque, so this sits just above it (z-1) and below the text (z-2),
+            and screen-blends so it only ever adds light. */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] mix-blend-screen">
+          <div className="pz-stars absolute inset-0" />
+          <ShootingStars starColor="#8f84ff" trailColor="#3fc9cf" minSpeed={15} maxSpeed={35} minDelay={1000} maxDelay={3000} />
+          <ShootingStars starColor="#c07bff" trailColor="#5a9bff" minSpeed={10} maxSpeed={25} minDelay={2000} maxDelay={4000} />
+          <ShootingStars starColor="#5fd9de" trailColor="#8f84ff" minSpeed={20} maxSpeed={40} minDelay={1500} maxDelay={3500} />
+        </div>
 
         <header className="absolute z-[3] top-0 right-0 px-[4vw] py-2.5">
           <Link to="/login" className={`inline-flex items-center min-h-11 no-underline hover:underline ${focus}`} style={{ color: INK }}>
