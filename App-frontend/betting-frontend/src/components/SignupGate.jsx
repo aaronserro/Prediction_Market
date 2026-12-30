@@ -20,7 +20,7 @@ export default function SignupGate({ intent, onClose }) {
   return (
     <Modal onClose={onClose}>
       {market && <div className="text-[13px] text-mu mb-1 truncate">{market.title}</div>}
-      <h3 className="m-0 mb-4 text-[21px] font-[650] tracking-[-0.025em]">
+      <h3 className="m-0 mb-4 text-[21px] font-[750] tracking-[-0.025em]">
         {reason || "Sign in to trade"}
       </h3>
       <p className="mb-4 text-[13px] text-mu">New account registration is temporarily paused.</p>
@@ -41,7 +41,7 @@ export default function SignupGate({ intent, onClose }) {
         <li className="flex items-center gap-2.5"><span className="w-1.5 h-1.5 rounded-full bg-yes mx-[3px]" />Winning shares pay 1.00 PZC each.</li>
       </ul>
 
-      <Link to="/login" className={`${btnPrimary} block w-full !h-[46px] !rounded-[11px] text-center`}>Log in</Link>
+      <Link to="/login" className={`${btnPrimary} block w-full !h-[46px] !rounded-none text-center`}>Log in</Link>
       <button onClick={onClose} className="mt-3 w-full border-0 bg-transparent text-[13px] text-mu hover:text-tx cursor-pointer">
         Keep browsing
       </button>

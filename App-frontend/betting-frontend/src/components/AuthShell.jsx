@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle.jsx";
+import Wordmark from "./Wordmark.jsx";
 import { Coin } from "./ui.jsx";
 import rankImages, { RANK_KEYS, formatRank } from "../lib/rankImages.js";
 
@@ -13,16 +14,14 @@ const FACTS = [
 export default function AuthShell({ title, subtitle, children }) {
   return (
     <div className="min-h-screen flex bg-bg">
-      <aside className="hidden lg:flex w-1/2 flex-col justify-between bg-sf border-r border-bd p-10">
+      <aside className="pz-panel hidden lg:flex w-1/2 flex-col justify-between border-y-0 border-l-0 p-10">
         <Link to="/" className="flex items-center gap-[9px] text-tx w-fit">
-          <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 rounded-lg" />
-          <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
+          <Wordmark height={22} />
         </Link>
 
         <div className="max-w-[460px]">
-          <h2 className="m-0 mb-5 text-[44px] leading-[1.04] font-[650] tracking-[-0.045em]">
-            <span className="block">Trade on what</span>
-            <span className="block text-pr">you know.</span>
+          <h2 className="m-0 mb-5 text-[44px] leading-[1.04] font-[750] tracking-[-0.03em] max-w-[11ch]">
+            Trade on what you know.
           </h2>
           <p className="m-0 mb-8 text-[16px] leading-[1.6] text-tx2">
             Pryzm is a prediction market where your insight has real value. Turn your edge on world events into measurable outcomes.
@@ -45,14 +44,13 @@ export default function AuthShell({ title, subtitle, children }) {
       <main className="flex-1 flex flex-col">
         <div className="flex items-center justify-between px-6 h-[60px]">
           <Link to="/" className="lg:invisible flex items-center gap-[9px] text-tx">
-            <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 rounded-lg" />
-            <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
+            <Wordmark height={20} />
           </Link>
           <ThemeToggle />
         </div>
         <div className="flex-1 flex items-center justify-center px-6 pb-16 pt-6">
           <div className="w-full max-w-[380px]">
-            <h1 className="m-0 text-[32px] font-[650] tracking-[-0.035em] leading-tight">{title}</h1>
+            <h1 className="m-0 text-[32px] font-[750] tracking-[-0.035em] leading-tight">{title}</h1>
             {subtitle && <p className="mt-1.5 mb-8 text-[14.5px] text-mu">{subtitle}</p>}
             {children}
           </div>

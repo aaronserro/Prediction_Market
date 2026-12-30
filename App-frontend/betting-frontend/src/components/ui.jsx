@@ -30,13 +30,14 @@ export function SiteFooter() {
   );
 }
 
-export const card = "bg-sf border border-bd rounded-2xl shadow-sh";
+// A frosted glass panel with square corners, as on the landing page (see .pz-panel in index.css).
+export const card = "pz-panel";
 
 export function PageHeader({ title, subtitle, children }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="m-0 text-[32px] font-[650] tracking-[-0.035em] leading-tight">{title}</h1>
+        <h1 className="m-0 text-[32px] font-[750] tracking-[-0.035em] leading-tight">{title}</h1>
         {subtitle && <p className="mt-1.5 text-[14.5px] text-mu">{subtitle}</p>}
       </div>
       {children}
@@ -86,9 +87,9 @@ export function Chips({ options, value, onChange, small = false, wrap = false })
           <button
             key={opt.value}
             onClick={() => onChange(opt.value)}
-            className={`flex-none rounded-full border font-medium cursor-pointer transition-colors ${
+            className={`flex-none border font-medium cursor-pointer transition-colors ${
               small ? "h-8 px-[13px] text-[13px]" : "h-[34px] px-3.5 text-[13.5px]"
-            } ${on ? "bg-tx text-bg border-tx" : "bg-sf text-tx2 border-bd hover:border-bd2"}`}
+            } ${on ? "bg-act text-onact border-act" : "bg-sf text-tx2 border-bd hover:border-bd2 hover:text-tx"}`}
           >
             {opt.label}
           </button>
@@ -101,8 +102,8 @@ export function Chips({ options, value, onChange, small = false, wrap = false })
 /** Segmented control (range tabs, sort). */
 export function Segmented({ options, value, onChange, mono = false }) {
   return (
-    <div className="flex gap-0.5 p-[3px] rounded-[9px] bg-sf2 flex-none">
-      <AnimatedBackground defaultValue={value} className="rounded-[7px] bg-sf shadow-seg" transition={tabSpring} enableHover>
+    <div className="flex gap-0.5 p-[3px] rounded-none bg-sf2 flex-none">
+      <AnimatedBackground defaultValue={value} className="rounded-none bg-sf shadow-seg" transition={tabSpring} enableHover>
         {options.map((o) => {
           const on = o === value;
           return (
@@ -110,7 +111,7 @@ export function Segmented({ options, value, onChange, mono = false }) {
               key={o}
               data-id={o}
               onClick={() => onChange(o)}
-              className={`items-center h-7 border-0 rounded-[7px] bg-transparent cursor-pointer transition-colors duration-300 ${
+              className={`items-center h-7 border-0 rounded-none bg-transparent cursor-pointer transition-colors duration-300 ${
                 mono ? "px-[11px] font-mono text-[12.5px] font-medium" : "px-3 text-[13px] font-medium"
               } ${on ? "text-tx" : "text-mu hover:text-tx"}`}
             >
@@ -127,7 +128,7 @@ export function Segmented({ options, value, onChange, mono = false }) {
 export function Tabs({ tabs, value, onChange, height = 48 }) {
   return (
     <div className="flex gap-1 px-3.5 border-b border-bd">
-      <AnimatedBackground defaultValue={value} className="top-auto h-0.5 bg-pr" transition={tabSpring}>
+      <AnimatedBackground defaultValue={value} className="top-auto h-0.5 pz-hue" transition={tabSpring}>
         {tabs.map((t) => {
           const on = t.value === value;
           return (
@@ -219,12 +220,12 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
     e.preventDefault();
     onOpen(market, e.currentTarget);
   };
-  const big = "h-[38px] rounded-[9px] font-semibold text-[14px] flex items-center justify-center gap-1.5 transition-[filter]";
-  const small = "h-[26px] px-2.5 rounded-[7px] text-xs font-semibold flex items-center transition-[filter]";
+  const big = "h-[38px] rounded-none font-semibold text-[14px] flex items-center justify-center gap-1.5 transition-[filter]";
+  const small = "h-[26px] px-2.5 rounded-none text-xs font-semibold flex items-center transition-[filter]";
   const hover = tradeable ? "hover:brightness-95 cursor-pointer" : "";
   const cardCls = storm
-    ? "relative flex flex-col gap-3.5 p-4 bg-[linear-gradient(180deg,rgba(8,10,20,.78),rgba(7,8,16,.92))] border border-white/15 rounded-[16px] shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_36px_-18px_rgba(0,0,0,.7)] text-tx backdrop-blur-md transition-[transform,border-color,box-shadow] hover:border-white/30 hover:-translate-y-0.5"
-    : "flex flex-col gap-3.5 p-4 bg-sf border border-bd rounded-[14px] shadow-sh text-tx hover:border-bd2 transition-colors";
+    ? "relative flex flex-col gap-3.5 p-4 bg-[linear-gradient(180deg,rgba(8,10,20,.78),rgba(7,8,16,.92))] border border-white/15 rounded-none shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_18px_36px_-18px_rgba(0,0,0,.7)] text-tx backdrop-blur-md transition-[transform,border-color,box-shadow] hover:border-white/30 hover:-translate-y-0.5"
+    : "pz-panel flex flex-col gap-3.5 p-4 text-tx hover:border-pr transition-colors";
   const yesBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${big} bg-yess text-yes ${hover}`;
   const noBigCls = storm ? `${big} bg-[color-mix(in_oklab,var(--no)_20%,transparent)] text-no border border-[color-mix(in_oklab,var(--no)_40%,transparent)] ${hover}` : `${big} bg-nos text-no ${hover}`;
   const yesSmallCls = storm ? `${small} bg-[color-mix(in_oklab,var(--yes)_22%,transparent)] text-yes border border-[color-mix(in_oklab,var(--yes)_45%,transparent)] ${hover}` : `${small} bg-yess text-yes ${hover}`;
@@ -241,7 +242,7 @@ export function MarketCard({ market, summary, onTrade, onOpen, variant = "defaul
         <div className="flex-1 min-w-0">
           <div className={`flex items-center gap-2 text-xs font-medium mb-[5px] ${storm ? "text-[#c7d3ff]" : "text-mu"}`}>
             <span>{catLabel(market.category)}</span>
-            {upcoming && <span className="px-1.5 py-px rounded-[5px] bg-ams text-amt font-semibold text-[11px]">UPCOMING</span>}
+            {upcoming && <span className="px-1.5 py-px rounded-none bg-ams text-amt font-semibold text-[11px]">UPCOMING</span>}
           </div>
           <div className="text-[15px] font-semibold leading-[1.35] tracking-[-0.01em]">{market.title}</div>
         </div>
@@ -292,14 +293,16 @@ export function MarketGrid({ children }) {
 
 /* ── forms, buttons, notices ────────────────────────────────────────── */
 export const inputCls =
-  "w-full h-[46px] px-3.5 rounded-[11px] border border-bd2 bg-sf text-tx text-[14.5px] placeholder:text-mu outline-none focus:border-pr transition-colors disabled:opacity-60";
+  "w-full h-[46px] px-3.5 rounded-none border border-bd2 bg-sf text-tx text-[14.5px] placeholder:text-mu outline-none focus:border-pr transition-colors disabled:opacity-60";
 export const textareaCls =
-  "w-full px-3.5 py-3 rounded-[11px] border border-bd2 bg-sf text-tx text-[14.5px] leading-[1.55] placeholder:text-mu outline-none focus:border-pr transition-colors resize-y";
+  "w-full px-3.5 py-3 rounded-none border border-bd2 bg-sf text-tx text-[14.5px] leading-[1.55] placeholder:text-mu outline-none focus:border-pr transition-colors resize-y";
 
-const btnBase = "inline-flex items-center justify-center gap-2 rounded-[10px] text-[14px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
-export const btnPrimary = `${btnBase} h-10 px-4 border-0 bg-pr enabled:hover:bg-prh text-white font-semibold`;
+const btnBase = "inline-flex items-center justify-center gap-2 rounded-none text-[14px] cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+// Main action: ink (near-white in dark mode) with a teal hover, like the landing page's button.
+export const btnPrimary = `${btnBase} h-10 px-4 border-0 bg-act enabled:hover:bg-acth text-onact font-[650]`;
 export const btnSecondary = `${btnBase} h-10 px-4 border border-bd2 bg-sf enabled:hover:bg-sf2 text-tx font-[550]`;
-export const btnAmber = `${btnBase} h-10 px-4 border-0 bg-am enabled:hover:brightness-105 text-[#1d1300] font-[650]`;
+// Kept for callers; money actions now use the same ink button as everything else.
+export const btnAmber = `${btnBase} h-10 px-4 border-0 bg-act enabled:hover:bg-acth text-onact font-[650]`;
 export const btnDanger = `${btnBase} h-10 px-4 border-0 bg-no enabled:hover:brightness-110 text-white font-semibold`;
 export const btnSmall = "!h-8 !px-3 !text-[13px] !rounded-lg";
 
@@ -354,14 +357,14 @@ export function Modal({ onClose, children, maxWidth = 420 }) {
     <div
       onClick={onClose}
       className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-      style={{ background: "rgba(10,8,20,.55)", backdropFilter: "blur(4px)" }}
+      style={{ background: "color-mix(in oklab, var(--bg) 55%, transparent)", backdropFilter: "blur(6px)" }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="w-full bg-sf border border-bd rounded-[18px] p-[22px]"
-        style={{ maxWidth, boxShadow: "0 24px 64px rgba(0,0,0,.3)" }}
+        className="pz-panel w-full p-[22px] shadow-lift"
+        style={{ maxWidth }}
       >
         {children}
       </div>

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import ThemeToggle from "../../components/ThemeToggle.jsx";
+import Wordmark from "../../components/Wordmark.jsx";
 
 const NAV_ITEMS = [
   { label: "Overview", path: "/admin" },
@@ -27,11 +28,10 @@ export default function AdminNavbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-sf border-b border-bd">
+    <header className="sticky top-0 z-40 bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md border-b border-bd">
       <div className="max-w-page mx-auto px-6 h-[60px] flex items-center gap-4 min-w-0">
         <Link to="/admin" className="flex items-center gap-[9px] flex-none text-tx">
-          <img src="/pryzm-logo-icon.png" alt="Pryzm" className="w-8 h-8 block rounded-lg" />
-          <span className="text-[17px] font-[650] tracking-[-0.02em]">Pryzm</span>
+          <Wordmark height={19} />
           <span className="px-2 py-[3px] rounded-md bg-ams text-amt text-xs font-semibold">Admin</span>
         </Link>
 
@@ -44,11 +44,11 @@ export default function AdminNavbar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2 flex-none">
-          <Link to="/dashboard" className="hidden sm:flex h-9 px-3 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium items-center">
+          <Link to="/dashboard" className="hidden sm:flex h-9 px-3 rounded-none text-tx2 hover:text-tx text-[14px] font-medium items-center">
             View site
           </Link>
           <ThemeToggle />
-          <span className="hidden sm:flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-[9px] border border-bd text-[13.5px] text-tx2">
+          <span className="hidden sm:flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-none border border-bd text-[13.5px] text-tx2">
             <span className="w-6 h-6 rounded-full bg-prs text-prt flex items-center justify-center text-xs font-[650]">
               {(user?.username || "A").charAt(0).toUpperCase()}
             </span>
@@ -56,14 +56,14 @@ export default function AdminNavbar() {
           </span>
           <button
             onClick={handleLogout}
-            className="hidden sm:flex h-9 px-3.5 rounded-[9px] border border-bd bg-sf text-no text-[14px] font-medium cursor-pointer hover:bg-nos items-center"
+            className="hidden sm:flex h-9 px-3.5 rounded-none border border-bd bg-sf text-no text-[14px] font-medium cursor-pointer hover:bg-nos items-center"
           >
             Sign out
           </button>
           <button
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle menu"
-            className="md:hidden w-9 h-9 rounded-[9px] border border-bd bg-sf text-tx2 flex items-center justify-center cursor-pointer p-0"
+            className="md:hidden w-9 h-9 rounded-none border border-bd bg-sf text-tx2 flex items-center justify-center cursor-pointer p-0"
           >
             <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {open

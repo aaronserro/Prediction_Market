@@ -84,7 +84,7 @@ function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) 
           <div className="flex flex-wrap gap-x-[18px] gap-y-2">
             {legend.map((o) => (
               <span key={o.id} className="flex items-center gap-[7px] text-[13.5px] text-tx2">
-                <span className="w-[9px] h-[9px] rounded-[3px]" style={{ background: o.color }} />
+                <span className="w-[9px] h-[9px] rounded-none" style={{ background: o.color }} />
                 {o.label} <span className="font-mono font-semibold text-tx">{o.p ?? "—"}%</span>
               </span>
             ))}
@@ -157,12 +157,12 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        className="w-full max-w-[420px] bg-sf border border-bd rounded-[18px] overflow-hidden"
+        className="w-full max-w-[420px] bg-sf border border-bd rounded-none overflow-hidden"
         style={{ boxShadow: "0 24px 64px rgba(0,0,0,.3)" }}
       >
         <div className="px-[22px] pt-[22px]">
           <div className="text-[13px] text-mu mb-1 truncate">{market.title}</div>
-          <h3 className="m-0 mb-[18px] text-[21px] font-[650] tracking-[-0.025em]">
+          <h3 className="m-0 mb-[18px] text-[21px] font-[750] tracking-[-0.025em]">
             Confirm {isBuy ? "Buy" : "Sell"} · <span style={{ color: outcome.color }}>{outcome.label}</span>
           </h3>
           <div className="text-[12.5px] text-mu font-medium mb-2">Shares to {isBuy ? "buy" : "sell"}</div>
@@ -209,13 +209,13 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
           {error && <div className="mt-3 rounded-xl px-4 py-3 text-[13.5px] bg-nos text-no">{error}</div>}
         </div>
         <div className="grid grid-cols-[1fr_1.4fr] gap-2 px-[22px] pt-[18px] pb-[22px]">
-          <button onClick={onCancel} className="h-[46px] rounded-[11px] border border-bd2 bg-sf text-tx2 text-[14.5px] font-[550] cursor-pointer hover:bg-sf2">
+          <button onClick={onCancel} className="h-[46px] rounded-none border border-bd2 bg-sf text-tx2 text-[14.5px] font-[550] cursor-pointer hover:bg-sf2">
             Cancel
           </button>
           <button
             onClick={onConfirm}
             disabled={busy || overHeld || invalidQuantity}
-            className="h-[46px] border-0 rounded-[11px] bg-pr enabled:hover:bg-prh text-white text-[14.5px] font-semibold cursor-pointer disabled:opacity-60"
+            className="h-[46px] border-0 rounded-none bg-act enabled:hover:bg-acth text-onact text-[14.5px] font-semibold cursor-pointer disabled:opacity-60"
           >
             {busy ? "Placing…" : `Confirm ${isBuy ? "Buy" : "Sell"}`}
           </button>
@@ -509,12 +509,12 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                     readOnly={!user}
                     onFocus={() => !user && setGate({ market, reason: "Sign up to join the discussion" })}
                     placeholder="Add a comment"
-                    className="flex-1 min-w-0 h-[42px] rounded-[10px] border border-bd2 bg-sf text-tx px-3.5 text-[14px] outline-none disabled:opacity-60 placeholder:text-mu"
+                    className="flex-1 min-w-0 h-[42px] rounded-none border border-bd2 bg-sf text-tx px-3.5 text-[14px] outline-none disabled:opacity-60 placeholder:text-mu"
                   />
                   <button
                     disabled={canTrade}
                     onClick={() => !user && setGate({ market, reason: "Sign up to join the discussion" })}
-                    className="h-[42px] px-4 border-0 rounded-[10px] bg-pr text-white text-[14px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="h-[42px] px-4 border-0 rounded-none bg-act enabled:hover:bg-acth text-onact text-[14px] font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     Post
                   </button>
@@ -533,7 +533,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                         <div className="flex flex-wrap items-center gap-2 text-[13px]">
                           <span className="font-semibold">{c.user}</span>
                           {c.holding && (
-                            <span className={`px-[7px] py-px rounded-[5px] text-[11.5px] font-semibold ${
+                            <span className={`px-[7px] py-px rounded-none text-[11.5px] font-semibold ${
                               c.holding.outcome.toLowerCase() === "no" ? "bg-nos text-no" : c.holding.outcome.toLowerCase() === "yes" ? "bg-yess text-yes" : "bg-prs text-prt"
                             }`}>
                               Holds {fmt(c.holding.shares)} {c.holding.outcome}
@@ -579,7 +579,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
           </div>
   );
 
-  const ghostBtn = "h-9 px-3.5 rounded-[9px] border border-bd bg-sf text-tx2 text-[13.5px] font-medium cursor-pointer hover:bg-sf2";
+  const ghostBtn = "h-9 px-3.5 rounded-none border border-bd bg-sf text-tx2 text-[13.5px] font-medium cursor-pointer hover:bg-sf2";
   const rowCols = "grid-cols-[minmax(0,1fr)_64px] sm:grid-cols-[minmax(0,1fr)_80px_230px]";
 
   return (
@@ -592,7 +592,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
 
       <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
         <div className="flex-[1_1_520px] min-w-0">
-          <h1 className="m-0 mb-3 text-[clamp(24px,3vw,30px)] font-[650] tracking-[-0.035em] leading-[1.2]">{market.title}</h1>
+          <h1 className="m-0 mb-3 text-[clamp(24px,3vw,30px)] font-[750] tracking-[-0.035em] leading-[1.2]">{market.title}</h1>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-mu">
             <span className="px-[9px] py-[3px] rounded-md bg-prs text-prt font-semibold">{catLabel(market.category)}</span>
             {isActive ? (
@@ -641,12 +641,12 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                     style={{ boxShadow: on ? "inset 3px 0 0 var(--pr)" : "none" }}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-[3px] flex-none" style={{ background: o.color }} />
+                      <span className="w-2.5 h-2.5 rounded-none flex-none" style={{ background: o.color }} />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <span className="text-[15px] font-semibold truncate">{o.label}</span>
                           {winner?.id === o.id && (
-                            <span className="px-[7px] py-px rounded-[5px] bg-yess text-yes text-[11.5px] font-semibold flex-none">Winner</span>
+                            <span className="px-[7px] py-px rounded-none bg-yess text-yes text-[11.5px] font-semibold flex-none">Winner</span>
                           )}
                         </div>
                         <div className="text-xs text-mu mt-0.5"><span className="font-mono">{o.vol === null ? "—" : fmtPzc(o.vol)}</span> PZC vol</div>
@@ -668,7 +668,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                       <button
                         disabled={disabled}
                         onClick={(e) => { e.stopPropagation(); open(i, "BUY"); }}
-                        className="h-10 border-0 rounded-[9px] bg-yess text-yes text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="h-10 border-0 rounded-none bg-yess text-yes text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         Buy <span className="font-mono">{o.buy}</span>
                       </button>
@@ -689,7 +689,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                         disabled={disabled || noShares}
                         title={noShares && !disabled ? "You don't hold shares of this outcome" : undefined}
                         onClick={(e) => { e.stopPropagation(); open(i, "SELL"); }}
-                        className="h-10 border-0 rounded-[9px] bg-nos text-no text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="h-10 border-0 rounded-none bg-nos text-no text-[14px] font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         Sell <span className="font-mono">{o.sell}</span>
                       </button>
@@ -712,21 +712,21 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
             <div className="bg-sf border border-bd rounded-2xl shadow-trade p-5">
               <div className="text-[13px] text-mu mb-1">Trade</div>
               <div className="flex items-center gap-[9px] text-[18px] font-[620] tracking-[-0.02em] mb-4 min-w-0">
-                <span className="w-2.5 h-2.5 rounded-[3px] flex-none" style={{ background: selected.color }} />
+                <span className="w-2.5 h-2.5 rounded-none flex-none" style={{ background: selected.color }} />
                 <span className="truncate">{selected.label}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 mb-4">
-                <div className="p-3 rounded-[11px] bg-sf2">
+                <div className="p-3 rounded-none bg-sf2">
                   <div className="text-xs text-mu">Buy price</div>
                   <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] mt-0.5">{selected.buy}</div>
                 </div>
-                <div className="p-3 rounded-[11px] bg-sf2">
+                <div className="p-3 rounded-none bg-sf2">
                   <div className="text-xs text-mu">Sell price</div>
                   <div className="font-mono text-[22px] font-semibold tracking-[-0.04em] mt-0.5">{selected.sell}</div>
                 </div>
               </div>
               {preview ? (
-                <div className="px-3.5 py-3 rounded-[11px] bg-sf2 text-tx2 text-[13.5px] font-[550]">
+                <div className="px-3.5 py-3 rounded-none bg-sf2 text-tx2 text-[13.5px] font-[550]">
                   This is a sample market and isn’t open for trading.
                 </div>
               ) : isActive ? (
@@ -735,8 +735,8 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                     onClick={() => open(sel, "BUY")}
                     disabled={selected.p === null}
                     className={embedded
-                      ? `h-12 border-0 rounded-xl text-white text-[15px] font-semibold cursor-pointer bg-[linear-gradient(180deg,color-mix(in_oklab,white_16%,var(--pr)),var(--pr))] shadow-[inset_0_1px_0_rgba(255,255,255,.18),0_10px_28px_-12px_var(--pr)] enabled:hover:brightness-110 enabled:hover:shadow-[inset_0_1px_0_rgba(255,255,255,.22),0_14px_32px_-10px_var(--pr)] focus-visible:ring-pr ${pressable}`
-                      : "h-[46px] border-0 rounded-[11px] bg-pr enabled:hover:bg-prh text-white text-[15px] font-semibold cursor-pointer disabled:opacity-40"}
+                      ? `h-12 border-0 bg-act text-onact text-[15px] font-[650] cursor-pointer enabled:hover:bg-acth disabled:opacity-40 ${pressable}`
+                      : "h-[46px] border-0 rounded-none bg-act enabled:hover:bg-acth text-onact text-[15px] font-semibold cursor-pointer disabled:opacity-40"}
                   >
                     Buy
                   </button>
@@ -746,17 +746,17 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                     title={canTrade && heldSelected <= 0 ? "You don't hold shares of this outcome" : undefined}
                     className={embedded
                       ? `h-12 rounded-xl border border-bd2 bg-sf2 enabled:hover:bg-sf enabled:hover:border-tx2 text-tx text-[15px] font-semibold cursor-pointer focus-visible:ring-bd2 ${pressable}`
-                      : "h-[46px] rounded-[11px] border border-bd2 bg-sf enabled:hover:bg-sf2 text-tx text-[15px] font-semibold cursor-pointer disabled:opacity-40"}
+                      : "h-[46px] rounded-none border border-bd2 bg-sf enabled:hover:bg-sf2 text-tx text-[15px] font-semibold cursor-pointer disabled:opacity-40"}
                   >
                     Sell
                   </button>
                 </div>
               ) : isResolved ? (
-                <div className="px-3.5 py-3 rounded-[11px] bg-yess text-yes text-[13.5px] font-[550]">
+                <div className="px-3.5 py-3 rounded-none bg-yess text-yes text-[13.5px] font-[550]">
                   Market resolved{winner ? ` · Winner: ${winner.label}` : ""}. Winning shares paid 1.00 PZC each.
                 </div>
               ) : (
-                <div className="px-3.5 py-3 rounded-[11px] bg-ams text-amt text-[13.5px] font-[550]">
+                <div className="px-3.5 py-3 rounded-none bg-ams text-amt text-[13.5px] font-[550]">
                   {market.status === "UPCOMING"
                     ? `Trading opens ${fmtShortDate(market.startDate)}.`
                     : "Trading is closed. This market is awaiting resolution."}

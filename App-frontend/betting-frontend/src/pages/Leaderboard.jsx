@@ -101,7 +101,7 @@ export default function Leaderboard() {
       {error && entries.length === 0 ? (
         <div className="flex flex-col gap-3">
           <ErrorNote>{error}</ErrorNote>
-          <button onClick={() => loadPage(0, true)} className="self-start h-10 px-4 rounded-[10px] bg-pr hover:bg-prh text-white text-[14px] font-semibold border-0 cursor-pointer">
+          <button onClick={() => loadPage(0, true)} className="self-start h-10 px-4 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold border-0 cursor-pointer">
             Retry
           </button>
         </div>
@@ -113,7 +113,7 @@ export default function Leaderboard() {
         <section className={`${card} px-6 py-16 text-center`}>
           <div className="text-[18px] font-semibold">No rankings yet</div>
           <p className="mt-2 text-[14px] text-mu">The leaderboard will populate after participating positions are settled.</p>
-          <Link to="/markets" className="inline-flex mt-5 h-10 px-4 rounded-[10px] bg-pr hover:bg-prh text-white text-[14px] font-semibold items-center">Browse markets</Link>
+          <Link to="/markets" className="inline-flex mt-5 h-10 px-4 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold items-center">Browse markets</Link>
         </section>
       ) : null}
 
@@ -173,7 +173,7 @@ export default function Leaderboard() {
             <button
               onClick={() => loadPage(page + 1)}
               disabled={loading}
-              className="self-center h-11 px-6 rounded-[11px] bg-sf border border-bd hover:border-bd2 disabled:opacity-50 text-tx text-[14px] font-semibold cursor-pointer"
+              className="self-center h-11 px-6 rounded-none bg-sf border border-bd hover:border-bd2 disabled:opacity-50 text-tx text-[14px] font-semibold cursor-pointer"
             >
               {loading ? "Loading…" : "Load more"}
             </button>

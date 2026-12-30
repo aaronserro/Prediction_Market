@@ -29,7 +29,7 @@ function StatCard({ label, value, hint }) {
 function SectionTitle({ title, href, linkLabel }) {
   return (
     <div className="flex items-center justify-between gap-3 px-[22px] py-[18px] border-b border-bd">
-      <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">{title}</h2>
+      <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">{title}</h2>
       <Link to={href} className="text-[13px] font-semibold text-pr hover:underline">{linkLabel}</Link>
     </div>
   );

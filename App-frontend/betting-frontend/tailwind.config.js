@@ -5,6 +5,19 @@ export default {
     "./src/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
+    // Square corners everywhere, as on the landing page. Only true circles
+    // (dots, avatars, the coin, switches) stay round.
+    borderRadius: {
+      none: "0",
+      sm: "0",
+      DEFAULT: "0",
+      md: "0",
+      lg: "0",
+      xl: "0",
+      "2xl": "0",
+      "3xl": "0",
+      full: "9999px",
+    },
     extend: {
       colors: {
         gold: "#FFD700",
@@ -30,17 +43,24 @@ export default {
         yess: "var(--yess)",
         no: "var(--no)",
         nos: "var(--nos)",
+        // The main action: ink in light mode, near-white in dark, teal on hover.
+        act: "var(--act)",
+        acth: "var(--acth)",
+        onact: "var(--onact)",
       },
+      // Archivo throughout. "mono" is Archivo with tabular figures (see index.css), so
+      // numbers line up without a second typeface.
       fontFamily: {
-        sans: ["Geist", "system-ui", "sans-serif"],
-        mono: ["'Geist Mono'", "ui-monospace", "monospace"],
+        sans: ["Archivo", "system-ui", "sans-serif"],
+        mono: ["Archivo", "system-ui", "sans-serif"],
       },
+      // Glass panels: a bright inner edge and a violet glow along the bottom, no drop shadow.
       boxShadow: {
-        soft: "0 10px 30px rgba(0,0,0,.4)",
+        soft: "var(--sh-lift)",
         sh: "var(--sh)",
-        lift: "0 1px 2px rgba(20,16,40,.04), 0 12px 40px -12px rgba(60,30,140,.18)",
-        trade: "0 1px 2px rgba(20,16,40,.04), 0 12px 32px -16px rgba(60,30,140,.2)",
-        seg: "0 1px 2px rgba(0,0,0,.1)",
+        lift: "var(--sh-lift)",
+        trade: "var(--sh-lift)",
+        seg: "var(--sh-seg)",
       },
       maxWidth: {
         page: "1240px",

@@ -36,7 +36,7 @@ export default function ForgotPassword() {
             <input id="fp-email" type="email" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className={inputCls} />
           </Field>
           {error && <Notice kind="err">{error}</Notice>}
-          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-[11px] !text-[15px] mt-1`}>
+          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-none !text-[15px] mt-1`}>
             {loading ? 'Sending…' : 'Email me a link'}
           </button>
         </form>

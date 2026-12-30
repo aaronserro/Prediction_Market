@@ -215,7 +215,7 @@ export default function AdminMarketEdit() {
         {back}
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div className="min-w-0">
-            <h1 className="m-0 mb-3 text-[clamp(24px,3vw,30px)] font-[650] tracking-[-0.035em] leading-[1.2]">{market.title}</h1>
+            <h1 className="m-0 mb-3 text-[clamp(24px,3vw,30px)] font-[750] tracking-[-0.035em] leading-[1.2]">{market.title}</h1>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-mu">
               <span className="px-[9px] py-[3px] rounded-md bg-prs text-prt font-semibold">{catLabel(market.category)}</span>
               <StatusPill status={market.status} />
@@ -230,7 +230,7 @@ export default function AdminMarketEdit() {
           {/* Left column */}
           <div className="flex-[2_1_620px] min-w-0 flex flex-col gap-4">
             <form onSubmit={handleSave} className={`${card} p-6 flex flex-col gap-4`}>
-              <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Market details</h2>
+              <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Market details</h2>
               {isResolved && <Notice kind="warn">Resolved markets can’t be edited.</Notice>}
 
               <fieldset disabled={isResolved} className="contents">
@@ -279,7 +279,7 @@ export default function AdminMarketEdit() {
 
             <section className={`${card} overflow-hidden`}>
               <div className="px-[22px] py-[18px]">
-                <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">
+                <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
                   Trades <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{trades.length}</span>
                 </h2>
               </div>
@@ -382,7 +382,7 @@ export default function AdminMarketEdit() {
                   <button
                     onClick={() => setShowResolveConfirm(true)}
                     disabled={!selectedWinningOutcome || resolveLoading}
-                    className={`${btnAmber} w-full !h-[46px] !rounded-[11px]`}
+                    className={`${btnAmber} w-full !h-[46px] !rounded-none`}
                   >
                     Resolve market
                   </button>

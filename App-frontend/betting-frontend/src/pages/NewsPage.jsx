@@ -58,7 +58,7 @@ export default function NewsPage() {
   return (
     <Page>
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
-        <h1 className="m-0 text-[32px] font-[650] tracking-[-0.035em] leading-tight">Market News</h1>
+        <h1 className="m-0 text-[32px] font-[750] tracking-[-0.035em] leading-tight">Market News</h1>
         <Chips options={CHIPS} value={category} onChange={setCategory} wrap />
       </div>
 
@@ -79,12 +79,12 @@ export default function NewsPage() {
             href={lead.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] bg-sf border border-bd hover:border-bd2 rounded-[18px] shadow-sh overflow-hidden text-tx mb-5 transition-colors"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))] bg-sf border border-bd hover:border-bd2 rounded-none shadow-sh overflow-hidden text-tx mb-5 transition-colors"
           >
             <ArticleImage article={lead} className="min-h-[280px] h-full" />
             <div className="p-[clamp(22px,3vw,36px)] flex flex-col justify-center gap-3">
               <Meta article={lead} size="text-[12.5px]" />
-              <h2 className="m-0 text-[clamp(22px,2.6vw,30px)] font-[650] tracking-[-0.03em] leading-[1.2]">{lead.title}</h2>
+              <h2 className="m-0 text-[clamp(22px,2.6vw,30px)] font-[750] tracking-[-0.03em] leading-[1.2]">{lead.title}</h2>
               {lead.description && <p className="m-0 text-[15px] leading-[1.6] text-tx2">{lead.description}</p>}
             </div>
           </a>
@@ -96,12 +96,12 @@ export default function NewsPage() {
                 href={a.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex flex-col bg-sf border border-bd hover:border-bd2 rounded-[14px] shadow-sh overflow-hidden text-tx transition-colors"
+                className="flex flex-col bg-sf border border-bd hover:border-bd2 rounded-none shadow-sh overflow-hidden text-tx transition-colors"
               >
                 <ArticleImage article={a} className="aspect-video" />
                 <div className="px-[18px] pt-4 pb-[18px] flex flex-col gap-2">
                   <Meta article={a} />
-                  <h3 className="m-0 text-[16px] font-semibold tracking-[-0.015em] leading-[1.35]">{a.title}</h3>
+                  <h3 className="m-0 text-[16px] font-[750] tracking-[-0.015em] leading-[1.35]">{a.title}</h3>
                   {a.description && <p className="m-0 text-[13.5px] leading-[1.55] text-tx2 line-clamp-3">{a.description}</p>}
                 </div>
               </a>

@@ -169,7 +169,7 @@ export default function AdminCreateUser() {
 
         {/* ── Create user ── */}
         <section className={`${card} p-6`}>
-          <h2 className="m-0 mb-1 text-[17px] font-[620] tracking-[-0.02em]">Create user</h2>
+          <h2 className="m-0 mb-1 text-[17px] font-[750] tracking-[-0.02em]">Create user</h2>
           <p className="m-0 mb-5 text-[13.5px] text-mu">Manually provision a new account. Users access the platform by invitation only.</p>
 
           <form onSubmit={handleCreate} className="flex flex-col gap-4">
@@ -231,7 +231,7 @@ export default function AdminCreateUser() {
         <section className={`${card} overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
             <div>
-              <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">
+              <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
                 All users <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{usersLoading ? "" : users.length}</span>
               </h2>
             </div>
@@ -299,7 +299,7 @@ export default function AdminCreateUser() {
       {(viewLoading || viewUser !== null) && (
         <Modal onClose={closeView}>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="m-0 text-[19px] font-[650] tracking-[-0.025em]">User details</h3>
+            <h3 className="m-0 text-[19px] font-[750] tracking-[-0.025em]">User details</h3>
             <button onClick={closeView} aria-label="Close" className="border-0 bg-transparent text-mu hover:text-tx text-xl leading-none cursor-pointer">×</button>
           </div>
           {viewLoading ? (
@@ -334,7 +334,7 @@ export default function AdminCreateUser() {
       {/* ── Deactivation confirmation modal ── */}
       {confirmDeactivate && (
         <Modal onClose={() => setConfirmDeactivate(null)} maxWidth={400}>
-          <h3 className="m-0 mb-2 text-[19px] font-[650] tracking-[-0.025em]">Deactivate user?</h3>
+          <h3 className="m-0 mb-2 text-[19px] font-[750] tracking-[-0.025em]">Deactivate user?</h3>
           <p className="m-0 mb-5 text-[14px] leading-[1.6] text-tx2">
             This will revoke access for <span className="text-tx font-semibold">{confirmDeactivate.username}</span> and anonymize their identity. Financial history will be retained.
           </p>

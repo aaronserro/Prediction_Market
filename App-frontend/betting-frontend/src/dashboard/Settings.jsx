@@ -12,7 +12,7 @@ function Section({ title, children, danger = false }) {
       style={danger ? { borderColor: "color-mix(in srgb, var(--no) 35%, transparent)" } : undefined}
     >
       <div className="px-6 py-[18px] border-b border-bd">
-        <h2 className={`m-0 text-[17px] font-[620] tracking-[-0.02em] ${danger ? "text-no" : ""}`}>{title}</h2>
+        <h2 className={`m-0 text-[17px] font-[750] tracking-[-0.02em] ${danger ? "text-no" : ""}`}>{title}</h2>
       </div>
       <div className="px-6">{children}</div>
     </section>
@@ -43,7 +43,7 @@ function ReadOnly({ label, value }) {
   return (
     <div>
       <div className="text-[13px] text-tx2 font-medium mb-[7px]">{label}</div>
-      <div className="h-[46px] px-3.5 rounded-[11px] bg-sf2 border border-bd flex items-center text-[14.5px] truncate">{value}</div>
+      <div className="h-[46px] px-3.5 rounded-none bg-sf2 border border-bd flex items-center text-[14.5px] truncate">{value}</div>
     </div>
   );
 }

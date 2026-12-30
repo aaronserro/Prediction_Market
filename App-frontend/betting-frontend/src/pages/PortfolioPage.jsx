@@ -65,7 +65,7 @@ export default function PortfolioPage() {
             <p className="mx-auto mb-5 max-w-[420px] text-[14px] leading-[1.6] text-mu">
               You haven't made any trades yet. Start trading on markets to build your portfolio.
             </p>
-            <Link to="/markets" className="inline-flex items-center h-[42px] px-[18px] rounded-[10px] bg-am hover:brightness-105 text-[#1d1300] text-[14px] font-[650]">
+            <Link to="/markets" className="inline-flex items-center h-[42px] px-[18px] rounded-none bg-act hover:bg-acth text-onact text-[14px] font-[650]">
               Browse Markets
             </Link>
           </div>

@@ -56,7 +56,7 @@ export default function Markets() {
     <Page>
       <div className="mb-[22px]">
         <PageHeader title="Markets" subtitle="Trade on the outcome of real-world events.">
-          <label className="flex items-center gap-2.5 h-[42px] w-[min(100%,340px)] px-3.5 rounded-[11px] bg-sf border border-bd2 text-mu">
+          <label className="flex items-center gap-2.5 h-[42px] w-[min(100%,340px)] px-3.5 rounded-none bg-sf border border-bd2 text-mu">
             <span className="block w-3 h-3 rounded-full border-[1.6px] border-current flex-none" />
             <input
               placeholder="Search markets…"
@@ -83,7 +83,7 @@ export default function Markets() {
           {(search || category !== "ALL") && (
             <button
               onClick={clear}
-              className="mt-3.5 h-9 px-3.5 rounded-[9px] border border-bd2 bg-sf text-tx text-[13.5px] font-medium cursor-pointer hover:bg-sf2"
+              className="mt-3.5 h-9 px-3.5 rounded-none border border-bd2 bg-sf text-tx text-[13.5px] font-medium cursor-pointer hover:bg-sf2"
             >
               Clear filters
             </button>

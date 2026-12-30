@@ -40,7 +40,7 @@ export default function ResetPassword() {
       {done ? (
         <>
           <Notice>Your password has been changed.</Notice>
-          <Link to="/login" className={`${btnPrimary} w-full !h-12 !rounded-[11px] !text-[15px] mt-5`}>Sign in</Link>
+          <Link to="/login" className={`${btnPrimary} w-full !h-12 !rounded-none !text-[15px] mt-5`}>Sign in</Link>
         </>
       ) : !token ? (
         <Notice kind="err">This link is incomplete. Open it again from your email or request a new one.</Notice>
@@ -53,7 +53,7 @@ export default function ResetPassword() {
             <input id="rp-confirm" type="password" autoComplete="new-password" value={form.confirm} onChange={set('confirm')} required className={inputCls} />
           </Field>
           {error && <Notice kind="err">{error}</Notice>}
-          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-[11px] !text-[15px] mt-1`}>
+          <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-none !text-[15px] mt-1`}>
             {loading ? 'Saving…' : 'Change password'}
           </button>
         </form>

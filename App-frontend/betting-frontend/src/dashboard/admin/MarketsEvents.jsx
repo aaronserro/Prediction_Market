@@ -123,7 +123,7 @@ export default function MarketsEvents() {
             <>
               <div className="flex flex-col gap-3 px-[22px] py-[18px]">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <label className="flex items-center gap-2.5 h-[42px] w-[min(100%,340px)] px-3.5 rounded-[11px] bg-sf border border-bd2 text-mu">
+                  <label className="flex items-center gap-2.5 h-[42px] w-[min(100%,340px)] px-3.5 rounded-none bg-sf border border-bd2 text-mu">
                     <span className="block w-3 h-3 rounded-full border-[1.6px] border-current flex-none" />
                     <input
                       type="text"

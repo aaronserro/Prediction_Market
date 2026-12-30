@@ -2,56 +2,85 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Pryzm design tokens ─────────────────────────────────────────────── */
+/* ── Pryzm design tokens ─────────────────────────────────────────────
+   Modelled on the landing page: ink text on white, teal for Yes, crimson for No,
+   the wordmark's blue-to-violet as the accent, frosted glass panels with square
+   corners, and glitter in the background. Dark mode is the same scene at night. */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f6f5f9;
+  --bg: #fcfcff;
   --sf: #ffffff;
-  --sf2: #f1f0f5;
-  --bd: #e6e4ec;
-  --bd2: #d4d1de;
-  --tx: #15121d;
-  --tx2: #45414f;
-  --mu: #6f6b7d;
-  --pr: #6d3ae6;
-  --prh: #5b2bd0;
-  --prs: #efe9fd;
-  --prt: #5b2bd0;
-  --am: #f5a50b;
+  --sf2: #f4f3ff;
+  --bd: #e3e1f3;
+  --bd2: #cdc9ea;
+  --tx: #15153a;      /* landing ink */
+  --tx2: #383b62;
+  --mu: #5c6082;      /* landing soft, a touch darker for small text */
+  --pr: #5b4cf0;      /* from the wordmark's violet */
+  --prh: #4a3ae0;
+  --prs: #efedff;
+  --prt: #4636d1;
+  --am: #f5a50b;      /* the PZC coin */
   --ams: #fdf3dc;
-  --amt: #8f5400;
-  --yes: #0f8a52;
-  --yess: #e3f4ea;
-  --no: #d43a47;
-  --nos: #fbe9ea;
-  --sh: 0 1px 2px rgba(20, 16, 40, .05);
+  --amt: #8a5200;
+  --yes: #07767c;     /* landing teal, a shade darker so Yes text passes 4.5:1 on its tint */
+  --yess: #e3f4f4;
+  --no: #c0244a;      /* landing crimson, a shade darker for the same reason */
+  --nos: #fce9ee;
+  --act: #15153a;     /* main buttons: ink, teal on hover */
+  --acth: #07767c;
+  --onact: #ffffff;
+  --panel: linear-gradient(150deg, rgba(255,255,255,.92), rgba(244,243,255,.72));
+  --panel-bd: rgba(84,80,190,.24);
+  --sh: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 -22px 34px -26px rgba(98,84,255,.30);
+  --sh-lift: inset 0 0 0 1px rgba(255,255,255,.9), inset 0 -22px 34px -26px rgba(98,84,255,.35), 0 18px 40px -24px rgba(40,30,120,.25);
+  --sh-seg: 0 1px 0 rgba(84,80,190,.18);
+  --glitter-a: rgba(106,92,255,.38);
+  --glitter-b: rgba(47,123,255,.30);
+  --glitter-c: rgba(166,61,255,.28);
+  --wordmark-a: #2f7bff;
+  --wordmark-b: #6a5cff;
+  --wordmark-c: #a63dff;
 }
 
 /* An element with data-theme="dark" scopes dark tokens to its subtree (e.g. /storm-test). */
 :root[data-theme="dark"],
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0a10;
-  --sf: #13121a;
-  --sf2: #1c1a25;
-  --bd: #26232f;
-  --bd2: #36323f;
-  --tx: #f3f2f7;
-  --tx2: #c6c3d1;
-  --mu: #918da1;
-  --pr: #8b5cf6;
-  --prh: #a07cf8;
-  --prs: #231b3b;
-  --prt: #bba6fb;
-  --am: #fbbf24;
-  --ams: #2a2112;
-  --amt: #fbbf24;
-  --yes: #34c47e;
-  --yess: #11281c;
-  --no: #f2646f;
-  --nos: #2d1519;
-  --sh: none;
+  --bg: #0a0a1c;
+  --sf: #12122b;
+  --sf2: #1a1a3c;
+  --bd: #26264f;
+  --bd2: #37376b;
+  --tx: #eeeefe;
+  --tx2: #c4c4e6;
+  --mu: #9597c1;
+  --pr: #8f84ff;
+  --prh: #a69dff;
+  --prs: #211e52;
+  --prt: #bdb6ff;
+  --am: #f5b84a;
+  --ams: #2c2210;
+  --amt: #f5b84a;
+  --yes: #3fc9cf;
+  --yess: #0b2a2f;
+  --no: #ff6f8c;
+  --nos: #351427;
+  --act: #eeeefe;
+  --acth: #5fd9de;
+  --onact: #0a0a1c;
+  --panel: linear-gradient(150deg, rgba(30,30,72,.88), rgba(20,20,50,.74));
+  --panel-bd: rgba(143,132,255,.22);
+  --sh: inset 0 1px 0 rgba(255,255,255,.06), inset 0 -22px 34px -26px rgba(120,100,255,.40);
+  --sh-lift: inset 0 1px 0 rgba(255,255,255,.07), inset 0 -22px 34px -26px rgba(120,100,255,.45), 0 24px 48px -28px rgba(0,0,0,.8);
+  --sh-seg: 0 1px 0 rgba(0,0,0,.4);
+  --glitter-a: rgba(190,185,255,.55);
+  --glitter-b: rgba(120,170,255,.45);
+  --glitter-c: rgba(200,140,255,.40);
+  --wordmark-a: #5b9bff;
+  --wordmark-b: #8f84ff;
+  --wordmark-c: #c07bff;
 }
 
 body {
@@ -59,12 +88,46 @@ body {
   min-width: 320px;
   min-height: 100vh;
   overflow-y: auto;
-  background: var(--bg);
+  background-color: var(--bg);
+  /* Glitter, as on the landing page: three tiles of different sizes so no grid shows. */
+  background-image:
+    radial-gradient(1.3px 1.3px at 22px 34px, var(--glitter-a), transparent 100%),
+    radial-gradient(1px 1px at 131px 92px, var(--glitter-b), transparent 100%),
+    radial-gradient(1.6px 1.6px at 203px 171px, var(--glitter-c), transparent 100%),
+    radial-gradient(1px 1px at 61px 212px, var(--glitter-b), transparent 100%),
+    radial-gradient(1.2px 1.2px at 290px 40px, var(--glitter-a), transparent 100%),
+    radial-gradient(1px 1px at 330px 260px, var(--glitter-c), transparent 100%),
+    radial-gradient(1.4px 1.4px at 90px 330px, var(--glitter-a), transparent 100%);
+  background-size: 240px 240px, 240px 240px, 240px 240px, 330px 330px, 330px 330px, 410px 410px, 410px 410px;
+  background-attachment: fixed;
   color: var(--tx);
-  font-family: 'Geist', system-ui, sans-serif;
+  font-family: 'Archivo', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/* Headings use Archivo's wide cut, like the landing page. */
+h1, h2, h3 { font-stretch: 116%; text-wrap: balance; }
+/* Numbers line up in columns. */
+.font-mono { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+/* Keyboard focus, as on the landing page: a teal outline. */
+:focus-visible { outline: 3px solid var(--yes); outline-offset: 3px; }
+
+::selection { background: color-mix(in oklab, var(--pr) 28%, transparent); }
+
+/* A frosted glass panel (cards, modals, the market card). */
+.pz-panel {
+  background-color: var(--sf);
+  background-image: var(--panel);
+  border: 1px solid var(--panel-bd);
+  box-shadow: var(--sh);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* The wordmark gradient as text or bar fill. */
+.pz-hue { background-image: linear-gradient(90deg, var(--wordmark-a), var(--wordmark-b) 50%, var(--wordmark-c)); }
 
 button, input, select, textarea { font-family: inherit; }
 

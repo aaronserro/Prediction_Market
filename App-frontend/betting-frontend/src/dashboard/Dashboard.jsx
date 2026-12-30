@@ -81,8 +81,9 @@ function RankCard({ rank }) {
           <span>Progress to {prog.isMax ? "top rank" : formatRank(next)}</span>
           <span className="font-mono text-tx2">{prog.isMax ? "Max" : `${fmt(prog.have)} / ${fmt(prog.need)} XP`}</span>
         </div>
-        <div className="h-2 rounded-full bg-sf2 overflow-hidden">
-          <div className="h-full rounded-full" style={{ width: `${prog.pct}%`, background: "linear-gradient(90deg, var(--pr), var(--am))" }} />
+        {/* The landing page's bar: violet into teal, square ends. */}
+        <div className="h-2 bg-sf2 overflow-hidden">
+          <div className="h-full" style={{ width: `${prog.pct}%`, background: "linear-gradient(90deg, var(--pr), var(--yes))" }} />
         </div>
       </div>
       <div className="mt-auto flex items-end gap-1 pt-4 border-t border-bd">
@@ -132,13 +133,13 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-[14px] text-mu mb-1">Welcome back,</div>
-          <h1 className="m-0 text-[32px] font-[650] tracking-[-0.035em] leading-tight">{user?.username}</h1>
+          <h1 className="m-0 text-[32px] font-[750] tracking-[-0.035em] leading-tight">{user?.username}</h1>
         </div>
         <div className="flex gap-2">
-          <Link to="/wallet" className="h-10 px-4 rounded-[10px] bg-am hover:brightness-105 text-[#1d1300] text-[14px] font-[650] flex items-center">
+          <Link to="/wallet" className="h-10 px-4 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-[650] flex items-center">
             + Add Funds
           </Link>
-          <Link to="/markets" className="h-10 px-4 rounded-[10px] bg-sf border border-bd hover:border-bd2 text-tx text-[14px] font-[550] flex items-center">
+          <Link to="/markets" className="h-10 px-4 rounded-none bg-sf border border-bd hover:border-bd2 text-tx text-[14px] font-[550] flex items-center">
             Trade →
           </Link>
         </div>
@@ -151,7 +152,7 @@ export default function Dashboard() {
 
       <section className={`${card} overflow-hidden`}>
         <div className="flex items-center justify-between px-[22px] py-[18px]">
-          <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">
+          <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
             Open positions <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{open.length}</span>
           </h2>
           <Link to="/portfolio" className="text-[13px] font-medium text-pr hover:text-prh">Full portfolio →</Link>
@@ -167,7 +168,7 @@ export default function Dashboard() {
 
       <section>
         <div className="flex items-center justify-between gap-4 mb-3.5 flex-wrap">
-          <h2 className="m-0 text-xl font-[650] tracking-[-0.025em] flex items-center gap-2.5">
+          <h2 className="m-0 text-xl font-[750] tracking-[-0.025em] flex items-center gap-2.5">
             <LiveDot size={8} />Live markets
           </h2>
           <Chips options={CHIPS} value={chip} onChange={setChip} small />

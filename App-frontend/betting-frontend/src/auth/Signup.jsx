@@ -8,7 +8,7 @@ export default function Signup() {
       <p className="text-[14px] leading-[1.6] text-mu text-center">
         New account registration is currently unavailable. Please try again later.
       </p>
-      <Link to="/login" className={`${btnPrimary} mt-6 w-full !h-12 !rounded-[11px] !text-[15px]`}>
+      <Link to="/login" className={`${btnPrimary} mt-6 w-full !h-12 !rounded-none !text-[15px]`}>
         Back to sign in
       </Link>
     </AuthShell>

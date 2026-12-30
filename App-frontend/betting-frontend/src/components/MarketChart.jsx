@@ -130,7 +130,6 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
 
   return (
     <div className={`${card} px-[22px] pt-5 pb-4 relative overflow-hidden`}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80 bg-[radial-gradient(circle_at_18%_-16%,color-mix(in_oklab,var(--pr)_22%,transparent),transparent_50%),radial-gradient(circle_at_100%_100%,color-mix(in_oklab,var(--am)_18%,transparent),transparent_42%)]" />
       <div className="flex flex-wrap items-start justify-between gap-3.5">
         {binary ? (
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -155,7 +154,7 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
                   focusLine === o.id ? "border-bd2 bg-sf2 text-tx" : "border-transparent text-tx2"
                 }`}
               >
-                <span className="w-[9px] h-[9px] rounded-[3px]" style={{ background: o.color }} />
+                <span className="w-[9px] h-[9px] rounded-none" style={{ background: o.color }} />
                 {o.label} <span className="font-mono font-semibold text-tx">{o.p ?? "—"}%</span>
               </button>
             ))}
@@ -252,14 +251,14 @@ export default function MarketChart({ outcomes, history, range, setRange, binary
         />
         {hover !== null && (
           <div
-            className={`absolute top-1 pointer-events-none px-3 py-2 rounded-[10px] border border-bd2 bg-sf shadow-trade text-[12.5px] whitespace-nowrap ${readoutRight ? "-translate-x-full" : ""}`}
+            className={`absolute top-1 pointer-events-none px-3 py-2 rounded-none border border-bd2 bg-sf shadow-trade text-[12.5px] whitespace-nowrap ${readoutRight ? "-translate-x-full" : ""}`}
             style={{ left: x(hover) + (readoutRight ? -14 : 14) }}
             role="status"
           >
             <div className="text-mu mb-1">{fmtWhen(timeAt(hover), range)}</div>
             {paths.map((p) => (
               <div key={p.id} className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-[2px]" style={{ background: p.color }} />
+                <span className="w-2 h-2 rounded-none" style={{ background: p.color }} />
                 <span className="text-tx2">{p.label}</span>
                 <span className="ml-auto pl-3 font-mono font-semibold text-tx">{Math.round(history.series[p.id]?.[hover] ?? 0)}%</span>
               </div>

@@ -5,6 +5,7 @@ import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
 import { Coin } from "./ui.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
+import Wordmark from "./Wordmark.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
 import { tabSpring } from "./motionComponents/transitions.js";
 
@@ -45,7 +46,7 @@ function SearchBox() {
   return (
     <form
       onSubmit={submit}
-      className="flex-[1_1_0] max-w-[420px] min-w-[38px] h-[38px] overflow-hidden flex flex-wrap content-start gap-x-2.5 px-3 rounded-[10px] bg-sf2 border border-bd text-mu text-[14px]"
+      className="flex-[1_1_0] max-w-[420px] min-w-[38px] h-[38px] overflow-hidden flex flex-wrap content-start gap-x-2.5 px-3 rounded-none bg-sf2 border border-bd text-mu text-[14px]"
     >
       <button type="submit" aria-label="Search markets" className="h-9 flex items-center flex-none bg-transparent border-0 p-0 text-mu cursor-pointer">
         <span className="block w-[11px] h-[11px] rounded-full border-[1.6px] border-current" />
@@ -131,7 +132,7 @@ export default function Navbar() {
   return (
     <header
       data-theme={storm ? "dark" : undefined}
-      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-sf border-bd"}`}
+      className={`sticky top-0 z-40 border-b ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md border-bd"}`}
     >
       {/* Three columns so the logo sits in the exact centre: search and links | logo | account. */}
       <div className="max-w-page mx-auto px-4 sm:px-6 h-[60px] grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-4 min-w-0">
@@ -168,8 +169,7 @@ export default function Navbar() {
         </div>
 
         <Link to={user ? "/dashboard" : "/"} aria-label="Pryzm home" className="flex items-center gap-2.5 flex-none text-tx justify-self-center">
-          <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block rounded-lg" />
-          <span className="hidden sm:block text-[17px] font-[700] tracking-[0.14em] uppercase">Pryzm</span>
+          <Wordmark height={19} title="Pryzm" />
         </Link>
 
         <div className="flex items-center justify-end gap-2 min-w-0">
@@ -178,14 +178,14 @@ export default function Navbar() {
             <>
               <Link
                 to="/wallet"
-                className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-[9px] border border-bd text-tx hover:bg-sf2"
+                className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-none border border-bd text-tx hover:bg-sf2"
               >
                 <Coin />
                 <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]">{balance === null ? "—" : fmtPzc(balance)}</span>
               </Link>
               <Link
                 to="/wallet"
-                className="hidden md:flex h-9 px-3.5 rounded-[9px] bg-pr hover:bg-prh text-white text-[14px] font-semibold items-center"
+                className="hidden md:flex h-9 px-3.5 rounded-none bg-act hover:bg-acth text-onact text-[14px] font-semibold items-center"
               >
                 Add funds
               </Link>
@@ -193,7 +193,7 @@ export default function Navbar() {
               <button
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label="Toggle menu"
-                className="lg:hidden w-9 h-9 rounded-[9px] border border-bd bg-sf text-tx2 flex items-center justify-center cursor-pointer p-0"
+                className="lg:hidden w-9 h-9 rounded-none border border-bd bg-sf text-tx2 flex items-center justify-center cursor-pointer p-0"
               >
                 <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   {mobileOpen
@@ -204,7 +204,7 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="h-9 px-2.5 sm:px-3.5 rounded-[9px] text-tx2 hover:text-tx text-[14px] font-medium flex items-center whitespace-nowrap">
+              <Link to="/login" className="h-9 px-2.5 sm:px-3.5 rounded-none text-tx2 hover:text-tx text-[14px] font-medium flex items-center whitespace-nowrap">
                 Log in
               </Link>
             </>

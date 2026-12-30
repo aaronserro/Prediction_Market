@@ -31,7 +31,7 @@ export default function VerifyEmail() {
     }
   };
 
-  const big = `${btnPrimary} w-full !h-12 !rounded-[11px] !text-[15px]`;
+  const big = `${btnPrimary} w-full !h-12 !rounded-none !text-[15px]`;
 
   return (
     <AuthShell title="Confirm your email" subtitle="One click and you're done.">

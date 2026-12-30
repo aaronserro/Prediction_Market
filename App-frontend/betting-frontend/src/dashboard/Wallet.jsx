@@ -235,10 +235,10 @@ export default function Wallet() {
         </div>
 
         <div className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[18px]`}>
-          <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Request funds</h2>
+          <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Request funds</h2>
           <div>
             <label className="block text-[13px] text-tx2 font-medium mb-[7px]" htmlFor="pz-amount">Amount</label>
-            <div className="flex items-center h-[50px] rounded-[11px] border border-bd2 bg-sf px-3.5 gap-2.5 focus-within:border-pr">
+            <div className="flex items-center h-[50px] rounded-none border border-bd2 bg-sf px-3.5 gap-2.5 focus-within:border-pr">
               <Coin size={16} />
               <input
                 id="pz-amount"
@@ -275,7 +275,7 @@ export default function Wallet() {
               id="pz-reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full h-[46px] rounded-[11px] border border-bd2 bg-sf text-tx px-3 text-[14.5px] cursor-pointer outline-none focus:border-pr"
+              className="w-full h-[46px] rounded-none border border-bd2 bg-sf text-tx px-3 text-[14.5px] cursor-pointer outline-none focus:border-pr"
             >
               {REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
@@ -283,7 +283,7 @@ export default function Wallet() {
           <button
             onClick={submit}
             disabled={!canSubmit}
-            className="h-12 border-0 rounded-[11px] bg-am text-[#1d1300] text-[15px] font-[650] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:brightness-105"
+            className="h-12 border-0 rounded-none bg-act text-onact text-[15px] font-[650] cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 enabled:hover:bg-acth"
           >
             {submitting ? "Submitting…" : "Submit Request"}
           </button>
@@ -294,7 +294,7 @@ export default function Wallet() {
       {latest && (
         <div className={`${card} px-6 py-[22px]`}>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 mb-[22px]">
-            <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Latest request</h2>
+            <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Latest request</h2>
             <span className="font-mono text-[14px] font-semibold">{fmtPzc(latest.amountCents)} PZC</span>
             <span className="text-[13.5px] text-mu">{latest.reason}</span>
             <span className="ml-auto"><Pill status={latest.status} /></span>
@@ -306,7 +306,7 @@ export default function Wallet() {
       <div className="flex flex-wrap gap-4 items-start">
         <section className={`${card} flex-[2_1_560px] min-w-0 overflow-hidden`}>
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
-            <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Transactions</h2>
+            <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Transactions</h2>
             <Segmented options={TX_TABS} value={txTab} onChange={setTxTab} />
           </div>
           <div className="overflow-x-auto">
@@ -340,7 +340,7 @@ export default function Wallet() {
                   <button
                     onClick={() => loadLedger(ledgerNext)}
                     disabled={ledgerLoading}
-                    className="h-9 px-4 rounded-[9px] border border-bd bg-sf text-tx2 text-[13.5px] font-medium cursor-pointer hover:bg-sf2 disabled:opacity-50"
+                    className="h-9 px-4 rounded-none border border-bd bg-sf text-tx2 text-[13.5px] font-medium cursor-pointer hover:bg-sf2 disabled:opacity-50"
                   >
                     {ledgerLoading ? "Loading…" : "Load more"}
                   </button>
@@ -352,7 +352,7 @@ export default function Wallet() {
 
         <section className={`${card} flex-[1_1_320px] min-w-0 overflow-hidden`}>
           <div className="px-[22px] py-[18px] border-b border-bd">
-            <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">Request history</h2>
+            <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">Request history</h2>
           </div>
           {requests.length ? (
             requests.map((r) => (

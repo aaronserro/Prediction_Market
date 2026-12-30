@@ -74,7 +74,7 @@ export default function Login() {
 
         {error && <Notice kind="err">{error}</Notice>}
 
-        <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-[11px] !text-[15px] mt-1`}>
+        <button type="submit" disabled={loading} className={`${btnPrimary} !h-12 !rounded-none !text-[15px] mt-1`}>
           {loading ? 'Signing in…' : 'Sign in →'}
         </button>
       </form>

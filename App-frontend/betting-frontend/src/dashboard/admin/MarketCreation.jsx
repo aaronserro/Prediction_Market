@@ -111,7 +111,7 @@ export default function MarketCreation({ onMarketCreated }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5 max-w-[760px]">
       <div>
-        <h2 className="m-0 text-[17px] font-[620] tracking-[-0.02em]">New market</h2>
+        <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">New market</h2>
         <p className="m-0 mt-1 text-[13.5px] text-mu">
           Configure outcomes, dates and resolution criteria. The market appears on the Markets page once it starts.
         </p>
@@ -188,7 +188,7 @@ export default function MarketCreation({ onMarketCreated }) {
                 <button
                   type="button"
                   onClick={() => handleRemoveOutcome(index)}
-                  className="h-[46px] px-3.5 rounded-[11px] border-0 bg-nos text-no text-[13.5px] font-semibold cursor-pointer flex-none"
+                  className="h-[46px] px-3.5 rounded-none border-0 bg-nos text-no text-[13.5px] font-semibold cursor-pointer flex-none"
                 >
                   Remove
                 </button>
