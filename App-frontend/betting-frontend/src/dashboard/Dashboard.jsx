@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { MotionConfig, motion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { getJSON, pageItems } from "../lib/markets.js";
 import { fmt, fmtPzc } from "../lib/format.js";
 import rankImages, { RANK_KEYS, computeRank, formatRank, rankProgress } from "../lib/rankImages.js";
-import { Page } from "../components/ui.jsx";
+import { SiteFooter } from "../components/ui.jsx";
 import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { isOpenPosition, totals } from "../lib/positions.js";
+import DashboardOverview, { LoadError } from "./DashboardOverview.jsx";
 
 // [greeting, what follows the username]
 const GREETINGS = [
@@ -29,19 +31,25 @@ function pickGreeting() {
   return choices[Math.floor(Math.random() * choices.length)];
 }
 
-/** A failed load says so, so it never looks like an empty account. */
-function LoadError({ children, onRetry }) {
-  return (
-    <div role="alert" className="text-[14px] text-no">
-      {children}{" "}
-      <button onClick={onRetry} className="p-0 border-0 bg-transparent text-[14px] font-medium text-pr hover:text-prh underline cursor-pointer">
-        Try again
-      </button>
-    </div>
-  );
-}
-
 const Fill = motion.div;
+
+// Below this height the greeting may not fit on screen, so it scrolls away instead of
+// staying put and fading. Keep in step with the min-height query on the section.
+const MIN_PIN_HEIGHT = 600;
+
+/** Fades its content out as the page scrolls between two points, in screen heights. */
+function FadeOnScroll({ from, to, className, children }) {
+  const { scrollY } = useScroll();
+  const reduced = useReducedMotion();
+  const gone = useTransform(scrollY, (y) =>
+    window.innerHeight < MIN_PIN_HEIGHT ? 0 : Math.max(0, Math.min(1, (y / window.innerHeight - from) / (to - from)))
+  );
+  const opacity = useTransform(gone, (g) => 1 - g);
+  const visibility = useTransform(gone, (g) => (g === 1 ? "hidden" : "visible"));
+  const y = useTransform(gone, (g) => (reduced ? 0 : g * -48));
+  const scale = useTransform(gone, (g) => (reduced ? 1 : 1 - g * 0.12));
+  return <Fill style={{ opacity, visibility, y, scale }} className={className}>{children}</Fill>;
+}
 
 /** How far through the current rank, and what comes next. */
 function RankProgress({ points }) {
@@ -79,6 +87,8 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { balance, failed: walletFailed, refresh: refreshWallet } = useWallet();
   const userId = userIdOf(user);
+  const overview = useRef(null);
+  const reduced = useReducedMotion();
   const [picked] = useState(pickGreeting);
   const [greeting, end] = picked;
   // Each is null until it loads, and has its own `failed` flag.
@@ -108,16 +118,21 @@ export default function Dashboard() {
   const rankKey = rank && computeRank(points);
 
   return (
-    // Fills the screen above the footer (65px), and below the top bar (61px) where there is one.
-    <Page className="!py-9 min-h-[calc(100svh-126px)] lg:min-h-[calc(100svh-65px)] flex flex-col items-center justify-center gap-10 text-center">
+    <>
+    <main>
+      {/* Fills the screen (below the 61px top bar where there is one) and stays put while the
+          overview scrolls up over it. The lowest part fades first, before the overview reaches it. */}
+      <section className="relative [@media(min-height:600px)]:sticky top-[61px] lg:top-0 min-h-[calc(100svh-61px)] lg:min-h-[100svh] max-w-page mx-auto px-6 py-9 flex flex-col items-center justify-center gap-10 text-center">
+      <FadeOnScroll from={0.16} to={0.44} className="max-w-full">
       <Pop className="max-w-full">
         <h1 className="m-0 text-[clamp(28px,4vw,44px)] font-[750] tracking-[-0.035em] leading-tight [overflow-wrap:anywhere]">
           <span className="text-mu">{greeting}</span> {user?.username}{end}
         </h1>
       </Pop>
+      </FadeOnScroll>
 
       {/* The rank and value pop in once they load; their space is held so nothing jumps. */}
-      <div className="min-h-[216px] flex items-center justify-center">
+      <FadeOnScroll from={0.1} to={0.36} className="min-h-[216px] flex items-center justify-center">
         {rankKey ? (
           <Pop delay={0.15} className="flex flex-col items-center gap-3">
             <img src={rankImages[rankKey]} alt="" className="block w-[104px]" />
@@ -127,9 +142,9 @@ export default function Dashboard() {
         ) : failed.rank ? (
           <Pop><LoadError onRetry={loadRank}>Your rank couldn’t be loaded.</LoadError></Pop>
         ) : null}
-      </div>
+      </FadeOnScroll>
 
-      <div className="min-h-[104px] flex items-center justify-center">
+      <FadeOnScroll from={0.03} to={0.27} className="min-h-[104px] flex items-center justify-center">
         {value !== null ? (
           <Pop delay={0.3}>
             <div className="text-[15px] text-mu mb-2">Portfolio value</div>
@@ -141,7 +156,26 @@ export default function Dashboard() {
         ) : failed.positions || walletFailed ? (
           <Pop><LoadError onRetry={retryValue}>Your portfolio value couldn’t be loaded.</LoadError></Pop>
         ) : null}
+      </FadeOnScroll>
+
+      <FadeOnScroll from={0} to={0.1} className="absolute bottom-5 [@media(max-height:699px)]:hidden">
+        <button
+          onClick={() => overview.current.scrollIntoView({ behavior: reduced ? "auto" : "smooth" })}
+          aria-label="Show positions, top 3 and open markets"
+          className="w-11 h-11 p-0 rounded-full border-0 bg-transparent text-mu hover:text-tx flex items-center justify-center cursor-pointer transition-colors"
+        >
+          <ChevronDown size={24} aria-hidden="true" />
+        </button>
+      </FadeOnScroll>
+      </section>
+
+      {/* The veil quiets the stars behind the text, since these sections have no panels. */}
+      <div ref={overview} className="relative isolate min-h-[calc(100svh-61px)] lg:min-h-[100svh] scroll-mt-[61px] lg:scroll-mt-0">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[linear-gradient(to_bottom,transparent,color-mix(in_oklab,var(--bg)_78%,transparent)_140px,color-mix(in_oklab,var(--bg)_78%,transparent)_calc(100%_-_60px),transparent)]" />
+        <DashboardOverview userId={userId} positions={positions} positionsFailed={failed.positions} onRetryPositions={loadPositions} />
       </div>
-    </Page>
+    </main>
+    <SiteFooter />
+    </>
   );
 }

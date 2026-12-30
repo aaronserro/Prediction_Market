@@ -1,4 +1,5 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { useLayoutEffect } from 'react';
+import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import Login from './auth/Login.jsx';
 import Signup from './auth/Signup.jsx';
@@ -43,6 +44,15 @@ function HomeRoute() {
 
   return <LandingPage />;
 }
+/** A new page opens at its top; Back and Forward keep the position the browser restores. */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigation]);
+  return null;
+}
 /** Holds the pages, moved over to make room for the dock when it shows. */
 function Content({ children }) {
   return <div className={useSideNav() ? 'lg:pl-[76px]' : undefined}>{children}</div>;
@@ -54,6 +64,7 @@ export default function App() {
     <AuthProvider>
     <WalletProvider>
       <div style={{ minHeight: '100vh', width: '100%' }}>
+        <ScrollToTop />
         <StarryBackground />
         <MobileSplash />
         <Navbar />
