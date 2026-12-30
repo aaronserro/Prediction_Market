@@ -7,15 +7,6 @@ function priceText(price: number | null): string {
   return price === null ? "Loading…" : `${price}%`;
 }
 
-function useMarketActions(d: CardData) {
-  const { fixtureDataEnabled, openSheet, setApiSheet } = useStore();
-  return (outcome: OutcomeRow, side: "BUY" | "SELL") => {
-    if (outcome.pct === null) return;
-    if (fixtureDataEnabled) openSheet(d.id, outcome.index, side);
-    else setApiSheet({ marketId: d.id, outcomeId: outcome.id, side });
-  };
-}
-
 function PriceButton({ label, outcome, bg, color, onPress }: { label: string; outcome: OutcomeRow; bg: string; color: string; onPress: () => void }) {
   const disabled = outcome.pct === null;
   return (
@@ -33,7 +24,6 @@ function PriceButton({ label, outcome, bg, color, onPress }: { label: string; ou
 /** Market card used by production and isolated fixture views. */
 export function MarketCard({ d }: { d: CardData }) {
   const { c, toggleWatch } = useStore();
-  const trade = useMarketActions(d);
   const yes = d.rows.find((row) => row.index === 0) ?? d.top;
   const no = d.rows.find((row) => row.index === 1) ?? d.top;
 
@@ -49,8 +39,8 @@ export function MarketCard({ d }: { d: CardData }) {
 
       {d.bin ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <PriceButton label={yes.label} outcome={yes} bg={c.yess} color={c.yes} onPress={() => trade(yes, "BUY")} />
-          <PriceButton label={no.label} outcome={no} bg={c.nos} color={c.no} onPress={() => trade(no, "BUY")} />
+          <PriceButton label={yes.label} outcome={yes} bg={c.yess} color={c.yes} onPress={() => openMarket(d.id, yes.index)} />
+          <PriceButton label={no.label} outcome={no} bg={c.nos} color={c.no} onPress={() => openMarket(d.id, no.index)} />
         </View>
       ) : (
         <View style={{ gap: 7 }}>
@@ -58,7 +48,7 @@ export function MarketCard({ d }: { d: CardData }) {
             <View key={outcome.id} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Txt s={13.5} c={c.tx2} numberOfLines={1} style={{ flex: 1 }}>{outcome.label}</Txt>
               <Txt s={13.5} w={600} mono style={{ minWidth: 58, textAlign: "right" }}>{priceText(outcome.pct)}</Txt>
-              <Pressable disabled={outcome.pct === null} onPress={() => trade(outcome, "BUY")} style={{ height: 28, paddingHorizontal: 11, borderRadius: 7, backgroundColor: c.yess, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
+              <Pressable disabled={outcome.pct === null} onPress={() => openMarket(d.id, outcome.index)} style={{ height: 28, paddingHorizontal: 11, borderRadius: 7, backgroundColor: c.yess, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
                 <Txt s={12} w={600} c={c.yes}>Buy</Txt>
               </Pressable>
             </View>
@@ -113,7 +103,6 @@ export function MarketRow({ d }: { d: CardData }) {
 /** Full-height market card without synthetic charts or activity metrics. */
 export function FeedCard({ d, idx, total, first }: { d: CardData; idx: number; total: number; first: boolean }) {
   const { c, toggleWatch } = useStore();
-  const trade = useMarketActions(d);
   return (
     <Pressable onPress={() => openMarket(d.id)} style={{ flex: 1, borderRadius: 22, backgroundColor: c.sf, borderWidth: 1, borderColor: c.bd, padding: 20, gap: 16, overflow: "hidden" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -128,7 +117,7 @@ export function FeedCard({ d, idx, total, first }: { d: CardData; idx: number; t
             <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: outcome.color }} />
             <Txt s={14.5} w={550} style={{ flex: 1 }}>{outcome.label}</Txt>
             <Txt s={15} w={600} mono>{priceText(outcome.pct)}</Txt>
-            <Pressable disabled={outcome.pct === null} onPress={() => trade(outcome, "BUY")} style={{ height: 30, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.sf, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
+            <Pressable disabled={outcome.pct === null} onPress={() => openMarket(d.id, outcome.index)} style={{ height: 30, paddingHorizontal: 12, borderRadius: 8, backgroundColor: c.sf, justifyContent: "center", opacity: outcome.pct === null ? 0.5 : 1 }}>
               <Txt s={12.5} w={600} c={c.yes}>Buy</Txt>
             </Pressable>
           </View>

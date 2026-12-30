@@ -150,4 +150,9 @@ export function myRank(user: UserProfile) {
   };
 }
 
-export const openMarket = (id: string) => router.push({ pathname: "/market/[id]", params: { id } });
+/** Open a market, optionally with an outcome already picked in the trade ticket. */
+export const openMarket = (id: string, outcome?: number) =>
+  router.push({ pathname: "/market/[id]", params: outcome === undefined ? { id } : { id, outcome: String(outcome) } });
+
+export const reviewTrade = (marketId: string, outcome: number, shares: number) =>
+  router.push({ pathname: "/trade", params: { marketId, outcome: String(outcome), shares: String(shares) } });

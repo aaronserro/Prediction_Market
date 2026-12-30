@@ -307,3 +307,23 @@ export function CoinDot({ size = 14 }: { size?: number }) {
   const c = useColors();
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.am, borderWidth: Math.max(2, size / 14), borderColor: "rgba(0,0,0,0.12)" }} />;
 }
+
+export function SquareIconButton({ name, label, onPress, color, disabled }: { name: IconName; label: string; onPress: () => void; color?: string; disabled?: boolean }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 10, backgroundColor: c.sf, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : pressed ? 0.7 : 1 })}>
+      <Icon name={name} size={18} color={color ?? c.tx} />
+    </Pressable>
+  );
+}
+
+/** Borderless header for the market and trade screens. */
+export function TopBar({ title, onBack, backDisabled, right }: { title: string; onBack: () => void; backDisabled?: boolean; right?: ReactNode }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 20, paddingVertical: 13 }}>
+      <SquareIconButton name="arrow-back" label="Go back" onPress={onBack} disabled={backDisabled} />
+      <Txt s={15} w={700} style={{ flex: 1 }}>{title}</Txt>
+      {right}
+    </View>
+  );
+}

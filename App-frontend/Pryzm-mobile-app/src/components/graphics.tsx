@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { LayoutChangeEvent, StyleProp, View, ViewStyle } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
+import { LayoutChangeEvent, StyleProp, Text, View, ViewStyle } from "react-native";
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from "react-native-svg";
 import { RankKey } from "../data/pryzm";
+import { fontFamily } from "../theme";
 
 // assets/pryzm-icon.svg
 export function PryzmLogo({ size = 28 }: { size?: number }) {
@@ -111,5 +112,74 @@ export function LineChart({
         </Svg>
       )}
     </View>
+  );
+}
+
+export type OddsPoint = { t: number; p: number };
+
+/** Four evenly spaced gridline values that contain every point. */
+function oddsTicks(points: OddsPoint[]) {
+  const values = points.map((x) => x.p);
+  const min = Math.min(...values), max = Math.max(...values);
+  for (const step of [1, 2, 5, 10, 20, 25]) {
+    const lo = Math.max(0, Math.min(Math.floor(min / step) * step, 100 - 3 * step));
+    if (lo + 3 * step >= max) return [3, 2, 1, 0].map((k) => lo + k * step);
+  }
+  return [100, 67, 33, 0];
+}
+
+/** Probability history on a real time axis, zoomed to the range the odds moved in. */
+export function OddsChart({
+  points, compare = [], from, to, color, grid, label, height = 124,
+}: { points: OddsPoint[]; compare?: { points: OddsPoint[]; color: string }[]; from: number; to: number; color: string; grid: string; label: string; height?: number }) {
+  const [w, setW] = useState(0);
+  const ticks = oddsTicks([...points, ...compare.flatMap((item) => item.points)]);
+  const top = 12, bottom = height - 4, inset = 5;
+  const hi = ticks[0], lo = ticks[3];
+  const y = (p: number) => bottom - ((p - lo) / (hi - lo)) * (bottom - top);
+  const x = (t: number) => 2 + ((t - from) / Math.max(1, to - from)) * (w - 2 - inset);
+  const path = (pts: OddsPoint[]) => pts.map((pt, i) => `${i ? "L" : "M"}${x(pt.t).toFixed(1)} ${y(pt.p).toFixed(1)}`).join(" ");
+  const line = path(points);
+  const last = points[points.length - 1];
+  return (
+    <View style={{ height, flexDirection: "row", gap: 5 }}>
+      <View style={{ flex: 1 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {w > 0 && (
+          <Svg width={w} height={height}>
+            <Defs>
+              <LinearGradient id="odds" x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0%" stopColor={color} stopOpacity={0.28} />
+                <Stop offset="100%" stopColor={color} stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            {ticks.map((tick) => <Path key={tick} d={`M0 ${y(tick)} H${w}`} stroke={grid} strokeWidth={1} strokeDasharray="3 4" />)}
+            <Path d={`${line} L${x(last.t).toFixed(1)} ${bottom} L${x(points[0].t).toFixed(1)} ${bottom} Z`} fill="url(#odds)" />
+            {compare.map((item) => <Path key={item.color} d={path(item.points)} fill="none" stroke={item.color} strokeWidth={1.5} strokeLinejoin="round" />)}
+            <Path d={line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <Circle cx={x(last.t)} cy={y(last.p)} r={3.2} fill={color} />
+          </Svg>
+        )}
+      </View>
+      <View style={{ width: 18 }}>
+        {ticks.map((tick) => (
+          <Text key={tick} style={{ position: "absolute", top: y(tick) - 6, fontFamily: fontFamily(500, true), fontSize: 9, lineHeight: 12, color: label }}>{tick}</Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** Figma "Order filled checkmark" (140 x 114), drawn with theme colours. */
+export function OrderFilledMark({ accent, ring, fill, ink }: { accent: string; ring: string; fill: string; ink: string }) {
+  return (
+    <Svg width={140} height={114} viewBox="0 0 140 114">
+      <Path d="M8 57H132M70 1V113" stroke={ring} strokeDasharray="2 4.9" />
+      <Circle cx={70} cy={57} r={52} fill="none" stroke={ring} strokeDasharray="2 4.8" />
+      <Circle cx={70} cy={57} r={40} fill={fill} stroke={ring} />
+      <Circle cx={70} cy={57} r={29} fill={accent} />
+      <Path d="M58 57L66 65L82 49" fill="none" stroke={ink} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx={19} cy={57} r={2.5} fill={accent} />
+      <Circle cx={121} cy={57} r={2.5} fill={accent} />
+    </Svg>
   );
 }

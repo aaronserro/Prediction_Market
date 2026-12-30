@@ -420,6 +420,13 @@ function useStoreValue() {
     }
   }, [apiPrices]);
 
+  /** Re-fetch every price for a market; loadMarketPrices only fills in missing ones. */
+  const refreshMarketPrices = useCallback(async (market: MarketResponse): Promise<void> => {
+    const prices = await Promise.all(market.outcomes.map(async (outcome) =>
+      [outcome.id, await marketService.price(market.id, outcome.id)] as const));
+    setApiPrices((current) => ({ ...current, [market.id]: Object.fromEntries(prices) }));
+  }, []);
+
   const loadQuote = useCallback(
     (marketId: string, outcomeId: string, quantity: number) =>
       marketService.quote(marketId, outcomeId, quantity),
@@ -490,13 +497,14 @@ function useStoreValue() {
     const response = request.side === "BUY"
       ? await tradeService.buy(request, key)
       : await tradeService.sell(request, key);
-    await Promise.all([
+    // The order has filled by now, so a failed refresh must not be reported as a failed trade.
+    await Promise.allSettled([
       refreshAccountData(),
       loadMarketTrades(request.marketId, 0),
-      loadMarket(request.marketId).then(loadMarketPrices),
+      loadMarket(request.marketId).then(refreshMarketPrices),
     ]);
     return response;
-  }, [loadMarket, loadMarketPrices, loadMarketTrades, refreshAccountData]);
+  }, [loadMarket, refreshMarketPrices, loadMarketTrades, refreshAccountData]);
 
   const submitWithdrawal = useCallback(async (body: WithdrawRequest, key: string): Promise<TransactionResponse> => {
     const response = await walletService.withdraw(requireUserId(), body, key);
