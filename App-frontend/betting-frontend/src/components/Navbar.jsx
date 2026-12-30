@@ -169,7 +169,9 @@ export default function Navbar() {
         </div>
 
         <Link to={user ? "/dashboard" : "/"} aria-label="Pryzm home" className="flex items-center gap-2.5 flex-none text-tx justify-self-center">
-          <Wordmark height={19} title="Pryzm" />
+          {/* The prism from storm/pryzm-logo.png (cropped to pryzm-logo-icon.png so the header stays light). */}
+          <img src="/pryzm-logo-icon.png" alt="" className="w-8 h-8 block" />
+          <Wordmark height={19} title="Pryzm" className="hidden sm:block" />
         </Link>
 
         <div className="flex items-center justify-end gap-2 min-w-0">

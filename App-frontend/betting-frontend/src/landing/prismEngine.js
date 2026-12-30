@@ -3,7 +3,8 @@
 // startPrismLanding(root) finds its elements inside `root` (by data-* attributes and a
 // few classes the React markup sets), then runs one requestAnimationFrame loop:
 //   - scroll position (0 to 1 over the page) drives everything;
-//   - text boxes unfold and their words fill in as you scroll;
+//   - it tells React which text boxes are open (onOpen), and React animates them in
+//     with Motion-Primitives (InView, TextEffect);
 //   - WebGL draws a glass PRYZM wordmark, a ray-traced glass prism turning through a
 //     4th dimension, falling glitter, and a beam of light per open box.
 // It returns a function that stops the loop, removes every listener and releases
@@ -18,9 +19,9 @@
 //   [data-footer]       fades in at the end
 //   [data-scene]        each scene, with data-from / data-to (scroll range, 0 to 1);
 //                       the hero scene also has data-hero
-//   [data-box]          each text box, with data-in (where it opens) and data-ray
-//                       (white, yes or no); its words are spans with class "w",
-//                       and bars that grow are <i> elements with data-bar
+//   [data-box]          each text box, with data-key (its name for onOpen), data-in
+//                       (where it opens) and data-ray (white, yes or no); bars that
+//                       grow are <i> elements with data-bar
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => x * x * (3 - 2 * x);
@@ -61,7 +62,7 @@ const WIDE = [[0, 0.86], [0.1, 0.95], [0.84, 0.95], [0.94, 0.535]];
 const TALL = [[0, 0.6], [0.1, 0.47], [0.84, 0.47], [0.94, 0.53]];
 
 const INK = { white: [0.38, 0.42, 1], yes: [0.03, 0.66, 0.69], no: [0.9, 0.2, 0.36] };
-const OPEN = 0.022, FILL = 0.045; // scroll distance to unfold a box, then to fill its words
+const OPEN = 0.022; // scroll distance for a box's beam to reach it
 
 /* ---------- Shaders ---------- */
 const RECT = `attribute vec2 a;uniform vec4 r;varying vec2 q;void main(){q=a;gl_Position=vec4(r.xy+a*r.zw,0.,1.);}`;
@@ -218,7 +219,7 @@ function hull(P) {
   return out.slice(0, 16);
 }
 
-export function startPrismLanding(root) {
+export function startPrismLanding(root, { onOpen } = {}) {
   const $ = (s) => root.querySelector(s);
   const $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -230,7 +231,7 @@ export function startPrismLanding(root) {
     from: +el.dataset.from,
     to: +el.dataset.to,
     boxes: $$("[data-box]", el).map((b) => ({
-      el: b, at: +b.dataset.in, ray: b.dataset.ray, words: $$(".w", b), bars: $$("[data-bar]", b), open: 0,
+      el: b, key: b.dataset.key, at: +b.dataset.in, ray: b.dataset.ray, bars: $$("[data-bar]", b), open: 0,
     })),
   }));
 
@@ -238,8 +239,10 @@ export function startPrismLanding(root) {
   let markBox = [0, 0, 1, 1], slow = 0, p = 0, t0 = 0, lastT = 0, raf = 0, alive = true;
   const look = [0, 0], aim = [0, 0];
 
-  /* ---------- Text boxes: unfold from the prism's side, then fill in word by word ---------- */
+  /* ---------- Text boxes: open on a beam; React animates them in once open ---------- */
+  let reported = "";
   function layoutText(pos) {
+    const shown = [];
     for (const s of scenes) {
       const out = s.to > 1 ? 0 : ease(clamp((pos - (s.to - 0.022)) / 0.022)); // everything folds back into the prism
       const live = pos >= s.from - 0.001 && pos < s.to;
@@ -248,16 +251,14 @@ export function startPrismLanding(root) {
       for (const b of s.boxes) {
         b.open = live ? ease(clamp((pos - b.at) / OPEN)) * (1 - out) : 0;
         if (!live) continue;
-        const hide = (1 - b.open) * 100, c = b.el.getBoundingClientRect(), left = c.left + c.width / 2 < cx - 20;
-        const mid = Math.abs(c.left + c.width / 2 - cx) < 60 || small;
-        b.el.style.clipPath = mid ? `inset(0 ${hide / 2}% 0 ${hide / 2}%)` : left ? `inset(0 0 0 ${hide}%)` : `inset(0 ${hide}% 0 0)`;
-        const fill = clamp((pos - b.at - OPEN * 0.6) / FILL) * (b.words.length + 3);
-        b.words.forEach((w, i) => { w.style.opacity = clamp((fill - i) / 3); });
+        if (b.open > 0.25) shown.push(b.key);
         b.bars.forEach((r, i) => { r.style.transform = `scaleX(${ease(clamp((pos - b.at - OPEN - i * 0.012) / 0.04))})`; });
       }
     }
     if (foot) foot.style.opacity = ease(clamp((pos - 0.93) / 0.05));
     if (hint) hint.style.opacity = 1 - clamp(pos / 0.03);
+    const now = shown.join(" ");
+    if (now !== reported) { reported = now; onOpen?.(new Set(shown)); }
   }
 
   /* ---------- WebGL ---------- */

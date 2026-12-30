@@ -2,18 +2,35 @@
 //
 // A glass PRYZM wordmark and a glass prism sit on a white stage that never scrolls;
 // the page's scroll position drives it. As you scroll, the prism projects text
-// boxes out on beams of light (white, teal for Yes, coral for No), each one
-// unfolding and filling in word by word, and ends on the invite.
+// boxes out on beams of light (white, teal for Yes, coral for No), and ends on the
+// waitlist.
 //
-// The words and layout live here (React + Tailwind). The WebGL drawing and the
-// scroll-driven motion live in src/landing/prismEngine.js, started on mount and
-// fully torn down on unmount.
-import { useEffect, useRef } from "react";
+// The words, layout and the animation of each piece live here (React + Tailwind +
+// Motion-Primitives): every box moves into place with InView, every piece of text
+// types in per character with TextEffect, the boxes in a scene share a hover
+// highlight (AnimatedBackground), and "Join the waitlist" opens a Dialog.
+// The WebGL drawing and the scroll position live in src/landing/prismEngine.js,
+// started on mount and fully torn down on unmount; it tells this page which boxes
+// are open, since the stage is fixed and never scrolls into view by itself.
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { startPrismLanding } from "../landing/prismEngine.js";
+import { InView } from "./motionComponents/InView.jsx";
+import { TextEffect } from "./motionComponents/TextEffect.jsx";
+import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "./motionComponents/Dialog.jsx";
 
 const EMAIL = "pryzmcompany@gmail.com";
-const INVITE_HREF = `mailto:${EMAIL}?subject=${encodeURIComponent("Pryzm invite request")}`;
+const waitlistHref = (email) =>
+  `mailto:${EMAIL}?subject=${encodeURIComponent("Pryzm waitlist")}&body=${encodeURIComponent(`Please add ${email} to the Pryzm waitlist.`)}`;
 
 /* ---------- The words ----------
    Each scene is shown while the scroll position (0 = top, 1 = bottom) is between
@@ -60,12 +77,32 @@ const SCENES = [
     ],
   },
 ];
+// Each box's name, which the engine reports back when the box opens.
+SCENES.forEach((s) => s.boxes.forEach((b, i) => { b.key = `${s.id}-${i}`; }));
 
 /* ---------- Styles ---------- */
 const INK = "#15153a", SOFT = "#54587a", YES = "#08838a", NO = "#d42a50";
 const display = "[font-stretch:116%] font-[750] tracking-[-0.025em] leading-[1.05] [text-wrap:balance]";
 const focus = "focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#08838a]";
-const button = `inline-flex items-center min-h-12 px-6 bg-[#15153a] text-white font-[650] no-underline hover:bg-[#08838a] ${focus}`;
+const button = `inline-flex items-center min-h-12 px-6 border-0 bg-[#15153a] text-white font-[650] no-underline cursor-pointer hover:bg-[#08838a] ${focus}`;
+
+/* ---------- Motion ---------- */
+// Each box rises into place out of a blur.
+const RISE = {
+  hidden: { opacity: 0, y: 100, filter: "blur(4px)" },
+  visible: { opacity: 1, y: 0, filter: "blur(0px)" },
+};
+const RISE_T = { duration: 0.3, ease: "easeInOut" };
+const HOVER_T = { type: "spring", bounce: 0.2, duration: 0.6 };
+
+/** Text that types in one character at a time (Motion-Primitives TextEffect, fade preset). */
+function Type({ children, as = "span", className, style, trigger = true, delay = 0, speed = 1 }) {
+  return (
+    <TextEffect per="char" preset="fade" as={as} className={className} style={style} trigger={trigger} delay={delay} speedReveal={speed}>
+      {children}
+    </TextEffect>
+  );
+}
 
 // A scene fills the space under the wordmark; on phones, the lower half of the screen.
 const scene =
@@ -77,65 +114,133 @@ const sceneLayout =
 // Phones: two columns, unless the scene says otherwise (one utility per scene, so they never clash).
 const TWO_COLS = "max-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]";
 
-// Frosted glass panel. It starts clipped shut; the engine opens it from the prism's side.
+// Frosted glass panel, with no border. It stays hidden until the engine says its beam has reached it.
 const panel =
-  "self-center max-[900px]:self-stretch border bg-[linear-gradient(150deg,rgba(255,255,255,.86),rgba(244,243,255,.66))] " +
-  "shadow-[inset_0_0_0_1px_rgba(255,255,255,.9),inset_0_-22px_34px_-26px_rgba(98,84,255,.35)] " +
-  "backdrop-blur-[14px] backdrop-saturate-[1.4] [clip-path:inset(0_100%_0_0)] max-[900px]:text-base";
-const RAY_BORDER = { white: "border-[rgba(84,80,190,.32)]", yes: "border-[#08838a]", no: "border-[#d42a50]" };
+  "self-center max-[900px]:self-stretch flex-col bg-[linear-gradient(150deg,rgba(255,255,255,.86),rgba(244,243,255,.66))] " +
+  "shadow-[inset_0_-22px_34px_-26px_rgba(98,84,255,.35)] backdrop-blur-[14px] backdrop-saturate-[1.4] max-[900px]:text-base";
 
-/** Text whose words fill in one by one as the box opens. */
-function Words({ children }) {
-  return String(children).split(/(\s+)/).map((part, i) =>
-    part.trim() ? <span key={i} className="w opacity-0">{part}</span> : part,
-  );
-}
-
-function Box({ box, pad = "p-[22px_24px_24px] max-[900px]:p-[15px_15px_17px]", children }) {
+/** A glass box that rises into place once open. Extra props (AnimatedBackground's hover handlers) pass through. */
+function Box({ box, open, pad = "p-[22px_24px_24px] max-[900px]:p-[15px_15px_17px]", className = "", children, ...rest }) {
   return (
-    <div data-box data-in={box.at} data-ray={box.ray} className={`${panel} ${pad} ${RAY_BORDER[box.ray]} ${box.className || ""}`}>
+    <InView
+      data-box
+      data-key={box.key}
+      data-in={box.at}
+      data-ray={box.ray}
+      trigger={open}
+      variants={RISE}
+      transition={RISE_T}
+      className={`${panel} ${pad} ${box.className || ""} ${className}`}
+      {...rest}
+    >
       {children}
-    </div>
+    </InView>
   );
 }
 
-function SceneBox({ box }) {
+/** What goes inside a scene's box. */
+function SceneContent({ box, open }) {
   const tint = box.ray === "yes" ? YES : box.ray === "no" ? NO : INK;
   return (
-    <Box box={box}>
+    <>
       {box.title && (
-        <h2 className={`m-0 ${display} text-[clamp(25px,2.35vw,36px)] leading-[1.02] max-[900px]:text-[clamp(20px,5.4vw,28px)]`}>
-          <Words>{box.title}</Words>
-        </h2>
+        <Type as="h2" trigger={open} delay={0.1} className={`m-0 ${display} text-[clamp(25px,2.35vw,36px)] leading-[1.02] max-[900px]:text-[clamp(20px,5.4vw,28px)]`} style={{ color: box.ray === "white" ? INK : tint }}>
+          {box.title}
+        </Type>
       )}
-      {box.text && <p className="m-0 mt-2.5" style={{ color: SOFT }}><Words>{box.text}</Words></p>}
+      {box.text && <Type as="p" trigger={open} delay={0.35} speed={1.6} className="m-0 mt-2.5" style={{ color: SOFT }}>{box.text}</Type>}
       {box.side && (
         <>
-          <span className="block text-[22px] font-[650]"><Words>{box.side}</Words></span>
-          <span className={`block ${display} text-[clamp(46px,5vw,72px)] tabular-nums`} style={{ color: tint }}><Words>{box.figure}</Words></span>
+          <Type trigger={open} delay={0.1} className="block text-[22px] font-[650]">{box.side}</Type>
+          <Type trigger={open} delay={0.2} className={`block ${display} text-[clamp(46px,5vw,72px)] tabular-nums`} style={{ color: tint }}>{box.figure}</Type>
         </>
       )}
       {box.bars && (
         <>
           <div className="grid gap-[18px] mt-1">
-            {box.bars.map((bar) => (
+            {box.bars.map((bar, i) => (
               <div key={bar.label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5">
-                <span><Words>{bar.label}</Words></span>
-                <b className={`${display} tabular-nums`}><Words>{bar.value}</Words></b>
+                <Type trigger={open} delay={0.1 + i * 0.25} speed={1.6}>{bar.label}</Type>
+                <Type as="b" trigger={open} delay={0.2 + i * 0.25} className={`${display} tabular-nums`}>{bar.value}</Type>
                 <i data-bar className="col-span-2 h-3.5 origin-left scale-x-0 bg-[linear-gradient(90deg,#6a5cff,#08838a)]" style={{ width: bar.width }} />
               </div>
             ))}
           </div>
-          <p className="m-0 mt-4 text-[14px]" style={{ color: SOFT }}><Words>{box.fine}</Words></p>
+          <Type as="p" trigger={open} delay={0.6} speed={2} className="m-0 mt-4 text-[14px]" style={{ color: SOFT }}>{box.fine}</Type>
         </>
       )}
-    </Box>
+    </>
   );
 }
 
+/** "Join the waitlist": a borderless Motion-Primitives Dialog that hands the email to the user's mail app. */
+function Waitlist({ className = "" }) {
+  const [email, setEmail] = useState("");
+  return (
+    <Dialog>
+      <DialogTrigger className={`${button} ${className}`}>
+        <Type>Join the waitlist</Type>
+      </DialogTrigger>
+      <DialogContent className="w-full max-w-md bg-white p-6 text-left shadow-[0_30px_80px_-20px_rgba(21,21,58,.35)]" style={{ color: INK, fontFamily: "Archivo, system-ui, sans-serif" }}>
+        <DialogHeader>
+          <DialogTitle className={`m-0 pr-10 ${display} text-[28px]`}>
+            <Type>Join the waitlist</Type>
+          </DialogTitle>
+          <DialogDescription className="text-base">
+            <Type as="p" delay={0.3} speed={2} className="m-0" style={{ color: SOFT }}>
+              Enter your email. Your mail app opens with the request ready to send.
+            </Type>
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="mt-6 flex flex-col space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            window.location.href = waitlistHref(email);
+          }}
+        >
+          <label htmlFor="waitlist-email" className="sr-only">Email</label>
+          <input
+            id="waitlist-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-11 w-full border-0 bg-[#f1f1f7] px-3 text-base outline-none focus-visible:outline-none transition-[background-color,box-shadow] focus:bg-white focus:shadow-[0_0_0_4px_rgba(106,92,255,.18)]"
+            style={{ color: INK }}
+            placeholder="Enter your email"
+          />
+          <button type="submit" className={`${button} self-end`}>
+            <Type>Join now</Type>
+          </button>
+        </form>
+        <DialogClose className={`border-0 bg-transparent cursor-pointer ${focus}`} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One scene's boxes, sharing a hover highlight that slides from card to card.
+    AnimatedBackground wraps each Box's children with the highlight and passes its hover handlers on. */
+function SceneCards({ scene, open }) {
+  return (
+    <AnimatedBackground className="bg-[rgba(106,92,255,.08)]" transition={HOVER_T} enableHover>
+      {scene.boxes.map((b) => (
+        <Box key={b.key} data-id={b.key} box={b} open={open.has(b.key)}>
+          <SceneContent box={b} open={open.has(b.key)} />
+        </Box>
+      ))}
+    </AnimatedBackground>
+  );
+}
+
+const INVITE_BOX = { key: "invite", at: 0.87, ray: "white" };
+
 export default function LandingPage() {
   const root = useRef(null);
-  useEffect(() => startPrismLanding(root.current), []);
+  const [open, setOpen] = useState(() => new Set());
+  useEffect(() => startPrismLanding(root.current, { onOpen: setOpen }), []);
 
   return (
     <div
@@ -177,7 +282,7 @@ export default function LandingPage() {
 
         <header className="absolute z-[3] top-0 right-0 px-[4vw] py-2.5">
           <Link to="/login" className={`inline-flex items-center min-h-11 no-underline hover:underline ${focus}`} style={{ color: INK }}>
-            Log in
+            <Type delay={0.6}>Log in</Type>
           </Link>
         </header>
 
@@ -190,19 +295,23 @@ export default function LandingPage() {
             className={`${scene} grid-cols-[minmax(0,31vw)_minmax(0,23vw)] justify-between content-end items-end gap-x-5 ` +
               "max-[900px]:grid-cols-1 max-[900px]:gap-3.5 max-[900px]:bottom-11"}
           >
-            <h1 className={`m-0 ${display} text-[clamp(30px,3.1vw,52px)] max-[900px]:text-[clamp(30px,8.4vw,46px)]`}>
-              Call what happens next. Prove you saw it coming.
-            </h1>
-            <div>
-              <p className="m-0" style={{ color: SOFT }}>An invite-only prediction market for sports. Play money only.</p>
-              <a className={`${button} mt-[18px]`} href={INVITE_HREF}>Request an invite</a>
-            </div>
+            <InView variants={RISE} transition={{ ...RISE_T, delay: 0.2 }} once>
+              <Type as="h1" delay={0.3} className={`m-0 ${display} text-[clamp(30px,3.1vw,52px)] max-[900px]:text-[clamp(30px,8.4vw,46px)]`}>
+                Call what happens next. Prove you saw it coming.
+              </Type>
+            </InView>
+            <InView variants={RISE} transition={{ ...RISE_T, delay: 0.5 }} once>
+              <Type as="p" delay={0.9} speed={1.6} className="m-0" style={{ color: SOFT }}>
+                An invite-only prediction market for sports. Play money only.
+              </Type>
+              <Waitlist className="mt-[18px]" />
+            </InView>
           </section>
 
           {/* Screen readers get these scenes as plain text below, since on screen they only appear while scrolling. */}
           {SCENES.map((s) => (
             <section key={s.id} data-scene data-from={s.from} data-to={s.to} aria-hidden="true" className={`${scene} ${sceneLayout} invisible ${s.layout || TWO_COLS}`}>
-              {s.boxes.map((b, i) => <SceneBox key={i} box={b} />)}
+              <SceneCards scene={s} open={open} />
             </section>
           ))}
 
@@ -212,15 +321,15 @@ export default function LandingPage() {
             data-to="2"
             className={`${scene} invisible grid-cols-[minmax(0,620px)] justify-center content-end text-center max-[900px]:grid-cols-1 max-[900px]:bottom-3.5`}
           >
-            <Box box={{ at: 0.87, ray: "white" }} pad="p-[24px_28px] max-[900px]:p-[24px_18px]">
-              <h2 className={`m-0 ${display} text-[clamp(34px,4vw,56px)]`}><Words>Invite only. Play money.</Words></h2>
-              <a className={`${button} mt-[22px] mb-3.5`} href={INVITE_HREF}>Request an invite</a>
-              <p className="m-0 text-[14px]" style={{ color: SOFT }}><Words>{`Or write to ${EMAIL}`}</Words></p>
+            <Box box={INVITE_BOX} open={open.has(INVITE_BOX.key)} className="flex items-center" pad="p-[24px_28px] max-[900px]:p-[24px_18px]">
+              <Type as="h2" trigger={open.has(INVITE_BOX.key)} delay={0.1} className={`m-0 ${display} text-[clamp(34px,4vw,56px)]`}>Invite only. Play money.</Type>
+              <Waitlist className="mt-[22px] mb-3.5" />
+              <Type as="p" trigger={open.has(INVITE_BOX.key)} delay={0.6} speed={2} className="m-0 text-[14px]" style={{ color: SOFT }}>{`Or write to ${EMAIL}`}</Type>
             </Box>
             <footer data-footer className="flex flex-wrap justify-center gap-x-6 mt-3.5 text-[14px] opacity-0" style={{ color: SOFT }}>
-              <span className="min-h-11 inline-flex items-center">© 2026 Pryzm</span>
-              <a href="/terms" className={`min-h-11 inline-flex items-center underline ${focus}`}>Terms</a>
-              <a href="/privacy" className={`min-h-11 inline-flex items-center underline ${focus}`}>Privacy</a>
+              <Type className="min-h-11 inline-flex items-center" trigger={open.has(INVITE_BOX.key)} delay={0.9}>© 2026 Pryzm</Type>
+              <a href="/terms" className={`min-h-11 inline-flex items-center underline ${focus}`}><Type trigger={open.has(INVITE_BOX.key)} delay={1}>Terms</Type></a>
+              <a href="/privacy" className={`min-h-11 inline-flex items-center underline ${focus}`}><Type trigger={open.has(INVITE_BOX.key)} delay={1.1}>Privacy</Type></a>
             </footer>
           </section>
 
@@ -233,9 +342,9 @@ export default function LandingPage() {
           </section>
         </main>
 
-        <p data-hint aria-hidden="true" className="absolute z-[2] bottom-2.5 inset-x-0 m-0 text-center text-[14px] pointer-events-none" style={{ color: SOFT }}>
-          Scroll to see how a trade works
-        </p>
+        <div data-hint aria-hidden="true" className="absolute z-[2] bottom-2.5 inset-x-0 m-0 text-center text-[14px] pointer-events-none" style={{ color: SOFT }}>
+          <Type as="p" className="m-0" delay={1.6} speed={1.6}>Scroll to see how a trade works</Type>
+        </div>
       </div>
 
       {/* Only this has height: it gives the page its scroll length. */}
