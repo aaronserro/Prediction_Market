@@ -131,7 +131,7 @@ function oddsTicks(points: OddsPoint[]) {
 /** Probability history on a real time axis, zoomed to the range the odds moved in. */
 export function OddsChart({
   points, compare = [], from, to, color, grid, label, height = 124,
-}: { points: OddsPoint[]; compare?: { points: OddsPoint[]; color: string }[]; from: number; to: number; color: string; grid: string; label: string; height?: number }) {
+}: { points: OddsPoint[]; compare?: { points: OddsPoint[]; color: string }[]; from: number; to: number; color: string; grid: string; /** Axis label colour; leave out to hide the axis. */ label?: string; height?: number }) {
   const [w, setW] = useState(0);
   const ticks = oddsTicks([...points, ...compare.flatMap((item) => item.points)]);
   const top = 12, bottom = height - 4, inset = 5;
@@ -160,11 +160,11 @@ export function OddsChart({
           </Svg>
         )}
       </View>
-      <View style={{ width: 18 }}>
+      {label ? <View style={{ width: 18 }}>
         {ticks.map((tick) => (
           <Text key={tick} style={{ position: "absolute", top: y(tick) - 6, fontFamily: fontFamily(500, true), fontSize: 9, lineHeight: 12, color: label }}>{tick}</Text>
         ))}
-      </View>
+      </View> : null}
     </View>
   );
 }

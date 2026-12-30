@@ -82,24 +82,6 @@ export function WatchCard({ d }: { d: CardData }) {
   );
 }
 
-/** Compact row used in Search results. */
-export function MarketRow({ d }: { d: CardData }) {
-  const { c } = useStore();
-  return (
-    <Pressable onPress={() => openMarket(d.id)} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: c.bd }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt s={12} c={c.mu} style={{ marginBottom: 4 }}>{d.cat} · {d.status}</Txt>
-        <Txt s={14.5} w={600} lh={1.35} ls={-0.01}>{d.title}</Txt>
-        <Txt s={12} c={c.mu} style={{ marginTop: 4 }}>Closes {d.close}</Txt>
-      </View>
-      <View style={{ alignItems: "flex-end", maxWidth: 110 }}>
-        <Txt s={15} w={600} mono>{priceText(d.top.pct)}</Txt>
-        <Txt s={11.5} c={c.mu} numberOfLines={1}>{d.top.label}</Txt>
-      </View>
-    </Pressable>
-  );
-}
-
 /** Full-height market card without synthetic charts or activity metrics. */
 export function FeedCard({ d, idx, total, first }: { d: CardData; idx: number; total: number; first: boolean }) {
   const { c, toggleWatch } = useStore();

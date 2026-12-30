@@ -1,9 +1,9 @@
 // The sign-in screen's look, ported to React Native from 21st.dev
 // "Modern & Stunning sign in" (@preetsuthar17), which is a web/Tailwind component.
 //
-// Kept from the original: the near-black stage, the centred glass card fading
-// from a white tint into the background, the round logo, translucent inputs
-// with a grey focus ring, the hairline divider and the pill-shaped button.
+// Kept from the original: the near-black stage, the round logo, translucent
+// inputs, the hairline divider and the pill-shaped button. The form sits
+// directly on the background, without the original's card and shadow.
 // Left out, because Pryzm doesn't have them: "Continue with Google", the
 // "Sign up, it's free" link (registration is paused) and the stock avatars
 // with a "thousands of users" line.
@@ -12,8 +12,7 @@
 import { Image } from "expo-image";
 import { ReactNode, useState } from "react";
 import { Pressable, TextInput, TextInputProps, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { fontFamily } from "../theme";
+import { fontFamily, palettes } from "../theme";
 import { Txt } from "./ui";
 
 // The original's colours. The screen is always dark, whatever the app theme.
@@ -24,44 +23,11 @@ export const SIGN_IN = {
   placeholder: "#d1d5db", // gray-300
   glass: "rgba(255,255,255,0.10)",
   glassPressed: "rgba(255,255,255,0.20)",
-  ring: "#9ca3af",        // gray-400 focus ring
+  ring: palettes.dark.pr, // Pryzm purple focus ring
   error: "#f87171",       // red-400
 };
 
-/** The glass card: a white tint on the left fading into the background on the right. */
-function GlassCard({ children }: { children: ReactNode }) {
-  return (
-    <View
-      style={{
-        width: "100%",
-        maxWidth: 384,
-        borderRadius: 24,
-        overflow: "hidden",
-        padding: 32,
-        alignItems: "center",
-        shadowColor: "#000",
-        shadowOpacity: 0.5,
-        shadowRadius: 30,
-        shadowOffset: { width: 0, height: 20 },
-        elevation: 12,
-        backgroundColor: SIGN_IN.bg,
-      }}
-    >
-      <Svg style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} width="100%" height="100%">
-        <Defs>
-          <LinearGradient id="signin-glass" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor="#ffffff" stopOpacity={0.0625} />
-            <Stop offset="1" stopColor={SIGN_IN.bg} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#signin-glass)" />
-      </Svg>
-      {children}
-    </View>
-  );
-}
-
-/** A translucent input that shows a grey ring while focused. */
+/** A translucent input that shows a purple ring while focused. */
 export function GlassInput(props: TextInputProps) {
   const [focused, setFocused] = useState(false);
   return (
@@ -122,7 +88,7 @@ type Props = {
 
 export default function ModernSignIn({ title, fields, error, actions }: Props) {
   return (
-    <GlassCard>
+    <View style={{ width: "100%", maxWidth: 384, alignItems: "center" }}>
       <View
         style={{
           width: 48,
@@ -148,6 +114,6 @@ export default function ModernSignIn({ title, fields, error, actions }: Props) {
         <View style={{ height: 1, backgroundColor: "rgba(255,255,255,0.10)" }} />
         <View style={{ gap: 12 }}>{actions}</View>
       </View>
-    </GlassCard>
+    </View>
   );
 }

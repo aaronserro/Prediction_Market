@@ -5,7 +5,8 @@ import { MarketTicket } from "../../src/components/MarketTicket";
 import { ApiFailure, Avatar, Badge, Button, Card, EmptyState, LoadingState, PageScreen, Txt, UnderlineTabs } from "../../src/components/ui";
 import { ago, cpt, DAY, dstr, fmt, hash, isBin, rng, series, TODAY } from "../../src/data/pryzm";
 import { openMarket, posRow, reviewTrade } from "../../src/lib/market";
-import { clipHistory, closeDate, OddsRange, rangeStart, tradeHistory, tradeTime } from "../../src/lib/odds";
+import { closeDate, OddsRange } from "../../src/lib/odds";
+import { useOddsHistory } from "../../src/lib/useOddsHistory";
 import { useQuote } from "../../src/lib/useQuote";
 import { apiErrorMessage } from "../../src/services/api/client";
 import { categoryLabel, formatApiDate, formatPzc } from "../../src/services/api/mobileData";
@@ -15,7 +16,6 @@ import type { MarketResponse } from "../../src/types/api";
 
 const DEFAULT_SHARES = 25;
 const TRADES_SHOWN = 20;
-const MAX_CHART_PAGES = 10;
 const FIXTURE_ACTIVITY_EPOCH = 1_800_000_000_000;
 
 export default function MarketDetail() {
@@ -294,45 +294,25 @@ function ProductionMarketDetail({ id, initialOutcome }: { id: string; initialOut
 
 function ProductionTicket({ market, initialOutcome, error, retry }: { market: MarketResponse; initialOutcome: number; error: string | null; retry: () => void }) {
   const {
-    c, apiPrices, marketPriceStates, tradesByMarket, tradePages, wallet, watch,
+    c, apiPrices, marketPriceStates, wallet, watch,
     toggleWatch, loadMarketPrices, loadMarketTrades,
   } = useStore();
   const [selected, setSelected] = useState(Math.min(initialOutcome, market.outcomes.length - 1));
   const [range, setRange] = useState<OddsRange>("1W");
   const [shares, setShares] = useState(DEFAULT_SHARES);
   const [shown, setShown] = useState(TRADES_SHOWN);
-  const [openedAt] = useState(() => Date.now());
-
-  const trades = tradesByMarket[market.id] ?? [];
-  const tradePage = tradePages[market.id];
-  const now = Math.max(openedAt, trades.length ? tradeTime(trades[0].createdAt) : 0);
-  const start = rangeStart(range, now);
-
   useEffect(() => {
     void loadMarketPrices(market).catch(() => {});
   }, [loadMarketPrices, market]);
 
-  useEffect(() => {
-    void loadMarketTrades(market.id, 0).catch(() => {});
-  }, [loadMarketTrades, market.id]);
-
-  // Trades arrive newest first; page back until the selected chart range is covered.
-  const oldest = trades.length ? tradeTime(trades[trades.length - 1].createdAt) : now;
-  const nextPage = (tradePage?.page ?? 0) + 1;
-  const needsOlder = tradePage?.state === "ready" && tradePage.hasNext && oldest > start && nextPage < MAX_CHART_PAGES;
-  useEffect(() => {
-    if (needsOlder) void loadMarketTrades(market.id, nextPage).catch(() => {});
-  }, [loadMarketTrades, market.id, needsOlder, nextPage]);
-
+  const tracked = market.outcomes.length === 2 ? market.outcomes[0] : market.outcomes[selected];
+  const { trades, tradePage, history } = useOddsHistory(market, tracked.id, range);
   const open = market.status === "ACTIVE";
   const outcome = market.outcomes[selected];
   // The newest trade id is part of the quote version, so the total follows the market.
   const quote = useQuote(market.id, outcome.id, shares, trades[0]?.id ?? "", open);
   const prices = apiPrices[market.id] ?? {};
   const priceState = marketPriceStates[market.id];
-  const tracked = market.outcomes.length === 2 ? market.outcomes[0] : outcome;
-  const spot = prices[tracked.id];
-  const past = clipHistory(tradeHistory(market, tracked.id, trades), start);
   const short = quote.cents !== null && wallet !== null && quote.cents > wallet.balanceCents;
   const winner = market.outcomes.find((item) => item.id === market.winningOutcomeId);
   const facts: [string, string][] = [
@@ -359,7 +339,7 @@ function ProductionTicket({ market, initialOutcome, error, retry }: { market: Ma
       onSelect={setSelected}
       range={range}
       onRange={setRange}
-      history={open && spot !== undefined && past.length ? [...past, { t: now, p: spot }] : past}
+      history={history}
       historyMessage={
         tradePage?.state === "error" ? tradePage.error ?? "Unable to load trade history."
           : tradePage?.state === "ready" ? "No trades in this period yet."
