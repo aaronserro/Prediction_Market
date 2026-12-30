@@ -119,6 +119,7 @@ public class MarketServiceImpl implements MarketService{
         resp.setEndDate(market.getEndDate());
         resp.setResolutionSource(market.getResolutionSource());
         resp.setWinningOutcomeId(market.getWinningOutcomeId());
+        resp.setLiquidityB(market.getLiquidityB());
 
         List<OutcomeResponse> outcomeLabels = market.getOutcomes().stream()
                 .map(this::toOutcomeResponse)
@@ -132,6 +133,7 @@ public class MarketServiceImpl implements MarketService{
         OutcomeResponse resp = new OutcomeResponse();
         resp.setId(outcome.getId());
         resp.setLabel(outcome.getLabel());
+        resp.setTotalOutstanding(outcome.getOutstanding());
         return resp;
     }
 

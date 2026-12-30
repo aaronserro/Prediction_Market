@@ -29,6 +29,7 @@ public class MarketResponse {
 
     private LocalDateTime createdAt;
     private UUID winningOutcomeId;
+    private int liquidityB;
     private boolean active;
 
     public UUID getId() {
@@ -117,5 +118,13 @@ public class MarketResponse {
 
     public void setWinningOutcomeId(UUID winningOutcomeId) {
         this.winningOutcomeId = winningOutcomeId;
+    }
+
+    public int getLiquidityB() {
+        return liquidityB;
+    }
+
+    public void setLiquidityB(int liquidityB) {
+        this.liquidityB = liquidityB;
     }
 }

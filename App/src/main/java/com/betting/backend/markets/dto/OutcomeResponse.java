@@ -6,6 +6,7 @@ public class OutcomeResponse {
 
     private UUID id;
     private String label;
+    private int totalOutstanding;
 
     public UUID getId() {
         return id;
@@ -21,5 +22,13 @@ public class OutcomeResponse {
 
     public void setLabel(String label) {
         this.label = label;
+    }
+
+    public int getTotalOutstanding() {
+        return totalOutstanding;
+    }
+
+    public void setTotalOutstanding(int totalOutstanding) {
+        this.totalOutstanding = totalOutstanding;
     }
 }

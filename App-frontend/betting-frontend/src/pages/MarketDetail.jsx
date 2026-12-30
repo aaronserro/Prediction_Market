@@ -147,6 +147,24 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
 
   const total = isBuy && Number.isFinite(quote) ? quote : price * qty;
 
+  const liquidityB = Number(market.liquidityB) || 0;
+  const lmsrOutcomes = (market.outcomes || []).map((o) => {
+    const current = Number(o.totalOutstanding) || 0;
+    const projected = o.id === outcome.id
+      ? current + (isBuy ? qty : -qty)
+      : current;
+    return {
+      id: o.id,
+      label: outcomeLabel(o),
+      current,
+      projected: Math.max(0, projected),
+    };
+  });
+  const fixedEstimate = Number.isFinite(Number(price)) ? Number(price) * qty : 0;
+  const averageLmsrPrice = isBuy && Number.isFinite(quote) && qty > 0
+    ? quote / qty
+    : null;
+
   return (
     <div
       onClick={onCancel}
@@ -188,6 +206,35 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
             <div className="flex justify-between"><span className="text-mu">Action</span><span className={`font-semibold ${isBuy ? "text-yes" : "text-amt"}`}>{action}</span></div>
             <div className="flex justify-between gap-4"><span className="text-mu">Outcome</span><span className="font-semibold truncate">{outcome.label}</span></div>
             <div className="flex justify-between"><span className="text-mu">Price</span><span className="font-mono">{fmtPzc(price)} PZC / share</span></div>
+            <div className="pt-2.5 mt-0.5 border-t border-bd">
+              <div className="flex justify-between mb-2">
+                <span className="text-mu">Liquidity (b)</span>
+                <span className="font-mono font-semibold">{liquidityB || "—"}</span>
+              </div>
+              <div className="text-[12px] text-mu mb-1">Outstanding shares</div>
+              <div className="flex flex-col gap-1.5">
+                {lmsrOutcomes.map((o) => (
+                  <div key={o.id} className="flex justify-between gap-3">
+                    <span className="text-mu truncate">{o.label}</span>
+                    <span className="font-mono">{fmt(o.current)} → {fmt(o.projected)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            {isBuy && (
+              <>
+                <div className="flex justify-between gap-4">
+                  <span className="text-mu">Fixed-price estimate</span>
+                  <span className="font-mono">{fmtPzc(fixedEstimate)} PZC</span>
+                </div>
+                {averageLmsrPrice !== null && (
+                  <div className="flex justify-between gap-4">
+                    <span className="text-mu">Average LMSR price</span>
+                    <span className="font-mono">{fmtPzc(averageLmsrPrice)} PZC / share</span>
+                  </div>
+                )}
+              </>
+            )}
             <div className="flex justify-between pt-2.5 border-t border-bd">
               <span className="font-semibold">{isBuy ? "Total cost" : "Total proceeds"}</span>
               <span className="font-mono text-[17px] font-semibold text-amt">{isBuy ? "" : "≈ "}{fmtPzc(total)} PZC</span>
@@ -335,6 +382,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         label: lbl,
         isYes,
         p,
+        totalOutstanding: Number(o.totalOutstanding) || 0,
         buy: p === null ? "—" : Math.max(1, p),
         sell: p === null ? "—" : Math.max(1, p - 1),
         vol: trades ? volumeOf(own) : null,
