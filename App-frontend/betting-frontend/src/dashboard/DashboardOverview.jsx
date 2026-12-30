@@ -37,10 +37,10 @@ function SectionHead({ title, to, link }) {
   return (
     <div className="flex items-baseline justify-between gap-4 mb-5">
       <h2 className="m-0 text-[24px] font-[750] tracking-[-0.03em] leading-tight">{title}</h2>
-      <Link to={to} className="group flex-none inline-flex items-center gap-1.5 text-[13.5px] font-medium text-tx2 hover:text-pr transition-colors">
+      {to && <Link to={to} className="group flex-none inline-flex items-center gap-1.5 text-[13.5px] font-medium text-tx2 hover:text-pr transition-colors">
         {link}
         <ArrowRight size={14} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
-      </Link>
+      </Link>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ function Positions({ positions, failed, onRetry }) {
   );
   return (
     <>
-      <SectionHead title="Your positions" to="/portfolio" link={open?.length > MAX_POSITIONS ? `All ${open.length}` : "Portfolio"} />
+      <SectionHead title="Your positions" />
       {open?.length ? (
         <div className="-mt-3">
           {open.slice(0, MAX_POSITIONS).map((p) => <Position key={`${p.marketId}-${p.outcomeId}`} position={p} />)}
@@ -139,7 +139,7 @@ function TopThree() {
 
   return (
     <>
-      <SectionHead title="Top 3" to="/leaderboard" link="Leaderboard" />
+      <SectionHead title="Top 3" />
       {entries?.length ? (
         <LeaderboardPodium size="lg" rankings={entries.map(toRanking)} />
       ) : entries ? (
