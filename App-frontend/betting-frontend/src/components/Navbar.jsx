@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ChartCandlestick, ChartPie, LayoutDashboard, Moon, Sun, Trophy, Wallet } from "lucide-react";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
 import { AUTH_PAGES, useSideNav } from "../lib/useSideNav.js";
 import { Coin } from "./ui.jsx";
+import Sidebar from "./Sidebar.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import Wordmark from "./Wordmark.jsx";
-import { useTheme } from "../lib/theme.jsx";
-import { Dock, DockIcon, DockItem, DockLabel } from "./motionComponents/Dock.jsx";
 import { AnimatedBackground } from "./motionComponents/AnimatedBackground.jsx";
 import { tabSpring } from "./motionComponents/transitions.js";
 
@@ -120,81 +118,6 @@ function UserMenu({ user, isAdmin, onLogout }) {
   );
 }
 
-const dockIcon = { className: "w-full h-full", strokeWidth: 1.75 };
-const DOCK_ICONS = {
-  "/dashboard": <LayoutDashboard {...dockIcon} />,
-  "/markets": <ChartCandlestick {...dockIcon} />,
-  "/portfolio": <ChartPie {...dockIcon} />,
-  "/leaderboard": <Trophy {...dockIcon} />,
-};
-// Fills its dock item, so the whole circle is clickable.
-const dockTarget = "absolute inset-0 flex items-center justify-center rounded-full border-0 bg-transparent p-0 cursor-pointer text-inherit";
-const dockItem = "bg-sf2 text-tx2 hover:text-tx";
-
-function DockNavLink({ to, hint, icon, on }) {
-  return (
-    <DockItem className={on ? "bg-pr text-bg" : dockItem}>
-      <Link to={to} aria-label={hint} aria-current={on ? "page" : undefined} className={dockTarget}>
-        <DockIcon>{icon}</DockIcon>
-      </Link>
-      <DockLabel>{hint}</DockLabel>
-    </DockItem>
-  );
-}
-
-function DockAccount({ user, isAdmin, onLogout }) {
-  const { open, setOpen, ref } = useMenu();
-  return (
-    <DockItem className="bg-prs text-prt">
-      <div ref={ref}>
-        <button onClick={() => setOpen((v) => !v)} aria-label="Account menu" aria-expanded={open} className={dockTarget}>
-          <DockIcon className="[container-type:size]">
-            <span className="text-[80cqh] leading-none font-[650]">{user.username.charAt(0).toUpperCase()}</span>
-          </DockIcon>
-        </button>
-        {open && <AccountMenu user={user} isAdmin={isAdmin} onLogout={onLogout} onClose={() => setOpen(false)} className="left-full bottom-0 ml-3" />}
-      </div>
-      {!open && <DockLabel>{user.username}</DockLabel>}
-    </DockItem>
-  );
-}
-
-/** Signed-in navigation on wide screens: an Apple-style dock down the left side, whose icons grow under the pointer. */
-function SideNav({ user, isAdmin, balance, onLogout }) {
-  const { pathname } = useLocation();
-  const { theme, toggle } = useTheme();
-  const themeLabel = theme === "dark" ? "Light theme" : "Dark theme";
-  const ThemeIcon = theme === "dark" ? Sun : Moon;
-  return (
-    <aside className="hidden lg:flex pointer-events-none fixed inset-y-0 left-3 z-40 flex-col justify-center">
-      <Link to="/dashboard" aria-label="Pryzm home" className="pointer-events-auto absolute top-5 left-3 [@media(max-height:639px)]:hidden">
-        <img src="/pryzm-logo-mark.png" alt="" className="w-11 h-11 block" />
-      </Link>
-      <Dock className="pointer-events-auto border border-bd bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md">
-        <nav aria-label="Main" className="contents">
-          {LINKS.map(({ to, label }) => (
-            <DockNavLink key={to} to={to} hint={label} icon={DOCK_ICONS[to]} on={isActive(pathname, to)} />
-          ))}
-          <div className="w-11 border-t border-bd" />
-          <DockNavLink
-            to="/wallet"
-            hint={balance === null ? "Wallet · Add funds" : `Wallet · ${fmtPzc(balance)} PZC · Add funds`}
-            icon={<Wallet {...dockIcon} />}
-            on={isActive(pathname, "/wallet")}
-          />
-        </nav>
-        <DockItem className={dockItem}>
-          <button onClick={toggle} aria-label={themeLabel} className={dockTarget}>
-            <DockIcon><ThemeIcon {...dockIcon} /></DockIcon>
-          </button>
-          <DockLabel>{themeLabel}</DockLabel>
-        </DockItem>
-        <DockAccount user={user} isAdmin={isAdmin} onLogout={onLogout} />
-      </Dock>
-    </aside>
-  );
-}
-
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { balance } = useWallet();
@@ -224,7 +147,7 @@ export default function Navbar() {
 
   return (
     <>
-    {sideNav && <SideNav user={user} isAdmin={isAdmin} balance={balance} onLogout={onLogout} />}
+    {sideNav && <Sidebar user={user} isAdmin={isAdmin} balance={balance} onLogout={onLogout} />}
     <header
       data-theme={storm ? "dark" : undefined}
       className={`sticky top-0 z-40 border-b ${sideNav ? "lg:hidden" : ""} ${storm ? "bg-black/25 border-white/10 backdrop-blur-md text-tx" : "bg-[color-mix(in_oklab,var(--sf)_80%,transparent)] backdrop-blur-md border-bd"}`}

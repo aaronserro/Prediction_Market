@@ -32,7 +32,7 @@ import Support from './pages/Support.jsx';
 import StormTest from './pages/StormTest.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
 import { WalletProvider } from './lib/wallet.jsx';
-import { useSideNav } from './lib/useSideNav.js';
+import { useSideNav, useSidebarOpen } from './lib/useSideNav.js';
 
 function HomeRoute() {
   const { user, loading } = useAuth();
@@ -56,9 +56,15 @@ function ScrollToTop() {
   }, [pathname, navigation]);
   return null;
 }
-/** Holds the pages, moved over to make room for the dock when it shows. */
+/** Holds the pages, moved over to make room for the sidebar when it shows. */
 function Content({ children }) {
-  return <div className={useSideNav() ? 'lg:pl-[76px]' : undefined}>{children}</div>;
+  const sideNav = useSideNav();
+  const open = useSidebarOpen();
+  return (
+    <div className={sideNav ? `lg:pl-16 transition-[padding] duration-200 motion-reduce:transition-none ${open ? 'xl:pl-60' : ''}` : undefined}>
+      {children}
+    </div>
+  );
 }
 
 export default function App() {

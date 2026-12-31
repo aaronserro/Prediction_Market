@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { request } from "../lib/api.js";
@@ -9,7 +8,6 @@ import { Coin, ErrorNote, Page, PageHeader, card } from "../components/ui.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 
 // Users enter PZC major units; the API stores integer cents.
-const PRESETS = [10, 50, 100, 500];
 const REASONS = ["Account top-up", "Tournament entry", "Promotional credit", "Referral reward", "Other"];
 const TX_TYPES = ["Trades", "Payouts", "Funding"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -126,8 +124,7 @@ function Figure({ label, cents, strong = false }) {
 }
 
 const selectCls = "h-10 border border-bd2 bg-sf text-tx px-3 text-[14px] cursor-pointer outline-none focus:border-pr";
-const linkCls = "text-prt underline underline-offset-[3px] hover:text-tx";
-const linkBtn = `border-0 bg-transparent p-0 cursor-pointer text-[13.5px] ${linkCls}`;
+const linkBtn = "border-0 bg-transparent p-0 cursor-pointer text-[13.5px] text-prt underline underline-offset-[3px] hover:text-tx";
 const barLabel = "h-full flex items-center px-3 border-r border-bd2 bg-sf2 text-[13.5px] text-tx2";
 const sideHead = "m-0 px-5 py-3.5 bg-sf2 border-b border-bd text-[16px] font-[650] tracking-[-0.01em]";
 
@@ -263,7 +260,6 @@ export default function Wallet() {
       {success && (
         <Pop className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3.5 bg-yess text-yes text-[14px]">
           <span className="font-semibold">Request submitted.</span>
-          <span className="text-tx2">An admin will review it.</span>
           <button onClick={() => setSuccess(false)} className="ml-auto border-0 bg-transparent text-mu text-[13px] cursor-pointer hover:text-tx">
             Dismiss
           </button>
@@ -271,12 +267,12 @@ export default function Wallet() {
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="grid gap-5 items-start xl:grid-cols-[minmax(0,1fr)_290px]">
+      <div className="grid gap-5 items-start min-[1440px]:grid-cols-[minmax(0,1fr)_290px]">
         <div className="min-w-0 flex flex-col gap-5">
           {/* Account summary, with the request form attached under it */}
           <Pop as="section" delay={0.1} className={card}>
-            <div className="border-l-[3px] border-l-pr grid grid-cols-2 lg:flex lg:flex-wrap lg:items-stretch lg:justify-between">
-              <div className="col-span-2 flex items-center gap-3 px-5 py-4">
+            <div className="border-l-[3px] border-l-pr grid grid-cols-2 lg:flex lg:flex-wrap lg:items-stretch">
+              <div className="col-span-2 lg:flex-1 flex items-center gap-3 px-5 py-4">
                 <Coin size={34} ring={5} />
                 <div className="min-w-0">
                   <div className="text-[15px] font-[650]">Pryzm Wallet</div>
@@ -286,13 +282,9 @@ export default function Wallet() {
               {balance !== null && <Figure label="Available balance" cents={balance} strong />}
               {summary && <Figure label="In open positions" cents={summary.openPositionValueCents} />}
               {summary && <Figure label="Total account value" cents={summary.netWorthCents} />}
-              <nav aria-label="Wallet links" className="flex flex-col justify-center gap-1.5 px-5 py-4 text-[13.5px] whitespace-nowrap lg:border-l border-bd">
-                <Link to="/markets" className={linkCls}>Browse markets</Link>
-                <Link to="/portfolio" className={linkCls}>View positions</Link>
-              </nav>
             </div>
 
-            <form onSubmit={submit} className="bg-[#4a3ae0] px-5 pt-3.5 pb-4 text-white">
+            <form onSubmit={submit} className="bg-[#4a3ae0] px-5 pt-3.5 pb-5 text-white">
               <h2 className="m-0 mb-2.5 text-[15px] font-[650]">Request funds</h2>
               <div className="flex flex-wrap gap-2.5">
                 <div className="flex items-center flex-[1_1_170px] h-11 bg-sf border border-bd2 text-tx focus-within:outline focus-within:outline-2 focus-within:outline-white">
@@ -327,19 +319,6 @@ export default function Wallet() {
                 >
                   {submitting ? "Submitting…" : "Submit"}
                 </button>
-              </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px]">
-                {PRESETS.map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => setAmount(String(v))}
-                    className={`border-0 bg-transparent p-0 py-1 text-white font-mono cursor-pointer underline-offset-[3px] hover:underline ${amt === v ? "font-bold underline" : ""}`}
-                  >
-                    {fmtPzc(v * 100)}
-                  </button>
-                ))}
-                <span className="sm:ml-auto">An admin will review your request.</span>
               </div>
             </form>
           </Pop>
