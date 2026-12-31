@@ -3,7 +3,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { useWallet, userIdOf } from "../lib/wallet.jsx";
 import { request } from "../lib/api.js";
 import { getJSON, pageItems } from "../lib/markets.js";
-import { fmtPzc, fmtDate, fmtDateTime } from "../lib/format.js";
+import { fmtPzc, fmtShares, fmtDate, fmtDateTime } from "../lib/format.js";
 import { Coin, ErrorNote, Page, PageHeader, Segmented, card } from "../components/ui.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 
@@ -24,8 +24,8 @@ function describeTx(tx, titles) {
   const qty = /qty=(\d+)/.exec(ref)?.[1];
   const base = { id: tx.transactionId, date: tx.createdAt, amt, balance: tx.balanceAfterCents };
 
-  if (ref.startsWith("BUY:")) return { ...base, type: "Trades", desc: on(`Bought ${qty ? `${qty} ` : ""}shares`) };
-  if (ref.startsWith("SELL:")) return { ...base, type: "Trades", desc: on(`Sold ${qty ? `${qty} ` : ""}shares`) };
+  if (ref.startsWith("BUY:")) return { ...base, type: "Trades", desc: on(`Bought ${qty ? fmtShares(qty) : "shares"}`) };
+  if (ref.startsWith("SELL:")) return { ...base, type: "Trades", desc: on(`Sold ${qty ? fmtShares(qty) : "shares"}`) };
   if (ref.startsWith("MARKET_SETTLEMENT:")) return { ...base, type: "Payouts", desc: on("Payout") };
   if (ref.startsWith("FUND_REQUEST:")) return { ...base, type: "Funding", desc: `Fund request #${ref.slice("FUND_REQUEST:".length)}` };
   if (ref === "SIGNUP_BONUS") return { ...base, type: "Funding", desc: "Signup bonus" };
@@ -134,7 +134,8 @@ export default function Wallet() {
   }, [userId]);
 
   useEffect(() => { refreshRequests(); }, [refreshRequests]);
-  useEffect(() => { loadLedger(0); }, [loadLedger]);
+  // Loaded together, so the balance is as recent as the last transaction shown under it.
+  useEffect(() => { loadLedger(0); refreshWallet(); }, [loadLedger, refreshWallet]);
   useEffect(() => {
     // Every market the user has traded has a position, which carries its title.
     getJSON("/api/v1/positions/me?size=100").then((d) => {
@@ -179,6 +180,9 @@ export default function Wallet() {
 
   const pending = requests?.filter((r) => r.status === "PENDING").reduce((s, r) => s + (Number(r.amountCents) || 0), 0);
   const latest = requests?.[0];
+  // The ledger is newest first. A wallet's own updatedAt is never moved after it is
+  // created, so it only stands in when there have been no transactions.
+  const lastUpdated = ledger && (ledger[0]?.createdAt ?? wallet?.updatedAt);
 
   const txs = useMemo(() => (ledger || []).map((tx) => describeTx(tx, marketTitles)), [ledger, marketTitles]);
   const shownTxs = txTab === "All" ? txs : txs.filter((x) => x.type === txTab);
@@ -219,7 +223,7 @@ export default function Wallet() {
               <span>Total account value</span><span className="font-mono">{fmtPzc(summary.netWorthCents)}</span>
             </div>}
           </div>
-          {wallet?.updatedAt && <div className="mt-auto text-[12.5px] text-mu">Last updated {fmtDateTime(wallet.updatedAt)}</div>}
+          {balance !== null && lastUpdated && <div className="mt-auto text-[12.5px] text-mu">Last updated {fmtDateTime(lastUpdated)}</div>}
         </Pop>
 
         <Pop delay={0.2} className={`${card} flex-[1_1_380px] min-w-0 p-6 flex flex-col gap-[18px]`}>

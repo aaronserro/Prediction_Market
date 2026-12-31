@@ -7,7 +7,7 @@ import SignupGate from "../components/SignupGate.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import MarketChart from "../components/MarketChart.jsx";
 import { RANGES as SPANS, buildHistory, changeSince, toPath, xTicks } from "../lib/history.js";
-import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
+import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShares, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
 import { useWallet } from "../lib/wallet.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 
@@ -180,7 +180,7 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
           <h3 className="m-0 mb-[18px] text-[21px] font-[750] tracking-[-0.025em]">
             Confirm {isBuy ? "Buy" : "Sell"} · <span style={{ color: outcome.color }}>{outcome.label}</span>
           </h3>
-          <div className="text-[12.5px] text-mu font-medium mb-2">Shares to {isBuy ? "buy" : "sell"}</div>
+          <div className="text-[12.5px] text-mu font-medium mb-2">{qty === 1 ? "Share" : "Shares"} to {isBuy ? "buy" : "sell"}</div>
           <div className="grid gap-2 mb-[18px]" style={{ gridTemplateColumns: `repeat(${qtys.length}, minmax(0, 1fr))` }}>
             {qtys.map((n) => {
               const on = n === qty;
@@ -194,7 +194,7 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
                   }`}
                 >
                   <span className="font-mono text-xl font-semibold tracking-[-0.03em]">{n}</span>
-                  <span className="text-[11px]">{all && held <= MAX_TRADE_QUANTITY ? "all shares" : "shares"}</span>
+                  <span className="text-[11px]">{n === 1 ? "share" : all && held <= MAX_TRADE_QUANTITY ? "all shares" : "shares"}</span>
                 </button>
               );
             })}
@@ -214,7 +214,7 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
             {invalidQuantity ? (
               <div className="mt-1.5 text-[12px] text-no">Enter a whole number from 1 to {MAX_TRADE_QUANTITY.toLocaleString()}.</div>
             ) : overHeld ? (
-              <div className="mt-1.5 text-[12px] text-no">You can sell at most {fmt(held)} shares.</div>
+              <div className="mt-1.5 text-[12px] text-no">You can sell at most {fmtShares(held)}.</div>
             ) : null}
           </div>
           <div className="flex flex-col gap-2.5 px-4 py-3.5 rounded-xl bg-sf2 text-[14px]">
@@ -251,7 +251,7 @@ function ConfirmModal({ market, outcome, action, qty, setQty, held, error, onCan
             {!isBuy && (
               <div className="flex justify-between gap-4">
                 <span className="text-mu">You hold</span>
-                <span className={`font-mono ${overHeld ? "text-no font-semibold" : ""}`}>{fmt(held)} shares</span>
+                <span className={`font-mono ${overHeld ? "text-no font-semibold" : ""}`}>{fmtShares(held)}</span>
               </div>
             )}
           </div>
@@ -470,7 +470,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
         { marketId: market.id, outcomeId: o.id, quantity: qty },
         tradeIntentRef.current.key
       );
-      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${res.quantity} shares of ${o.label} at ${fmtPzc(res.pricePerShare)} PZC` });
+      setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${fmtShares(res.quantity)} of ${o.label} at ${fmtPzc(res.pricePerShare)} PZC` });
       tradeIntentRef.current = null;
       setModal(null);
       const [p, t] = await Promise.all([loadPrices(market, { force: true }), loadTrades(market.id, { force: true })]);
@@ -726,7 +726,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
                   <span className="text-mu">Your position</span>
                   <span className="font-mono text-right">
                     {heldSelected > 0
-                      ? `${fmt(heldSelected)} shares · avg ${fmtPzc(holding.avgBuyPriceCents)} PZC`
+                      ? `${fmtShares(heldSelected)} · avg ${fmtPzc(holding.avgBuyPriceCents)} PZC`
                       : `Closed · realized ${signedPzc(holding.realizedPnlCents)} PZC`}
                   </span>
                 </div>}

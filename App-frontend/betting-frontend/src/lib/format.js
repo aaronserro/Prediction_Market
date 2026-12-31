@@ -3,6 +3,9 @@
 
 export const fmt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
 
+/** "1 share", "1,200 shares". */
+export const fmtShares = (n) => `${fmt(n)} ${Number(n) === 1 ? "share" : "shares"}`;
+
 export const fmtPzc = (cents) => ((Number(cents) || 0) / 100).toLocaleString("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,

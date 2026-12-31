@@ -23,9 +23,9 @@ export function SiteFooter() {
       <div className="max-w-page mx-auto px-6 py-[22px] flex flex-wrap justify-between gap-3.5 text-[12.5px] text-mu">
         <span>© 2026 Pryzm</span>
         <div className="flex gap-5">
-          <a href="/terms" className="text-mu hover:text-tx">Terms</a>
-          <a href="/privacy" className="text-mu hover:text-tx">Privacy</a>
-          <a href="mailto:pryzmcompany@gmail.com" className="text-mu hover:text-tx">Support</a>
+          <Link to="/terms" className="text-mu hover:text-tx">Terms</Link>
+          <Link to="/privacy" className="text-mu hover:text-tx">Privacy</Link>
+          <Link to="/support" className="text-mu hover:text-tx">Support</Link>
         </div>
       </div>
     </footer>

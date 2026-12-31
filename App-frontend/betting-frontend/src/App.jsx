@@ -26,6 +26,9 @@ import LandingPage from './components/LandingPage.jsx';
 import { useAuth } from './auth/AuthContext.jsx';
 import MarketDetail from './pages/MarketDetail.jsx';
 import Leaderboard from './pages/Leaderboard.jsx';
+import Terms from './pages/Terms.jsx';
+import Privacy from './pages/Privacy.jsx';
+import Support from './pages/Support.jsx';
 import StormTest from './pages/StormTest.jsx';
 import { ThemeProvider } from './lib/theme.jsx';
 import { WalletProvider } from './lib/wallet.jsx';
@@ -97,6 +100,10 @@ export default function App() {
           <Route path="/admin/markets-events" element={<AdminRoute><MarketsEvents /></AdminRoute>} />
           <Route path="/admin/markets/:marketId" element={<AdminRoute><AdminMarketEdit /></AdminRoute>} />
           <Route path="/markets/:marketId" element={<MarketDetail />} />
+          {/* Public: linked from the footer and the landing page. */}
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/support" element={<Support />} />
           <Route path="/storm-test" element={<StormTest />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>

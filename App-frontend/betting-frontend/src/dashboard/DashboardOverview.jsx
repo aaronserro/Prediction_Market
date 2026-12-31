@@ -8,7 +8,7 @@ import { AnimatedBackground } from "../components/motionComponents/AnimatedBackg
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { LeaderboardPodium } from "../components/LeaderboardCard.jsx";
 import { MarketCard, OutcomePill, Spinner } from "../components/ui.jsx";
-import { fmt, fmtPzc, signedPct, signedPzc, toTime } from "../lib/format.js";
+import { fmtShares, fmtPzc, signedPct, signedPzc, toTime } from "../lib/format.js";
 import { fetchMarkets, getJSON, pageItems, summarize, useMarketData } from "../lib/markets.js";
 import { isOpenPosition, positionStats } from "../lib/positions.js";
 import { toRanking } from "../lib/rankImages.js";
@@ -88,7 +88,7 @@ function Position({ position }) {
         <div className="line-clamp-2 leading-[1.35] text-[15.5px] font-semibold tracking-[-0.01em] group-hover:text-pr transition-colors">{position.marketTitle}</div>
         <div className="mt-1.5 flex items-center gap-2 text-[12.5px] text-mu">
           <span className="min-w-0"><OutcomePill label={position.outcomeName} /></span>
-          <span className="flex-none">{fmt(s.qty)} share{s.qty === 1 ? "" : "s"}</span>
+          <span className="flex-none">{fmtShares(s.qty)}</span>
         </div>
       </div>
       <div className="order-last col-span-2 sm:order-none sm:col-span-1"><PriceTrack avg={s.avg} now={s.now} up={up} /></div>
