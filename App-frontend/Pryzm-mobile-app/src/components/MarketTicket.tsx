@@ -143,7 +143,7 @@ export function MarketTicket(props: Props) {
             })}
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 12, paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: c.bd, backgroundColor: c.sf }}>
-            <Txt s={13} w={500} c={c.tx2}>Shares</Txt>
+            <Txt s={13} w={500} c={c.tx2}>{shares === 1 ? "Share" : "Shares"}</Txt>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
               <Step icon="remove" label="Fewer shares" color={c.tx2} disabled={shares <= 1} onPress={() => props.onShares(Math.max(1, shares - 1))} />
               <Txt s={15} w={500} mono>{shares}</Txt>

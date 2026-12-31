@@ -559,12 +559,6 @@ function useStoreValue() {
     return response;
   }, [loadMarket, refreshMarketPrices, loadMarketTrades, refreshAccountData]);
 
-  const submitWithdrawal = useCallback(async (body: WithdrawRequest, key: string): Promise<TransactionResponse> => {
-    const response = await walletService.withdraw(requireUserId(), body, key);
-    await refreshAccountData();
-    return response;
-  }, [refreshAccountData, requireUserId]);
-
   const submitTransfer = useCallback(async (toUserId: number, body: WithdrawRequest, key: string) => {
     const response = await walletService.transfer(requireUserId(), toUserId, body, key);
     await refreshAccountData();
@@ -666,7 +660,7 @@ function useStoreValue() {
     loadMarketPrices, loadQuote, loadMarketTrades, tradeFeedState, loadTradeFeed, loadNews,
     loadNextPositions, loadNextTransactions, loadNextFundRequests,
     loadMyRank, loadLeaderboard, loadNextLeaderboard, loadUserAwards, loadNextUserAwards,
-    submitTrade, submitWithdrawal, submitTransfer, submitFundRequest,
+    submitTrade, submitTransfer, submitFundRequest,
     apiSheet, setApiSheet,
     posValue, pl: posValue - posCost, total: bal + posValue,
   };

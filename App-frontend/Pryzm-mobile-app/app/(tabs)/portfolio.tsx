@@ -4,7 +4,7 @@ import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LineChart } from "../../src/components/graphics";
 import { ApiFailure, AppHeader, Badge, Button, Card, DataUnavailable, EmptyState, LoadingState, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
-import { fmt, normSeries, sgn } from "../../src/data/pryzm";
+import { fmt, normSeries, sgn, shareWord } from "../../src/data/pryzm";
 import { openMarket, posRow } from "../../src/lib/market";
 import { apiErrorMessage } from "../../src/services/api/client";
 import { formatPzc } from "../../src/services/api/mobileData";
@@ -186,7 +186,7 @@ function ProductionPortfolio() {
                   <Badge label={position.quantity > 0 ? "Open" : "Settled"} bg={position.quantity > 0 ? c.prs : c.sf2} color={position.quantity > 0 ? c.prt : c.tx2} />
                 </View>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
-                  <Txt s={12.5} mono c={c.mu}>{row.qtyFmt} shares</Txt>
+                  <Txt s={12.5} mono c={c.mu}>{row.qtyFmt} {shareWord(position.quantity)}</Txt>
                   <Txt s={12.5} mono c={c.mu}>Avg {formatPzc(position.avgBuyPriceCents)}</Txt>
                   <Txt s={12.5} mono>Value {row.value}</Txt>
                   <Txt s={12.5} mono w={600} c={row.plColor}>{row.pl} ({row.plPct})</Txt>

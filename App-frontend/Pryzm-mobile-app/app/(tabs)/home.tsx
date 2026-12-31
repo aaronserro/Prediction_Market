@@ -12,7 +12,7 @@ import { ScopedTheme, Uniwind } from "uniwind";
 import { CountingNumber, formatCount } from "../../src/components/CountingNumber";
 import { RankBadge, XpBar } from "../../src/components/graphics";
 import { ApiFailure, AppHeader, Card, EmptyState, Icon, IconName, IconTile, LoadingState, Txt } from "../../src/components/ui";
-import { rankLabel, rankProgress, RANKS } from "../../src/data/pryzm";
+import { rankLabel, rankProgress, RANKS, shareWord } from "../../src/data/pryzm";
 import { openMarket } from "../../src/lib/market";
 import { apiErrorMessage } from "../../src/services/api/client";
 import { useStore } from "../../src/store/AppStore";
@@ -175,7 +175,7 @@ function HomeView({ total, pnl, cash, points, holdings, decimals, error, refresh
                   </ListGroup.ItemPrefix>
                   <ListGroup.ItemContent>
                     <ListGroup.ItemTitle numberOfLines={2}>{h.title}</ListGroup.ItemTitle>
-                    <ListGroup.ItemDescription>{h.side} · {formatCount(h.shares)} {h.shares === 1 ? "share" : "shares"}</ListGroup.ItemDescription>
+                    <ListGroup.ItemDescription>{h.side} · {formatCount(h.shares)} {shareWord(h.shares)}</ListGroup.ItemDescription>
                   </ListGroup.ItemContent>
                   <View className="items-end gap-0.5">
                     <Text className="font-semibold text-base text-foreground" style={NUMERIC}><CountingNumber value={h.value} decimals={decimals} /></Text>

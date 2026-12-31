@@ -168,7 +168,7 @@ export default function Wallet() {
 }
 
 type MutationIntent = { value: string; key: string };
-const ACTIONS = ["Request funds", "Withdraw", "Transfer"] as const;
+const ACTIONS = ["Request funds", "Transfer"] as const;
 
 function intentKey(ref: { current: MutationIntent | null }, value: string, scope: string): string {
   if (ref.current?.value !== value) ref.current = { value, key: createIdempotencyKey(scope) };
@@ -180,7 +180,7 @@ function ProductionWallet() {
     c, session, wallet, apiPositions, apiTransactions, fundRequests,
     transactionsPage, fundRequestsPage, refreshAccountData,
     loadNextTransactions, loadNextFundRequests,
-    submitWithdrawal, submitTransfer, submitFundRequest,
+    submitTransfer, submitFundRequest,
   } = useStore();
   const [action, setAction] = useState<(typeof ACTIONS)[number]>("Request funds");
   const [amount, setAmount] = useState("");
@@ -191,13 +191,15 @@ function ProductionWallet() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const requestIntent = useRef<MutationIntent | null>(null);
-  const withdrawalIntent = useRef<MutationIntent | null>(null);
   const transferIntent = useRef<MutationIntent | null>(null);
 
   useEffect(() => {
     void refreshAccountData().catch((reasonValue: unknown) => setError(apiErrorMessage(reasonValue)));
   }, [refreshAccountData]);
 
+  // Transactions are newest first. The wallet's own updatedAt never moves after it is
+  // created, so it only stands in once we know there have been no transactions.
+  const lastUpdated = apiTransactions[0]?.createdAt ?? (transactionsPage.state === "ready" ? wallet?.updatedAt : null);
   const amountCents = pzcInputToCents(amount);
   const recipientId = /^\d+$/.test(recipient) ? Number(recipient) : null;
   const pendingCents = fundRequests.filter((request) => request.status === "PENDING").reduce((sum, request) => sum + request.amountCents, 0);
@@ -215,7 +217,6 @@ function ProductionWallet() {
   const changeAmount = (value: string) => {
     setAmount(value.replace(/[^0-9.]/g, "").slice(0, 12));
     requestIntent.current = null;
-    withdrawalIntent.current = null;
     transferIntent.current = null;
     setError(null);
     setSuccess(null);
@@ -257,11 +258,6 @@ function ProductionWallet() {
         requestIntent.current = null;
         setSuccess(`Fund request #${response.id} submitted with status ${response.status}.`);
         setReason("");
-      } else if (action === "Withdraw") {
-        const intent = String(amountCents);
-        const response = await submitWithdrawal({ amountCents }, intentKey(withdrawalIntent, intent, "withdraw"));
-        withdrawalIntent.current = null;
-        setSuccess(`Withdrawal transaction #${response.transactionId} completed with status ${response.status}.`);
       } else if (recipientId !== null) {
         const intent = `${recipientId}:${amountCents}`;
         const response = await submitTransfer(recipientId, { amountCents }, intentKey(transferIntent, intent, "transfer"));
@@ -270,7 +266,6 @@ function ProductionWallet() {
         setRecipient("");
       }
       requestIntent.current = null;
-      withdrawalIntent.current = null;
       transferIntent.current = null;
       setAmount("");
     } catch (reasonValue) {
@@ -295,7 +290,7 @@ function ProductionWallet() {
             <KV k="Pending requests" v={`${formatPzc(pendingCents)} PZC`} />
             <KV k="Wallet + positions" v={`${formatPzc((wallet?.balanceCents ?? 0) + positionCents)} PZC`} bold />
           </View>
-          <Txt s={11.5} c={c.mu} style={{ marginTop: 12 }}>Updated {formatApiDate(wallet?.updatedAt ?? null)}</Txt>
+          {lastUpdated ? <Txt s={11.5} c={c.mu} style={{ marginTop: 12 }}>Last updated {formatApiDate(lastUpdated)}</Txt> : null}
         </Card>
 
         {error ? <ApiFailure message={error} retry={() => { void refresh(); }} /> : null}

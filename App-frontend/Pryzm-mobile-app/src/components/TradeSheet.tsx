@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Modal, Pressable, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { fmt, isBin } from "../data/pryzm";
+import { fmt, isBin, shareWord } from "../data/pryzm";
 import { apiErrorMessage } from "../services/api/client";
 import { createIdempotencyKey } from "../services/api/idempotency";
 import { formatPzc } from "../services/api/mobileData";
@@ -83,7 +83,7 @@ function ProductionTradeSheet({ sheet }: { sheet: ApiTradeSheet }) {
     : !Number.isSafeInteger(quantity)
       ? "Quantity is too large."
       : !isBuy && quantity > held
-        ? `You hold ${held.toLocaleString("en-CA")} shares.`
+        ? `You hold ${held.toLocaleString("en-CA")} ${shareWord(held)}.`
         : isBuy && quoteCents !== null && quoteCents > (wallet?.balanceCents ?? 0)
           ? "Insufficient wallet balance."
           : null;
@@ -132,7 +132,7 @@ function ProductionTradeSheet({ sheet }: { sheet: ApiTradeSheet }) {
             <Segmented items={["Buy", "Sell"] as const} value={isBuy ? "Buy" : "Sell"} onChange={(label) => setApiSheet({ ...sheet, side: label === "Buy" ? "BUY" : "SELL" })} />
             <View style={{ alignItems: "center", gap: 5, paddingVertical: 8 }}>
               <TextInput value={quantityText} onChangeText={changeQuantity} keyboardType="number-pad" placeholder="0" placeholderTextColor={c.bd2} selectionColor={c.pr} style={{ minWidth: 160, textAlign: "center", color: c.tx, fontFamily: fontFamily(600, true), fontSize: 44, paddingVertical: 4 }} />
-              <Txt s={14} c={c.mu}>whole shares</Txt>
+              <Txt s={14} c={c.mu}>whole {shareWord(quantity)}</Txt>
               {!isBuy ? <Txt s={12.5} c={c.mu}>Available: {held.toLocaleString("en-CA")}</Txt> : null}
             </View>
             <View style={{ gap: 8, padding: 14, borderRadius: 12, backgroundColor: c.sf2 }}>
@@ -151,7 +151,7 @@ function ProductionTradeSheet({ sheet }: { sheet: ApiTradeSheet }) {
             <View style={{ alignItems: "center", gap: 8, paddingTop: 18, paddingBottom: 6 }}>
               <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: c.yess, alignItems: "center", justifyContent: "center" }}><Icon name="checkmark" size={34} color={c.yes} /></View>
               <Txt s={22} w={650}>Order filled</Txt>
-              <Txt s={14.5} c={c.tx2} center>{done.side === "BUY" ? "Bought" : "Sold"} {done.quantity} shares of {done.outcomeName}</Txt>
+              <Txt s={14.5} c={c.tx2} center>{done.side === "BUY" ? "Bought" : "Sold"} {done.quantity} {shareWord(done.quantity)} of {done.outcomeName}</Txt>
               <Txt s={12.5} c={c.mu} center>{done.marketTitle}</Txt>
             </View>
             <View style={{ gap: 8, padding: 14, borderRadius: 12, backgroundColor: c.sf2 }}>
@@ -189,7 +189,7 @@ function FixtureTradeSheet({ sheet }: { sheet: Sheet }) {
     else if (entered > 0 && shares === 0) error = `Minimum is ${price} PZC.`;
   } else {
     calculation = { shares: entered, price, cost: entered * price, payout: 0 };
-    if (entered > held) error = `You hold ${fmt(held)} shares.`;
+    if (entered > held) error = `You hold ${fmt(held)} ${shareWord(held)}.`;
   }
   const label = market.o[sheet.oi][0], canSubmit = calculation.shares > 0 && !error;
   const close = () => setSheet(null);
@@ -208,14 +208,14 @@ function FixtureTradeSheet({ sheet }: { sheet: Sheet }) {
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Txt s={13.5} w={550} c={c.tx2} numberOfLines={1} style={{ flex: 1 }}>{market.title}</Txt><Pressable onPress={close}><Icon name="close" size={20} color={c.tx2} /></Pressable></View>
             <Segmented items={["Buy", "Sell"] as const} value={isBuy ? "Buy" : "Sell"} onChange={(value) => setSheet({ ...sheet, side: value === "Buy" ? "BUY" : "SELL" })} />
             {!binary ? <Txt c={c.mu} center>{label}</Txt> : null}
-            <View style={{ alignItems: "center" }}><Txt s={46} w={600} mono>{amount || "0"}</Txt><Txt c={c.mu}>{isBuy ? "PZC" : "shares"}</Txt></View>
+            <View style={{ alignItems: "center" }}><Txt s={46} w={600} mono>{amount || "0"}</Txt><Txt c={c.mu}>{isBuy ? "PZC" : shareWord(amount)}</Txt></View>
             <KV k="Price" v={`${price} PZC / share`} />
             {error ? <Txt c={c.no} center>{error}</Txt> : null}
             <Button label={!amount ? "Enter an amount" : `${isBuy ? "Buy" : "Sell"} ${label}`} onPress={confirm} disabled={!canSubmit} bg={c.pr} color="#fff" />
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>{KEYS.map((key) => <Pressable key={key} onPress={() => press(key)} style={{ width: "33.333%", height: 46, alignItems: "center", justifyContent: "center" }}>{key === "del" ? <Icon name="backspace-outline" size={22} color={c.tx} /> : <Txt s={22} mono>{key}</Txt>}</Pressable>)}</View>
           </>
         ) : (
-          <><Txt s={22} w={650} center>Order filled</Txt><Txt center>{done.verb} {done.shares} shares of {done.label} at {done.price} PZC</Txt><KV k="Total" v={`${done.total} PZC`} /><Button label="Done" onPress={close} bg={c.pr} color="#fff" /></>
+          <><Txt s={22} w={650} center>Order filled</Txt><Txt center>{done.verb} {done.shares} {shareWord(done.shares)} of {done.label} at {done.price} PZC</Txt><KV k="Total" v={`${done.total} PZC`} /><Button label="Done" onPress={close} bg={c.pr} color="#fff" /></>
         )}
       </SheetFrame>
     </Modal>

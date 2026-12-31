@@ -3,10 +3,8 @@ import type {
   FundRequestCreateRequest,
   FundRequestResponse,
   TransactionPage,
-  TransactionResponse,
   TransferResponse,
   WalletResponse,
-  WithdrawRequest,
 } from "../../types/api";
 import { apiClient, queryString } from "./client";
 import { idempotencyHeaders } from "./idempotency";
@@ -28,20 +26,6 @@ export const walletService = {
     apiClient.get<TransactionPage>(
       `/api/v1/users/${userId}/wallet/transactions${queryString({ page, size })}`,
       { auth: "required" },
-    ),
-
-  withdraw: (
-    userId: number,
-    body: WithdrawRequest,
-    idempotencyKey: string,
-  ) =>
-    apiClient.post<TransactionResponse>(
-      `/api/v1/users/${userId}/wallet/withdraw`,
-      body,
-      {
-        auth: "required",
-        headers: idempotencyHeaders(idempotencyKey),
-      },
     ),
 
   transfer: (

@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { shareWord } from "../data/pryzm";
 import { useStore } from "../store/AppStore";
 import { OrderFilledMark } from "./graphics";
 import { AppHeader, BackRow, Button, Card, Icon, SquareIconButton, Txt } from "./ui";
@@ -102,7 +103,7 @@ export function TradeReview({ order, available, error, submitting, canPlace, onB
 
       <Card style={{ padding: 14, gap: 10, borderRadius: 14 }}>
         <Txt s={16} w={700}>Order breakdown</Txt>
-        <Row label="Shares" value={order.shares} />
+        <Row label={shareWord(order.shares) === "share" ? "Share" : "Shares"} value={order.shares} />
         <Row label="Price per share" value={order.price} />
         <Row label="Fees" value={order.fees} />
         <Rule />
@@ -142,7 +143,7 @@ export function TradePlaced({ order, owned, balanceAfter, orderId, onClose, onMa
         <OrderFilledMark accent={c.prt} ring={`${c.pr}80`} fill={c.prs} ink={c.bg} />
         <Txt s={10} w={500} mono c={c.prt}>{"TRADE  /  COMPLETE"}</Txt>
         <Txt s={34} w={700} ls={-0.04} lh={39 / 34} center>Trade placed</Txt>
-        <Txt s={13} w={500} lh={19 / 13} c={c.tx2} center>Your order filled. You now own {owned} {order.outcome} shares.</Txt>
+        <Txt s={13} w={500} lh={19 / 13} c={c.tx2} center>Your order filled. You now own {owned} {order.outcome} {shareWord(owned)}.</Txt>
       </View>
 
       <Card style={{ padding: 14, gap: 10, borderRadius: 14 }}>
@@ -152,7 +153,7 @@ export function TradePlaced({ order, owned, balanceAfter, orderId, onClose, onMa
         </View>
         <Txt s={20} w={700} lh={24 / 20}>{order.title}</Txt>
         <Rule />
-        <Row label="Position" value={`${order.shares} ${order.outcome} shares`} />
+        <Row label="Position" value={`${order.shares} ${order.outcome} ${shareWord(order.shares)}`} />
         <Row label="Average price" value={order.price} />
         <Row label="Total paid" value={order.total} strong />
         <Row label={`Payout if ${order.outcome} wins`} value={order.payout} accent />

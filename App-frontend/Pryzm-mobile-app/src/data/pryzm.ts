@@ -4,6 +4,8 @@ export const DAY = 864e5;
 export const TODAY = new Date(2026, 9, 25).getTime();
 
 export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
+/** "share" for one, "shares" otherwise. Takes a count or its formatted text. */
+export const shareWord = (n: number | string) => (Number(n) === 1 ? "share" : "shares");
 export const sgn = (n: number) => (n >= 0 ? "+" : "−") + fmt(Math.abs(n));
 export const cpt = (n: number) =>
   n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M" : n >= 1e3 ? Math.round(n / 1e3) + "K" : String(Math.round(n));
