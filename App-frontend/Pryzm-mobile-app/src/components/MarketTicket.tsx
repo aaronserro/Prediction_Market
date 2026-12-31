@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { axisLabels, ODDS_RANGES, OddsRange } from "../lib/odds";
 import { useStore } from "../store/AppStore";
 import { OddsChart, OddsPoint } from "./graphics";
-import { Button, Card, Icon, SquareIconButton, TopBar, Txt } from "./ui";
+import { AppHeader, BackRow, Button, Card, Icon, SquareIconButton, Txt } from "./ui";
 
 export const MAX_SHARES = 999_999;
 
@@ -63,8 +63,8 @@ export function MarketTicket(props: Props) {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <TopBar
-        title="Market"
+      <AppHeader />
+      <BackRow
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/search"))}
         right={
           <>

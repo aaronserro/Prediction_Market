@@ -114,7 +114,7 @@ export default function AdminUsers() {
   };
 
   return (
-    <PageScreen title="Users">
+    <PageScreen>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void loadUsers(0, true); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}

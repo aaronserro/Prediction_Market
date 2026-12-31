@@ -42,7 +42,7 @@ export default function MarketDetail() {
 
   const m = marketById(id);
   if (!fixtureDataEnabled) return <ProductionMarketDetail id={id} initialOutcome={initialOutcome} />;
-  if (!m || !user) return <PageScreen title="Market"><Txt center style={{ marginTop: 40 }}>Market not found.</Txt></PageScreen>;
+  if (!m || !user) return <PageScreen><Txt center style={{ marginTop: 40 }}>Market not found.</Txt></PageScreen>;
 
   const p = px[m.id], bin = isBin(m), colors = seriesColors(c);
   const outs = m.o.map((x, i) => ({ label: x[0], p: p[i], bid: Math.max(1, p[i] - 1), color: bin ? (i === 0 ? c.yes : c.no) : colors[i], vol: cpt((m.vol * p[i]) / 100) }));
@@ -286,7 +286,7 @@ function ProductionMarketDetail({ id, initialOutcome }: { id: string; initialOut
 
   if (market?.outcomes.length) return <ProductionTicket key={id} market={market} initialOutcome={initialOutcome} error={error} retry={() => { void load(); }} />;
   return (
-    <PageScreen title="Market">
+    <PageScreen>
       {error ? <ApiFailure message={error} retry={() => { void load(); }} /> : market ? <EmptyState title="Market has no outcomes" /> : <LoadingState label="Loading market…" />}
     </PageScreen>
   );

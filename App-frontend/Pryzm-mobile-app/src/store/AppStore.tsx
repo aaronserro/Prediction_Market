@@ -2,7 +2,7 @@ import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, 
 import { FIXTURE_DATA_ENABLED } from "../constants/config";
 import {
   CATEGORIES, COMMENTS, dstr, FundRequest, INIT_POS, INIT_REQS, initialPrices, isBin, Market, MarketComment,
-  ME, MK, mkTrade, NEWS, NewsItem, Notif, NOTIFS, Position, Prices,
+  ME, MK, mkTrade, NEWS, NewsItem, Position, Prices,
   RankKey,
   RANKS,
   REASONS, RESOLVED,
@@ -76,7 +76,7 @@ const EMPTY_MARKET_QUERY: MarketQueryState = {
   items: [],
 };
 
-export type Prefs = Record<"email" | "push" | "alerts" | "tourn" | "winloss" | "twofa" | "pub" | "stats" | "confirm", boolean>;
+export type Prefs = Record<"twofa" | "pub" | "stats" | "confirm", boolean>;
 
 function initFeed() {
   const r = rng(91), px = initialPrices();
@@ -115,8 +115,7 @@ function useStoreValue() {
   const [pos, setPos] = useState<Position[]>(() => fixtureDataEnabled ? INIT_POS.map((x) => ({ ...x })) : []);
   const [watch, setWatch] = useState<string[]>(fixtureDataEnabled ? ["boc", "stanley", "fed"] : []);
   const [reqs, setReqs] = useState<FundRequest[]>(() => fixtureDataEnabled ? INIT_REQS.slice() : []);
-  const [notifs, setNotifs] = useState<Notif[]>(() => fixtureDataEnabled ? NOTIFS.map((x) => ({ ...x })) : []);
-  const [prefs, setPrefs] = useState<Prefs>({ email: true, push: true, alerts: true, tourn: false, winloss: true, twofa: false, pub: true, stats: true, confirm: true });
+  const [prefs, setPrefs] = useState<Prefs>({ twofa: false, pub: true, stats: true, confirm: true });
   const [limit, setLimit] = useState("No limit");
   const [tourNotify, setTourNotify] = useState(false);
   const [interests, setInterests] = useState<string[]>(fixtureDataEnabled ? ["Finance", "Sports"] : []);
@@ -654,7 +653,7 @@ function useStoreValue() {
   return {
     fixtureDataEnabled, realDataUnavailable: !fixtureDataEnabled,
     markets, categories, user, resolved, transactions, news, comments, leaderboardUsers, fundingReasons, ranks, marketById,
-    theme, c, setTheme, px, feed, bal, pos, watch, reqs, notifs, setNotifs, prefs, setPrefs, limit, setLimit,
+    theme, c, setTheme, px, feed, bal, pos, watch, reqs, prefs, setPrefs, limit, setLimit,
     tourNotify, setTourNotify, interests, setInterests, myComments, setMyComments, sheet, setSheet, toast, flash,
     openSheet, toggleWatch, confirmTrade, submitRequest, signOut,
     session, sessionState, restoreSession, refreshAccountData,
@@ -669,7 +668,7 @@ function useStoreValue() {
     loadMyRank, loadLeaderboard, loadNextLeaderboard, loadUserAwards, loadNextUserAwards,
     submitTrade, submitWithdrawal, submitTransfer, submitFundRequest,
     apiSheet, setApiSheet,
-    posValue, pl: posValue - posCost, total: bal + posValue, unread: notifs.filter((n) => n.unread).length,
+    posValue, pl: posValue - posCost, total: bal + posValue,
   };
 }
 

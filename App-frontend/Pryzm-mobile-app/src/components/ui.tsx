@@ -1,11 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Image } from "expo-image";
+import { Href, router } from "expo-router";
 import { ComponentProps, ReactNode, useEffect, useState } from "react";
 import {
-  ActivityIndicator, Animated, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
+  ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useColors } from "../store/AppStore";
+import { isAdministrator } from "../lib/admin";
+import { useColors, useStore } from "../store/AppStore";
 import { cardShadow, fontFamily, Weight } from "../theme";
 
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -209,21 +211,83 @@ export function Button({ label, onPress, bg, color, h = 52, s = 16, radius = 12,
   );
 }
 
-/** Full-screen pushed page with a back-button header bar. */
-export function PageScreen({ title, right, children, footer }: { title?: ReactNode; right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+/** The one header every signed-in page has: logo and name on the left, profile menu on the right. */
+export function AppHeader() {
+  return (
+    <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20 }}>
+      <Image source={require("../../assets/images/pryzm-logo-mark.png")} style={{ width: 34, height: 34 }} contentFit="contain" accessible={false} />
+      <Txt s={20} w={700} ls={-0.02} style={{ flex: 1 }}>Pryzm</Txt>
+      <ProfileMenu />
+    </View>
+  );
+}
+
+function MenuRow({ icon, label, color, last, onPress }: { icon: IconName; label: string; color?: string; last?: boolean; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="menuitem" onPress={onPress} style={({ pressed }) => ({ height: 50, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, borderBottomWidth: last ? 0 : 1, borderBottomColor: c.bd2, backgroundColor: pressed ? c.bd : "transparent" })}>
+      <Icon name={icon} size={19} color={color ?? c.tx2} />
+      <Txt s={15} w={550} c={color ?? c.tx} numberOfLines={1} style={{ flex: 1 }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+/** Profile icon that opens the account menu. */
+function ProfileMenu() {
+  const { c, session, user, signOut } = useStore();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState(false);
+  const username = session?.username ?? user?.name;
+  if (!username) return null;
+
+  const go = (href: Href) => { setOpen(false); router.push(href); };
+  const leave = async () => {
+    setOpen(false);
+    // The store clears the local session even if the server cannot be reached.
+    await signOut().catch(() => {});
+    if (router.canDismiss()) router.dismissAll();
+    router.replace("/");
+  };
+
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="Account menu" accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} hitSlop={8} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        <Avatar name={username} size={36} s={15} bg={c.prs} color={c.prt} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" statusBarTranslucent onRequestClose={() => setOpen(false)}>
+        <Pressable accessibilityLabel="Close menu" onPress={() => setOpen(false)} style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.5)" }]} />
+        <View accessibilityRole="menu" style={{ position: "absolute", top: insets.top + 54, right: 20, width: 220, borderRadius: 16, borderWidth: 1, borderColor: c.bd2, backgroundColor: c.sf2, overflow: "hidden" }}>
+          <MenuRow icon="person-outline" label={username} onPress={() => go("/profile")} />
+          {isAdministrator(session) ? <MenuRow icon="shield-checkmark-outline" label="Admin console" onPress={() => go("/admin")} /> : null}
+          <MenuRow icon="settings-outline" label="Settings" onPress={() => go("/settings")} />
+          <MenuRow icon="log-out-outline" label="Sign out" color={c.no} last onPress={() => { void leave(); }} />
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const goBack = () => (router.canGoBack() ? router.back() : router.replace("/(tabs)/home"));
+
+/** Back button and page actions, on their own row so the header stays the same everywhere. */
+export function BackRow({ onBack = goBack, disabled, right }: { onBack?: () => void; disabled?: boolean; right?: ReactNode }) {
+  return (
+    <View style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 20, paddingBottom: 8 }}>
+      <SquareIconButton name="arrow-back" label="Go back" onPress={onBack} disabled={disabled} />
+      <View style={{ flex: 1 }} />
+      {right}
+    </View>
+  );
+}
+
+/** Full-screen pushed page. */
+export function PageScreen({ right, children, footer }: { right?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const c = useColors();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ height: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: c.bd, backgroundColor: c.sf, gap: 4 }}>
-        <Pressable onPress={() => router.back()} hitSlop={6} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
-          <Icon name="chevron-back" size={23} color={c.tx} />
-        </Pressable>
-        <View style={{ flex: 1 }}>
-          {typeof title === "string" ? <Txt s={16} w={620} ls={-0.02} center>{title}</Txt> : title}
-        </View>
-        <View style={{ minWidth: 40, flexDirection: "row", justifyContent: "flex-end" }}>{right}</View>
-      </View>
+      <AppHeader />
+      <BackRow right={right} />
       {children}
       {footer}
     </View>
@@ -236,17 +300,6 @@ export function HeaderIconButton({ name, onPress, color, size = 20 }: { name: Ic
     <Pressable onPress={onPress} hitSlop={4} style={{ width: 40, height: 40, alignItems: "center", justifyContent: "center" }}>
       <Icon name={name} size={size} color={color ?? c.tx} />
     </Pressable>
-  );
-}
-
-/** Large left-aligned tab-screen title. */
-export function ScreenTitle({ title, sub }: { title: string; sub?: ReactNode }) {
-  const c = useColors();
-  return (
-    <View>
-      <Txt s={28} w={650} ls={-0.04}>{title}</Txt>
-      {sub ? <Txt s={14} c={c.mu} style={{ marginTop: 2 }}>{sub}</Txt> : null}
-    </View>
   );
 }
 
@@ -314,16 +367,5 @@ export function SquareIconButton({ name, label, onPress, color, disabled }: { na
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={4} style={({ pressed }) => ({ width: 36, height: 36, borderRadius: 10, backgroundColor: c.sf, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.4 : pressed ? 0.7 : 1 })}>
       <Icon name={name} size={18} color={color ?? c.tx} />
     </Pressable>
-  );
-}
-
-/** Borderless header for the market and trade screens. */
-export function TopBar({ title, onBack, backDisabled, right }: { title: string; onBack: () => void; backDisabled?: boolean; right?: ReactNode }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 20, paddingVertical: 13 }}>
-      <SquareIconButton name="arrow-back" label="Go back" onPress={onBack} disabled={backDisabled} />
-      <Txt s={15} w={700} style={{ flex: 1 }}>{title}</Txt>
-      {right}
-    </View>
   );
 }

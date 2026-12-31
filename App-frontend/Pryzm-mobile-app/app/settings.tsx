@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { ChangePasswordRow, EmailVerificationRow } from "../src/components/AccountSecurity";
 import { Button, PageScreen, Segmented, Toggle, Txt } from "../src/components/ui";
 import { Prefs, useStore } from "../src/store/AppStore";
@@ -8,13 +8,6 @@ import { Palette } from "../src/theme";
 
 const LIMITS = ["No limit", "500 PZC / day", "1,000 PZC / day", "2,500 PZC / day", "5,000 PZC / day"];
 
-const NOTIF: [keyof Prefs, string, string][] = [
-  ["email", "Email Notifications", "Receive updates and alerts via email"],
-  ["push", "Push Notifications", "Get real-time notifications on your device"],
-  ["alerts", "Market Alerts", "Notifications about market changes and closures"],
-  ["tourn", "Tournament Updates", "Get notified about tournament events"],
-  ["winloss", "Win/Loss Notifications", "Receive alerts when your trades are settled"],
-];
 const PRIVACY: [keyof Prefs, string, string][] = [
   ["twofa", "Two-Factor Authentication", "Add an extra layer of security to your account"],
   ["pub", "Public Profile", "Allow others to view your trading history"],
@@ -53,7 +46,7 @@ export default function Settings() {
   );
 
   return (
-    <PageScreen title="Settings">
+    <PageScreen>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 8 }}>
         <SettingsSection c={c} title="Account">
           {kv("Username", session?.username ?? "Unavailable")}
@@ -73,7 +66,6 @@ export default function Settings() {
           </View>
         </SettingsSection>
 
-        <SettingsSection c={c} title="Notifications">{toggles(NOTIF)}</SettingsSection>
         <SettingsSection c={c} title="Privacy & security">{toggles(PRIVACY)}</SettingsSection>
         <SettingsSection c={c} title="Trading">
           {toggles(TRADING)}
@@ -93,6 +85,9 @@ export default function Settings() {
         </SettingsSection>
 
         <Button label="Sign out" onPress={async () => { await signOut(); router.dismissAll(); router.replace("/"); }} bg={c.sf} color={c.no} border={c.bd} h={48} s={15} />
+        <Txt s={12} c={c.mu} center style={{ marginTop: 10 }}>
+          © 2026 Pryzm · <Txt s={12} c={c.mu} onPress={() => Linking.openURL("mailto:pryzmcompany@gmail.com")}>pryzmcompany@gmail.com</Txt>
+        </Txt>
       </ScrollView>
     </PageScreen>
   );

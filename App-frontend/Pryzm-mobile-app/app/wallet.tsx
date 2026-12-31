@@ -21,7 +21,7 @@ export default function Wallet() {
   if (!fixtureDataEnabled) return <ProductionWallet />;
 
   if (realDataUnavailable) {
-    return <PageScreen title="Wallet"><DataUnavailable title="Real wallet data is not configured" message="Balances, funding requests, and transaction history require backend endpoint contracts." /></PageScreen>;
+    return <PageScreen><DataUnavailable title="Real wallet data is not configured" message="Balances, funding requests, and transaction history require backend endpoint contracts." /></PageScreen>;
   }
 
   const pending = reqs.filter((r) => r.status === "PENDING").reduce((a, r) => a + r.amt, 0);
@@ -37,7 +37,7 @@ export default function Wallet() {
   };
 
   return (
-    <PageScreen title="Wallet">
+    <PageScreen>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }} keyboardShouldPersistTaps="handled">
         {done && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: c.yess }}>
@@ -281,7 +281,7 @@ function ProductionWallet() {
   };
 
   return (
-    <PageScreen title="Wallet">
+    <PageScreen>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 14 }}

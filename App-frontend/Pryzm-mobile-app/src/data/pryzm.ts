@@ -1,5 +1,4 @@
 // Fixture data and helpers, ported from the design's pryzm-data.js.
-import type { Palette } from "../theme";
 
 export const DAY = 864e5;
 export const TODAY = new Date(2026, 9, 25).getTime();
@@ -163,17 +162,6 @@ export const NEWS: NewsItem[] = [
   { cat: "Politics", src: "Hill Times Digest", ago: "2h", title: "Midterm polling shows a narrow House race in key districts", desc: "Forecasters say a handful of suburban seats will decide control of the chamber next week." },
   { cat: "Politics", src: "Ottawa Brief", ago: "5h", title: "Federal parties trade leads in the latest national polls", desc: "The Liberals and Conservatives are within two points of each other in a new polling average." },
   { cat: "Politics", src: "Queen’s Park Today", ago: "1d", title: "Ontario PCs maintain polling lead into the winter session", desc: "The governing party remains ahead, though the gap has narrowed since the summer." },
-];
-
-type PaletteKey = keyof Omit<Palette, "shadow">;
-export type Notif = { id: number; icon: string; color: PaletteKey; bg: PaletteKey; title: string; body: string; ago: string; unread: boolean };
-export const NOTIFS: Notif[] = [
-  { id: 1, icon: "trophy-outline", color: "yes", bg: "yess", title: "Market resolved · You won", body: "Will the Oilers reach the 2026 Stanley Cup Final? resolved Yes. 10,000 PZC paid out.", ago: "2h", unread: true },
-  { id: 2, icon: "trending-up-outline", color: "prt", bg: "prs", title: "Price alert", body: "Bank of Canada December cut is now 64% (+5 this week).", ago: "5h", unread: true },
-  { id: 3, icon: "wallet-outline", color: "amt", bg: "ams", title: "Fund request approved", body: "1,000 PZC was credited to your wallet.", ago: "4d", unread: true },
-  { id: 4, icon: "chatbubble-outline", color: "tx2", bg: "sf2", title: "New reply", body: "northbay replied to your comment on Stanley Cup 2027 champion.", ago: "5d", unread: false },
-  { id: 5, icon: "ribbon-outline", color: "prt", bg: "prs", title: "Rank up", body: "You reached Silver II. 58 points to Silver I.", ago: "1w", unread: false },
-  { id: 6, icon: "time-outline", color: "amt", bg: "ams", title: "Closing soon", body: "Who wins the 2026 Grey Cup? closes in 21 days.", ago: "1w", unread: false },
 ];
 
 export type Prices = Record<string, number[]>;

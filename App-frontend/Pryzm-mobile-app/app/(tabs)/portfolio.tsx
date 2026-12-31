@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LineChart } from "../../src/components/graphics";
-import { ApiFailure, Badge, Button, Card, DataUnavailable, EmptyState, LoadingState, ScreenTitle, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
+import { ApiFailure, AppHeader, Badge, Button, Card, DataUnavailable, EmptyState, LoadingState, Segmented, Txt, UnderlineTabs } from "../../src/components/ui";
 import { fmt, normSeries, sgn } from "../../src/data/pryzm";
 import { openMarket, posRow } from "../../src/lib/market";
 import { apiErrorMessage } from "../../src/services/api/client";
@@ -37,12 +37,11 @@ export default function Portfolio() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <AppHeader />
       {realDataUnavailable ? (
-        <><View style={{ padding: 16 }}><ScreenTitle title="Portfolio" sub="Track your active positions across markets" /></View><DataUnavailable title="Real portfolio data is not configured" /></>
+        <DataUnavailable title="Real portfolio data is not configured" />
       ) : (
       <ScrollView contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 20, gap: 16 }} showsVerticalScrollIndicator={false}>
-        <ScreenTitle title="Portfolio" sub="Track your active positions across markets" />
-
         <Card style={{ overflow: "hidden" }}>
           <View style={{ paddingTop: 16, paddingHorizontal: 16 }}>
             <Txt s={12.5} c={c.mu} style={{ marginBottom: 4 }}>Portfolio value</Txt>
@@ -157,11 +156,11 @@ function ProductionPortfolio() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <AppHeader />
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} tintColor={c.pr} />}
         contentContainerStyle={{ paddingTop: 4, paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}
       >
-        <ScreenTitle title="Portfolio" sub="Server-authoritative balances and positions" />
         <Card style={{ padding: 16, gap: 12 }}>
           <View><Txt s={12.5} c={c.mu}>Portfolio value</Txt><Txt s={32} w={600} mono>{formatPzc((wallet?.balanceCents ?? 0) + marketValue)} <Txt s={13} c={c.mu}>PZC</Txt></Txt></View>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

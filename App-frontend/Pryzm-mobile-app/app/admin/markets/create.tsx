@@ -64,7 +64,7 @@ export default function AdminMarketCreate() {
   };
 
   return (
-    <PageScreen title="Create market">
+    <PageScreen>
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
         <Card style={{ padding: 16, gap: 14 }}>
           <View><Txt s={18} w={650}>New prediction market</Txt><Txt s={12.5} c={c.mu} style={{ marginTop: 3 }}>Dates use your device&apos;s local time.</Txt></View>

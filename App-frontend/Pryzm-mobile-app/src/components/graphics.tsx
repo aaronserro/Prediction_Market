@@ -4,26 +4,6 @@ import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } 
 import { RankKey } from "../data/pryzm";
 import { fontFamily } from "../theme";
 
-// assets/pryzm-icon.svg
-export function PryzmLogo({ size = 28 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 32 32">
-      <Defs>
-        <LinearGradient id="pzbg" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0%" stopColor="#7c3aed" />
-          <Stop offset="100%" stopColor="#5b21b6" />
-        </LinearGradient>
-        <LinearGradient id="pzbolt" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0%" stopColor="#fde68a" />
-          <Stop offset="100%" stopColor="#f59e0b" />
-        </LinearGradient>
-      </Defs>
-      <Rect width="32" height="32" rx="7" fill="url(#pzbg)" />
-      <Path d="M18.5 4L8 17h8l-2.5 11L26 15h-8.5L18.5 4z" fill="url(#pzbolt)" />
-    </Svg>
-  );
-}
-
 // assets/ranks/*.svg — one shield, parameterised per tier.
 const RANK_STYLE: Record<RankKey, { top: string; bottom: string; stroke: string; shine: number; ink: string; ink2: string; stars: string }> = {
   BRONZE_3: { top: "#d97232", bottom: "#8b4513", stroke: "#c8671e", shine: 0.25, ink: "#fff5e0", ink2: "#ffe4b0", stars: "★★★" },

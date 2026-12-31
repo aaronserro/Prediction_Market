@@ -2,14 +2,14 @@ import { useFocusEffect } from "expo-router";
 import { ReactElement, useCallback, useMemo, useState } from "react";
 import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ApiFailure, Avatar, Button, Chips, EmptyState, LoadingState, Txt } from "../../src/components/ui";
+import { ApiFailure, AppHeader, Avatar, Chips, EmptyState, LoadingState, Txt } from "../../src/components/ui";
 import { ago, DAY, fmt } from "../../src/data/pryzm";
 import { openMarket } from "../../src/lib/market";
 import { closeDate, tradeTime } from "../../src/lib/odds";
-import { mergeTradeFeed } from "../../src/lib/tradeFeed";
 import { formatPzc } from "../../src/services/api/mobileData";
 import { useStore } from "../../src/store/AppStore";
 
+const LIMIT = 50;
 const SORTS = ["Recently traded", "Largest"] as const;
 
 /** One trade; `total` is only compared, `totalText` is shown. */
@@ -31,11 +31,11 @@ function FixtureActivity() {
     const total = t.qty * t.price;
     return [{ id: t.id, marketId: t.mid, market: market.title, user: t.user, mine: t.user.endsWith("(you)"), buy: t.side === "BUY", shares: t.qty, outcome: market.o[t.oi][0], at: t.at, total, totalText: fmt(total) }];
   });
-  return <TradeHistory rows={rows} complete footer={rows.length ? null : <EmptyState title="No trades yet" />} />;
+  return <TradeHistory rows={rows} footer={rows.length ? null : <EmptyState title="No trades yet" />} />;
 }
 
 function ProductionActivity() {
-  const { c, session, tradesByMarket, tradePages, tradeFeedState, loadTradeFeed, loadMarketTrades } = useStore();
+  const { session, tradesByMarket, tradeFeedState, loadTradeFeed } = useStore();
   const [refreshing, setRefreshing] = useState(false);
 
   useFocusEffect(useCallback(() => { void loadTradeFeed(); }, [loadTradeFeed]));
@@ -45,12 +45,14 @@ function ProductionActivity() {
     void loadTradeFeed(true).finally(() => setRefreshing(false));
   };
 
-  const { trades, next } = useMemo(() => mergeTradeFeed(tradesByMarket, tradePages), [tradesByMarket, tradePages]);
+  // Each market's first page holds its newest 100 trades, so the newest 50 overall are always in here.
+  const trades = useMemo(() => Object.values(tradesByMarket).flat()
+    .sort((a, b) => tradeTime(b.createdAt) - tradeTime(a.createdAt) || b.id - a.id)
+    .slice(0, LIMIT), [tradesByMarket]);
   const loading = tradeFeedState === "idle" || tradeFeedState === "loading";
   // Markets arrive one by one; wait for all of them before showing the first history.
   const [settled, setSettled] = useState(false);
   if (!settled && !loading) setSettled(true);
-  const loadingMore = next.some((id) => tradePages[id]?.state === "loading");
 
   const rows = settled ? trades.map((t): Row => ({
     id: String(t.id), marketId: t.marketId, market: t.marketTitle, user: t.user, mine: t.user === session?.username, buy: t.side === "BUY",
@@ -60,7 +62,6 @@ function ProductionActivity() {
   return (
     <TradeHistory
       rows={rows}
-      complete={!next.length && tradeFeedState !== "error"}
       refreshing={refreshing}
       onRefresh={refresh}
       footer={
@@ -68,12 +69,6 @@ function ProductionActivity() {
           <>
             {tradeFeedState === "error" ? <ApiFailure message={rows.length ? "Some markets’ trades could not be loaded." : "Unable to load trades."} retry={() => { void loadTradeFeed(); }} /> : null}
             {tradeFeedState === "ready" && !rows.length ? <EmptyState title="No trades yet" /> : null}
-            {next.length ? (
-              <Button
-                label={loadingMore ? "Loading…" : "Load more"} disabled={loadingMore || loading} bg={c.sf} color={c.tx} h={46} s={14} style={{ margin: 20 }}
-                onPress={() => { void Promise.allSettled(next.map((id) => loadMarketTrades(id, (tradePages[id]?.page ?? 0) + 1))); }}
-              />
-            ) : null}
           </>
         )
       }
@@ -83,7 +78,7 @@ function ProductionActivity() {
 
 const when = (at: number) => (Date.now() - at < DAY ? `${ago(at)} ago` : closeDate(new Date(at).toISOString()));
 
-function TradeHistory({ rows, complete, footer, refreshing = false, onRefresh }: { rows: Row[]; complete: boolean; footer: ReactElement | null; refreshing?: boolean; onRefresh?: () => void }) {
+function TradeHistory({ rows, footer, refreshing = false, onRefresh }: { rows: Row[]; footer: ReactElement | null; refreshing?: boolean; onRefresh?: () => void }) {
   const { c } = useStore();
   const insets = useSafeAreaInsets();
   const [sort, setSort] = useState<(typeof SORTS)[number]>("Recently traded");
@@ -91,11 +86,9 @@ function TradeHistory({ rows, complete, footer, refreshing = false, onRefresh }:
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ paddingVertical: 12 }}>
+      <AppHeader />
+      <View style={{ paddingTop: 4, paddingBottom: 12 }}>
         <Chips items={SORTS} value={sort} onChange={setSort} style={{ paddingHorizontal: 20 }} />
-        {sort === "Largest" && !complete && rows.length ? (
-          <Txt s={12.5} c={c.mu} style={{ marginTop: 10, paddingHorizontal: 20 }}>{`Largest of the ${fmt(rows.length)} trades loaded so far`}</Txt>
-        ) : null}
       </View>
       <FlatList
         data={sorted}

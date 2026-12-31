@@ -88,7 +88,6 @@ export default function AdminOverview() {
 
   return (
     <PageScreen
-      title="Admin overview"
       right={(
         <Pressable
           accessibilityRole="button"

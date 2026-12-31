@@ -131,11 +131,11 @@ export default function AdminUserDetail() {
   };
 
   if (userId === null) {
-    return <PageScreen title="User"><ApiFailure message="The user ID in this route is invalid." /></PageScreen>;
+    return <PageScreen><ApiFailure message="The user ID in this route is invalid." /></PageScreen>;
   }
 
   return (
-    <PageScreen title={user?.username ?? "User details"}>
+    <PageScreen>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(true); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 16 }}

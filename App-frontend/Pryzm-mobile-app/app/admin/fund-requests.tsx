@@ -97,7 +97,7 @@ export default function AdminFundRequests() {
   };
 
   return (
-    <PageScreen title="Fund requests">
+    <PageScreen>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void load(status, 0, true); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 14 }}

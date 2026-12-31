@@ -4,8 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { openMarket } from "../lib/market";
 import { useStore } from "../store/AppStore";
 import { fontFamily } from "../theme";
-import { PryzmLogo } from "./graphics";
-import { Icon, SquareIconButton, Txt } from "./ui";
+import { AppHeader, Icon, SquareIconButton, Txt } from "./ui";
 
 export const ALL_MARKETS = "All";
 
@@ -39,31 +38,27 @@ export function ExploreMarkets({ categories, category, onCategory, query, onQuer
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 20, paddingVertical: 13 }}>
+      <AppHeader />
+      <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: 10, paddingRight: 20, paddingBottom: 10 }}>
         {searching ? (
-          <View style={{ flex: 1, height: 36, borderRadius: 10, backgroundColor: c.sf, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 }}>
+          <View style={{ flex: 1, height: 36, marginLeft: 20, borderRadius: 10, backgroundColor: c.sf, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12 }}>
             <Icon name="search-outline" size={17} color={c.tx2} />
             <TextInput autoFocus value={query} onChangeText={onQuery} placeholder="Search markets or outcomes" placeholderTextColor={c.mu} autoCorrect={false} style={{ flex: 1, minWidth: 0, height: 36, color: c.tx, fontSize: 15, fontFamily: fontFamily(400) }} />
           </View>
         ) : (
-          <>
-            <PryzmLogo size={36} />
-            <Txt s={20} w={700} style={{ flex: 1 }}>Pryzm</Txt>
-          </>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 7, paddingLeft: 20, alignItems: "center" }}>
+            {categories.map((item) => {
+              const on = item === category;
+              return (
+                <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: on }} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onCategory(item)} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? c.tx : c.sf }}>
+                  <Txt s={12.5} w={600} c={on ? c.bg : c.tx2}>{item}</Txt>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         )}
         <SquareIconButton name={searching ? "close" : "search-outline"} label={searching ? "Close search" : "Search markets"} onPress={toggleSearch} />
       </View>
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 7, paddingHorizontal: 20, paddingTop: 3, paddingBottom: 12 }}>
-        {categories.map((item) => {
-          const on = item === category;
-          return (
-            <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: on }} hitSlop={{ top: 6, bottom: 6 }} onPress={() => onCategory(item)} style={{ paddingHorizontal: 13, paddingVertical: 8, borderRadius: 999, backgroundColor: on ? c.tx : c.sf }}>
-              <Txt s={12.5} w={600} c={on ? c.bg : c.tx2}>{item}</Txt>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
 
       <FlatList
         data={rows}

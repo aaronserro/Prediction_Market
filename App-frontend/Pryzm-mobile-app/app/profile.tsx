@@ -22,11 +22,11 @@ export default function Profile() {
 
   if (!fixtureDataEnabled) {
     if (sessionState === "loading") {
-      return <PageScreen title="Profile"><LoadingState label="Loading account…" /></PageScreen>;
+      return <PageScreen><LoadingState label="Loading account…" /></PageScreen>;
     }
     if (!session) {
       return (
-        <PageScreen title="Profile">
+        <PageScreen>
           <ApiFailure
             message={loadError ?? "No authenticated account is available."}
             retry={() => { restoreSession().catch(() => {}); }}
@@ -35,7 +35,7 @@ export default function Profile() {
       );
     }
     return (
-      <PageScreen title="Profile" right={<HeaderIconButton name="settings-outline" onPress={() => router.push("/settings")} />}>
+      <PageScreen right={<HeaderIconButton name="settings-outline" onPress={() => router.push("/settings")} />}>
         <ScrollView contentContainerStyle={{ paddingTop: 24, paddingHorizontal: 16, paddingBottom: 28, gap: 14 }}>
           <View style={{ alignItems: "center", gap: 7 }}>
             <Avatar name={session.username ?? "Account"} size={76} s={30} bg={c.prs} color={c.prt} />
@@ -130,7 +130,7 @@ export default function Profile() {
   }
 
   if (!user) {
-    return <PageScreen title="Profile"><DataUnavailable title="Fixture profile is unavailable" /></PageScreen>;
+    return <PageScreen><DataUnavailable title="Fixture profile is unavailable" /></PageScreen>;
   }
 
   const rank = myRank(user), ri = rank.rp.i;
@@ -138,7 +138,7 @@ export default function Profile() {
   const stats: [string, string, string?][] = [[String(user.resolved), "Resolved"], ["61%", "Win rate"], ["+6,200", "Best trade", c.yes]];
 
   return (
-    <PageScreen title="Profile" right={<HeaderIconButton name="settings-outline" onPress={() => router.push("/settings")} />}>
+    <PageScreen right={<HeaderIconButton name="settings-outline" onPress={() => router.push("/settings")} />}>
       <ScrollView contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 16, paddingBottom: 28, gap: 14 }}>
         <View style={{ alignItems: "center", gap: 6 }}>
           <Avatar name={user.name} size={76} s={30} bg={c.prs} color={c.prt} />

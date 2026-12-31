@@ -19,7 +19,7 @@ export default function News() {
   const hatch = { backgroundColor: c.sf2, borderWidth: 1, borderColor: c.bd } as const;
 
   return (
-    <PageScreen title="Market News">
+    <PageScreen>
       {realDataUnavailable || !lead ? (
         <DataUnavailable title="Real news data is not configured" />
       ) : (
@@ -90,7 +90,7 @@ function ProductionNews() {
   };
 
   return (
-    <PageScreen title="Market News">
+    <PageScreen>
       <View style={{ paddingVertical: 12 }}><Chips items={API_NEWS_CATEGORIES.map((item) => item.label)} value={label} onChange={setLabel} /></View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 14 }}>
         {state === "loading" && !articles.length ? <LoadingState label={`Loading ${label.toLowerCase()} news…`} /> : null}

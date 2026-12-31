@@ -140,12 +140,12 @@ export default function AdminMarketDetail() {
     }
   };
 
-  if (!marketId) return <PageScreen title="Market"><ApiFailure message="The market ID in this route is invalid." /></PageScreen>;
+  if (!marketId) return <PageScreen><ApiFailure message="The market ID in this route is invalid." /></PageScreen>;
   const resolved = market?.status === "RESOLVED";
   const winner = market?.outcomes.find((outcome) => outcome.id === market.winningOutcomeId);
 
   return (
-    <PageScreen title="Manage market">
+    <PageScreen>
       <ScrollView
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { if (dirty) setError("Save or discard your edits before refreshing."); else void load(true); }} tintColor={c.pr} />}
         contentContainerStyle={{ padding: 16, paddingBottom: 32, gap: 15 }}

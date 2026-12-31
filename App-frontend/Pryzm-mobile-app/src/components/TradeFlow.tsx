@@ -2,8 +2,8 @@ import { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "../store/AppStore";
-import { OrderFilledMark, PryzmLogo } from "./graphics";
-import { Button, Card, Icon, SquareIconButton, TopBar, Txt } from "./ui";
+import { OrderFilledMark } from "./graphics";
+import { AppHeader, BackRow, Button, Card, Icon, SquareIconButton, Txt } from "./ui";
 
 export type OrderView = {
   category: string;
@@ -47,6 +47,7 @@ function Frame({ top, bottom, children }: { top: ReactNode; bottom: ReactNode; c
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: insets.top }}>
+      <AppHeader />
       {top}
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 17 }}>{children}</ScrollView>
       <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 12), gap: 8, backgroundColor: c.sf }}>{bottom}</View>
@@ -61,7 +62,7 @@ export function TradeReview({ order, available, error, submitting, canPlace, onB
   const { c } = useStore();
   return (
     <Frame
-      top={<TopBar title="Trade review" onBack={onBack} backDisabled={submitting} right={<Txt s={10} w={500} mono c={c.tx2}>02 / 03</Txt>} />}
+      top={<BackRow onBack={onBack} disabled={submitting} />}
       bottom={
         <>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
@@ -126,9 +127,7 @@ export function TradePlaced({ order, owned, balanceAfter, orderId, onClose, onMa
   return (
     <Frame
       top={
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 20, paddingVertical: 13 }}>
-          <PryzmLogo size={36} />
-          <Txt s={20} w={700} style={{ flex: 1 }}>Pryzm</Txt>
+        <View style={{ alignItems: "flex-end", paddingHorizontal: 20 }}>
           <SquareIconButton name="close" label="Close" onPress={onClose} />
         </View>
       }

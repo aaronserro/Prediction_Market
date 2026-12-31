@@ -59,7 +59,6 @@ export default function AdminMarkets() {
 
   return (
     <PageScreen
-      title="Markets"
       right={<Button label="Create" onPress={() => router.push("/admin/markets/create")} bg={c.pr} color="#fff" h={34} s={13} radius={9} style={{ paddingHorizontal: 12 }} />}
     >
       <ScrollView

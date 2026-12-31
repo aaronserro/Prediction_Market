@@ -10,16 +10,15 @@ const TABS: Record<string, [string, string]> = {
   search: ["Markets", "search"],
   portfolio: ["Portfolio", "pie-chart"],
   activity: ["Activity", "pulse"],
-  more: ["More", "menu"],
 };
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
 function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
-  const { c } = useStore();
+  const { c, theme } = useStore();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ flexDirection: "row", paddingTop: 7, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: c.bg, borderTopWidth: 1, borderTopColor: c.bd }}>
+    <View style={{ flexDirection: "row", paddingTop: 7, paddingHorizontal: 6, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: theme === "dark" ? c.sf2 : c.sf, borderTopWidth: 1, borderTopColor: c.bd }}>
       {state.routes.map((route, i) => {
         const on = state.index === i;
         const [label, icon] = TABS[route.name] ?? [route.name, "ellipse"];
@@ -49,7 +48,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" />
       <Tabs.Screen name="portfolio" />
       <Tabs.Screen name="activity" />
-      <Tabs.Screen name="more" />
     </Tabs>
   );
 }

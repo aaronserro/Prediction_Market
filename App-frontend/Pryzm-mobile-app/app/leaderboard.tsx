@@ -40,21 +40,21 @@ function LiveLeaderboard() {
   }, [loadLeaderboard, loadMyRank, session?.userId]);
 
   if (sessionState === "idle" || sessionState === "loading") {
-    return <PageScreen title="Leaderboard"><LoadingState label="Loading leaderboard…" /></PageScreen>;
+    return <PageScreen><LoadingState label="Loading leaderboard…" /></PageScreen>;
   }
   if (!session) {
     return (
-      <PageScreen title="Leaderboard">
+      <PageScreen>
         <ApiFailure message={loadError ?? "Sign in to view the leaderboard."} retry={() => { restoreSession().catch(() => {}); }} />
       </PageScreen>
     );
   }
   if ((leaderboardPage.state === "idle" || leaderboardPage.state === "loading") && leaderboardEntries.length === 0) {
-    return <PageScreen title="Leaderboard"><LoadingState label="Loading leaderboard…" /></PageScreen>;
+    return <PageScreen><LoadingState label="Loading leaderboard…" /></PageScreen>;
   }
   if (leaderboardPage.state === "error" && leaderboardEntries.length === 0) {
     return (
-      <PageScreen title="Leaderboard">
+      <PageScreen>
         <ApiFailure message={leaderboardPage.error ?? "The leaderboard could not be loaded."} retry={() => { loadLeaderboard(0).catch(() => {}); }} />
       </PageScreen>
     );
@@ -74,7 +74,7 @@ function LiveLeaderboard() {
   );
 
   return (
-    <PageScreen title="Leaderboard" footer={footer}>
+    <PageScreen footer={footer}>
       <ScrollView contentContainerStyle={{ paddingTop: 14, paddingHorizontal: 16, paddingBottom: 20, gap: 14 }}>
         {leaderboardEntries.length === 0 ? (
           <EmptyState title="No rankings yet" message="The leaderboard will populate after markets resolve." />
@@ -110,7 +110,7 @@ function FixtureLeaderboard() {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>("Week");
 
   if (!user) {
-    return <PageScreen title="Leaderboard"><EmptyState title="Fixture leaderboard is unavailable" /></PageScreen>;
+    return <PageScreen><EmptyState title="Fixture leaderboard is unavailable" /></PageScreen>;
   }
 
   const r = rng(hash(type + period));
@@ -145,7 +145,7 @@ function FixtureLeaderboard() {
   );
 
   return (
-    <PageScreen title="Leaderboard" footer={footer}>
+    <PageScreen footer={footer}>
       <View style={{ paddingTop: 12, paddingHorizontal: 16, gap: 10 }}>
         <Segmented items={TYPES} value={type} onChange={setType} />
         <Chips items={PERIODS} value={period} onChange={setPeriod} h={30} s={12.5} scroll={false} />

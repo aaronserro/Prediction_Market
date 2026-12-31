@@ -41,7 +41,7 @@ export default function Trade() {
 }
 
 function Unavailable() {
-  return <PageScreen title="Trade review"><EmptyState title="This trade is unavailable" message="Go back and choose a market again." /></PageScreen>;
+  return <PageScreen><EmptyState title="This trade is unavailable" message="Go back and choose a market again." /></PageScreen>;
 }
 
 function LoadMarket({ id }: { id: string }) {
@@ -49,7 +49,7 @@ function LoadMarket({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => loadMarket(id).then(() => setError(null), (reason: unknown) => setError(apiErrorMessage(reason))), [id, loadMarket]);
   useEffect(() => { void load(); }, [load]);
-  return <PageScreen title="Trade review">{error ? <ApiFailure message={error} retry={() => { void load(); }} /> : <LoadingState label="Loading market…" />}</PageScreen>;
+  return <PageScreen>{error ? <ApiFailure message={error} retry={() => { void load(); }} /> : <LoadingState label="Loading market…" />}</PageScreen>;
 }
 
 function ProductionTrade({ market, outcome, shares }: { market: MarketResponse; outcome: OutcomeResponse; shares: number }) {

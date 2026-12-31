@@ -5,7 +5,7 @@ import { useStore } from "../src/store/AppStore";
 export default function Tournaments() {
   const { c, tourNotify, setTourNotify } = useStore();
   return (
-    <PageScreen title="Tournaments">
+    <PageScreen>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32, paddingBottom: 80 }}>
         <View style={{ width: 76, height: 76, borderRadius: 22, backgroundColor: c.ams, alignItems: "center", justifyContent: "center" }}>
           <Icon name="trophy-outline" size={38} color={c.amt} />
