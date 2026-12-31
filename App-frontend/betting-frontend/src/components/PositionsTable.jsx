@@ -1,5 +1,4 @@
 import { Link } from "react-router-dom";
-import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 import { OutcomePill } from "./ui.jsx";
 import { catLabel, fmt, fmtPzc, fmtShortDate, signedPzc, signedPct } from "../lib/format.js";
 import { positionStats } from "../lib/positions.js";
@@ -35,13 +34,13 @@ export default function PositionsTable({ positions, marketsById }) {
                 )}
               </span>
               <span className="min-w-0"><OutcomePill label={p.outcomeName} /></span>
-              <span className="text-right font-mono"><AnimatedNumber>{fmt(s.qty)}</AnimatedNumber></span>
-              <span className="text-right font-mono text-mu"><AnimatedNumber>{fmtPzc(s.avg)}</AnimatedNumber></span>
-              <span className="text-right font-mono"><AnimatedNumber quick>{fmtPzc(s.now)}</AnimatedNumber></span>
-              <span className="text-right font-mono"><AnimatedNumber>{fmtPzc(s.value)}</AnimatedNumber></span>
+              <span className="text-right font-mono">{fmt(s.qty)}</span>
+              <span className="text-right font-mono text-mu">{fmtPzc(s.avg)}</span>
+              <span className="text-right font-mono">{fmtPzc(s.now)}</span>
+              <span className="text-right font-mono">{fmtPzc(s.value)}</span>
               <span className={`text-right font-mono font-semibold ${plColor}`}>
-                <AnimatedNumber>{signedPzc(s.pl)}</AnimatedNumber>
-                <span className="block font-normal text-xs"><AnimatedNumber>{signedPct(s.plPct)}</AnimatedNumber></span>
+                {signedPzc(s.pl)}
+                <span className="block font-normal text-xs">{signedPct(s.plPct)}</span>
               </span>
             </Link>
           );

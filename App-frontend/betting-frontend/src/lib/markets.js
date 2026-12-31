@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 export const API_BASE =
   import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "https://api.pryzm.ca" : "http://localhost:8080");
 
-export const CATEGORIES = ["SPORTS", "POLITICS", "FINANCE", "ENTERTAINMENT", "TECHNOLOGY", "OTHER"];
+/** The categories offered as filters on the Markets page. */
+export const CATEGORIES = ["SPORTS", "FINANCE", "ENTERTAINMENT", "TECHNOLOGY"];
 
 /** Builds an Error from a failed response. The API returns
  *  { status, error, message, code }; older endpoints may return plain text. */
@@ -32,9 +33,15 @@ export function pageItems(data) {
   return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
 }
 
-export async function fetchMarkets(category) {
-  const data = await getJSON(category && category !== "ALL" ? `/api/v1/markets/category/${category}` : "/api/v1/markets");
-  return pageItems(data);
+/** Every market, in any status. The API sends them in pages, open and finished ones mixed. */
+export async function fetchMarkets() {
+  const byId = new Map(); // a market can repeat if the list shifts between pages
+  for (let page = 0, more = true; more; page += 1) {
+    const data = await getJSON(`/api/v1/markets?page=${page}&size=100`);
+    pageItems(data).forEach((m) => byId.set(m.id, m));
+    more = Boolean(data?.hasNext);
+  }
+  return [...byId.values()];
 }
 
 export const isOpenListing = (m) => m.status === "ACTIVE" || m.status === "UPCOMING";
@@ -128,6 +135,21 @@ export const outcomeLabel = label;
 export function volumeOf(trades) {
   if (!Array.isArray(trades) || trades.total > trades.length) return null;
   return trades.reduce((s, t) => s + (Number(t.totalAmount) || 0), 0);
+}
+
+/** What selling `quantity` shares pays, in cents, or null when it can't be worked out.
+ *  Same LMSR formula and rounding as PricingServiceImpl.quoteSellPayout; keep them in step. */
+export function sellPayout(market, outcomeId, quantity) {
+  const b = Number(market?.liquidityB);
+  const shares = (market?.outcomes || []).map((o) => ({ id: o.id, q: Number(o.totalOutstanding) || 0 }));
+  const held = shares.find((o) => o.id === outcomeId);
+  if (!(b >= 1) || !held || !Number.isInteger(quantity) || quantity < 1 || quantity > held.q) return null;
+  const cost = (sold) => {
+    const xs = shares.map((o) => (o.q - (o.id === outcomeId ? sold : 0)) / b);
+    const max = Math.max(...xs);
+    return b * (Math.log(xs.reduce((sum, x) => sum + Math.exp(x - max), 0)) + max);
+  };
+  return Math.max(0, Math.round((cost(0) - cost(quantity)) * 100));
 }
 
 /** Card-ready summary for a market given its price map and trades. */

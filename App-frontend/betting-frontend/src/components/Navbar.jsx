@@ -6,7 +6,6 @@ import { useWallet } from "../lib/wallet.jsx";
 import { fmtPzc } from "../lib/format.js";
 import { AUTH_PAGES, useSideNav } from "../lib/useSideNav.js";
 import { Coin } from "./ui.jsx";
-import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import Wordmark from "./Wordmark.jsx";
 import { useTheme } from "../lib/theme.jsx";
@@ -279,7 +278,7 @@ export default function Navbar() {
                 className="hidden sm:flex items-center gap-2 h-9 px-3 rounded-none border border-bd text-tx hover:bg-sf2"
               >
                 <Coin />
-                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]"><AnimatedNumber>{fmtPzc(balance)}</AnimatedNumber></span>
+                <span className="font-mono text-[14px] font-semibold tracking-[-0.02em]">{fmtPzc(balance)}</span>
               </Link>}
               <Link
                 to="/wallet"
@@ -326,7 +325,7 @@ export default function Navbar() {
             ))}
             <Link to="/wallet" className="sm:hidden flex items-center justify-between px-3 py-2.5 rounded-lg text-[14px] text-tx2 hover:bg-sf2">
               <span>Wallet</span>
-              {balance !== null && <span className="flex items-center gap-2 font-mono text-tx"><Coin /><AnimatedNumber>{fmtPzc(balance)}</AnimatedNumber></span>}
+              {balance !== null && <span className="flex items-center gap-2 font-mono text-tx"><Coin />{fmtPzc(balance)}</span>}
             </Link>
           </div>
         </div>

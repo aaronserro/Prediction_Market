@@ -1,4 +1,3 @@
-import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useState, useEffect, useCallback } from "react";
 import AdminNavbar from "./AdminNavbar.jsx";
 import { Field, Modal, Notice, Page, PageHeader, Spinner, StatusPill, btnDanger, btnPrimary, btnSecondary, btnSmall, card, inputCls, tdCls, thCls } from "../../components/ui.jsx";
@@ -235,7 +234,7 @@ export default function AdminCreateUser() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-[22px] py-[18px]">
             <div>
               <h2 className="m-0 text-[17px] font-[750] tracking-[-0.02em]">
-                All users {totalUsers !== null && <span className="font-mono text-[13px] font-medium text-mu ml-1.5"><AnimatedNumber>{totalUsers}</AnimatedNumber></span>}
+                All users {totalUsers !== null && <span className="font-mono text-[13px] font-medium text-mu ml-1.5">{totalUsers}</span>}
               </h2>
             </div>
             <div className="flex items-center gap-2">

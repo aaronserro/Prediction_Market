@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import { MotionConfig, motion } from "framer-motion";
 import { AnimatedBackground } from "../components/motionComponents/AnimatedBackground.jsx";
-import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { LeaderboardPodium } from "../components/LeaderboardCard.jsx";
 import { MarketCard, OutcomePill, Spinner } from "../components/ui.jsx";
@@ -94,10 +93,10 @@ function Position({ position }) {
       </div>
       <div className="order-last col-span-2 sm:order-none sm:col-span-1"><PriceTrack avg={s.avg} now={s.now} up={up} /></div>
       <div className="text-right">
-        <div className="font-mono text-[20px] font-semibold tracking-[-0.03em] leading-tight"><AnimatedNumber>{fmtPzc(s.value)}</AnimatedNumber></div>
+        <div className="font-mono text-[20px] font-semibold tracking-[-0.03em] leading-tight">{fmtPzc(s.value)}</div>
         <div className={`mt-0.5 flex justify-end gap-2 font-mono text-[12.5px] font-medium ${up ? "text-yes" : "text-no"}`}>
-          <AnimatedNumber>{signedPzc(s.pl)}</AnimatedNumber>
-          <AnimatedNumber>{signedPct(s.plPct)}</AnimatedNumber>
+          <span>{signedPzc(s.pl)}</span>
+          <span>{signedPct(s.plPct)}</span>
         </div>
       </div>
     </Link>

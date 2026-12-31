@@ -1,6 +1,5 @@
 // src/dashboard/admin/AdminDashboard.jsx
 
-import { AnimatedNumber } from "../../components/motionComponents/AnimatedNumber.jsx";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AdminNavbar from "./AdminNavbar";
@@ -19,7 +18,7 @@ function StatCard({ label, value, hint }) {
   return (
     <div className={`${card} px-[22px] py-5`}>
       <div className="text-[13px] text-mu mb-1.5">{label}</div>
-      <div className="font-mono text-[26px] font-semibold tracking-[-0.04em] leading-tight"><AnimatedNumber>{value}</AnimatedNumber></div>
+      <div className="font-mono text-[26px] font-semibold tracking-[-0.04em] leading-tight">{value}</div>
       {hint && <div className="mt-1 text-[12.5px] text-mu">{hint}</div>}
     </div>
   );
@@ -85,7 +84,7 @@ function PendingRequests({ requests }) {
             <div className="font-[550] truncate">{fundRequest.username || `User ${fundRequest.userId}`}</div>
             <div className="mt-0.5 text-[12px] text-mu truncate">{[fundRequest.reason, fmtDateTime(fundRequest.createdAt)].filter(Boolean).join(" · ")}</div>
           </div>
-          <span className="font-mono font-semibold whitespace-nowrap"><AnimatedNumber>{fmtPzc(fundRequest.amountCents)}</AnimatedNumber> PZC</span>
+          <span className="font-mono font-semibold whitespace-nowrap">{fmtPzc(fundRequest.amountCents)} PZC</span>
         </div>
       ))}
     </section>

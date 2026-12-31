@@ -11,7 +11,6 @@ import { useState } from "react";
 import { ChevronLeft, ChevronRight, Crown, Ellipsis } from "lucide-react";
 import { cn } from "../lib/utils.js";
 import { fmt } from "../lib/format.js";
-import { AnimatedNumber } from "./motionComponents/AnimatedNumber.jsx";
 
 const PAGE_SIZES = [10, 25, 50];
 const RANK_TEXT = { 1: "text-rank1", 2: "text-rank2", 3: "text-rank3" };
@@ -49,7 +48,7 @@ export function LeaderboardPodium({ rankings, size = "default", className }) {
               </span>
             </div>
             <span title={r.userName} className={cn("max-w-full truncate text-center font-medium", lg ? "text-base" : "text-sm")}>{r.userName}</span>
-            <span className="font-mono text-sm text-mu"><AnimatedNumber>{fmt(r.value)}</AnimatedNumber></span>
+            <span className="font-mono text-sm text-mu">{fmt(r.value)}</span>
             <div className={cn("mt-2 w-full pt-1.5 text-center font-mono font-bold text-tx", block, height[size])}>{r.rank}</div>
           </li>
         );
@@ -70,7 +69,7 @@ function Row({ ranking: r, isYou }) {
         <div className="truncate text-[15px] font-medium">{r.userName}{isYou && " (you)"}</div>
         {r.byline && <div className="truncate text-[13px] text-mu sm:text-sm">{r.byline}</div>}
       </div>
-      <div className="font-mono font-semibold leading-none"><AnimatedNumber>{fmt(r.value)}</AnimatedNumber></div>
+      <div className="font-mono font-semibold leading-none">{fmt(r.value)}</div>
     </li>
   );
 }

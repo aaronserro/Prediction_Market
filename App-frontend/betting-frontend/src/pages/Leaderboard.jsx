@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { ErrorNote, Page, PageHeader, Spinner, card } from "../components/ui.jsx";
 import { LeaderboardCard } from "../components/LeaderboardCard.jsx";
-import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { fmt } from "../lib/format.js";
 import { getJSON, pageItems } from "../lib/markets.js";
@@ -57,7 +56,7 @@ export default function Leaderboard() {
         subtitle="Overall all-time rankings from signed log-score points earned in resolved markets."
       >
         {entries.length > 0 && <div className="text-right">
-          <div className="font-mono text-[22px] font-semibold"><AnimatedNumber>{fmt(totalElements)}</AnimatedNumber></div>
+          <div className="font-mono text-[22px] font-semibold">{fmt(totalElements)}</div>
           <div className="text-[12.5px] text-mu">ranked predictors</div>
         </div>}
       </PageHeader>

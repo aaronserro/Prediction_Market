@@ -10,7 +10,6 @@ const CATEGORY_OPTIONS = [
   "FINANCE",
   "ENTERTAINMENT",
   "TECHNOLOGY",
-  "OTHER",
 ];
 
 export default function MarketCreation({ onMarketCreated }) {

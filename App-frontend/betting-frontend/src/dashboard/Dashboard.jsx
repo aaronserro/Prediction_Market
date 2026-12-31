@@ -76,7 +76,7 @@ function RankProgress({ points }) {
         </MotionConfig>
       </div>
       <div className="mt-2 text-[13px] text-mu">
-        {next ? <><AnimatedNumber quick>{label}</AnimatedNumber> to {next}</> : label}
+        {next ? <>{label} to {next}</> : label}
       </div>
     </div>
   );

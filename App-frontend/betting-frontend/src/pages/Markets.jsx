@@ -4,7 +4,6 @@ import { Chips, ErrorNote, MarketCard, MarketGrid, Page, PageHeader, Segmented, 
 import { CATEGORIES, fetchMarkets, isOpenListing, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import SignupGate from "../components/SignupGate.jsx";
-import { AnimatedNumber } from "../components/motionComponents/AnimatedNumber.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import { catLabel } from "../lib/format.js";
 
@@ -28,26 +27,26 @@ export default function Markets() {
     let alive = true;
     setLoading(true);
     setError("");
-    fetchMarkets(category)
+    fetchMarkets()
       .then((data) => alive && setMarkets(data))
       .catch((e) => { if (alive) { setError(e.message); setMarkets([]); } })
       .finally(() => alive && setLoading(false));
     return () => { alive = false; };
-  }, [category]);
+  }, []);
 
   const open = useMemo(() => markets.filter(isOpenListing), [markets]);
   const { prices, trades } = useMarketData(open, { trades: !!user });
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = open.filter((m) => !q || m.title.toLowerCase().includes(q));
+    const list = open.filter((m) => (category === "ALL" || m.category === category) && (!q || m.title.toLowerCase().includes(q)));
     const key = {
       Trending: (m) => -(trades[m.id]?.total || 0),
       Volume: (m) => -(volumeOf(trades[m.id]) || 0),
       "Closing soon": (m) => new Date(m.endDate).getTime() || Infinity,
     }[user ? sort : "Closing soon"];
     return [...list].sort((a, b) => key(a) - key(b));
-  }, [open, search, sort, trades, user]);
+  }, [open, category, search, sort, trades, user]);
 
   const clear = () => { setCategory("ALL"); setSearch(""); };
 
@@ -95,8 +94,8 @@ export default function Markets() {
             {filtered.map((m) => <MarketCard key={m.id} market={m} summary={summarize(m, prices[m.id], trades[m.id])} onTrade={user ? undefined : (market, outcome, side) => setGate({ market, outcome, side })} />)}
           </MarketGrid>
           <p className="mt-7 text-center text-[13px] text-mu">
-            <AnimatedNumber>{filtered.length}</AnimatedNumber> market{filtered.length !== 1 ? "s" : ""}
-            {open.length !== filtered.length && <AnimatedNumber>{` (filtered from ${open.length} open)`}</AnimatedNumber>}
+            {filtered.length} market{filtered.length !== 1 ? "s" : ""}
+            {open.length !== filtered.length && ` (filtered from ${open.length} open)`}
           </p>
         </>
       )}
