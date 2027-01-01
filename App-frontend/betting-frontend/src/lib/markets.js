@@ -98,6 +98,23 @@ export function loadTrades(marketId, { force = false } = {}) {
   }, force);
 }
 
+const MAX_TRADE_PAGES = 10;
+
+/** Every trade of a market (up to 1,000), always fresh. Same shape as loadTrades. */
+export async function loadAllTrades(marketId) {
+  const first = await loadTrades(marketId, { force: true });
+  if (!first) return null;
+  const byId = new Map(first.map((t) => [t.id, t]));
+  try {
+    for (let page = 1; byId.size < first.total && page < MAX_TRADE_PAGES; page++) {
+      const next = pageItems(await getJSON(`/api/v1/trades/${marketId}?size=100&page=${page}`));
+      if (!next.length) break;
+      next.forEach((t) => byId.set(t.id, t));
+    }
+  } catch { /* keep the newer trades that did load */ }
+  return Object.assign([...byId.values()], { total: first.total });
+}
+
 /** Loads prices (and optionally trades, which need a signed-in user) for a list of markets. */
 export function useMarketData(markets, { trades = false } = {}) {
   const [prices, setPrices] = useState({});

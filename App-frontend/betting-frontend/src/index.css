@@ -180,3 +180,6 @@ button, input, select, textarea { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .pz-stars { animation: none; }
 }
+
+/* Plotly backs its hover line with a wider white one, which glows on dark panels. */
+.price-plot .hoverlayer .spikeline:first-of-type { display: none; }

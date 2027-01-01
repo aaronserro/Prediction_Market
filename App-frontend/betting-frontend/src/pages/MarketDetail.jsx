@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ErrorNote, LiveDot, Page as SitePage, Segmented, Spinner, Tabs, card } from "../components/ui.jsx";
 import { newIdempotencyKey, request } from "../lib/api.js";
-import { fetchMarkets, getJSON, isBinary, loadPrices, loadTrades, outcomeLabel, pageItems, sellPayout, summarize, useMarketData, volumeOf } from "../lib/markets.js";
+import { fetchMarkets, getJSON, isBinary, loadAllTrades, loadPrices, outcomeLabel, pageItems, sellPayout, summarize, useMarketData, volumeOf } from "../lib/markets.js";
 import SignupGate from "../components/SignupGate.jsx";
 import { Pop } from "../components/motionComponents/Pop.jsx";
 import MarketChart from "../components/MarketChart.jsx";
-import { RANGES as SPANS, buildHistory, changeSince, toPath, xTicks } from "../lib/history.js";
+import PricePlot from "../components/PricePlot.jsx";
+import { RANGES as SPANS, buildHistory } from "../lib/history.js";
+import { priceChange, priceLines } from "../lib/priceLines.js";
 import { catLabel, fmt, fmtDate, fmtDateTime, fmtPzc, fmtShares, fmtShortDate, signedPzc, timeAgo } from "../lib/format.js";
 import { useWallet } from "../lib/wallet.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -15,7 +17,6 @@ const COLORS = ["var(--pr)", "var(--am)", "oklch(0.62 0.12 195)", "var(--mu)", "
 const RANGES = ["1D", "1W", "1M", "ALL"];
 const QTYS = [10, 50, 100];
 const MAX_TRADE_QUANTITY = 10_000;
-const CHART_H = 260;
 const NONE = [];
 
 /* Upgraded buttons for the embedded view. */
@@ -53,15 +54,17 @@ async function postTrade(side, body, idempotencyKey) {
   }
 }
 
-/** The price now, and a chart of past trades once there are some. */
-function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) {
+/** The price now, and a chart of past prices once there has been a trade. */
+function PriceChart({ outcomes, data, view, range, setRange, binary, weekChange }) {
   const lead = outcomes.find((o) => o.isYes) || outcomes[0];
-  const lines = binary
-    ? [{ id: lead?.id, color: "var(--pr)" }]
-    : [...outcomes].sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).slice(0, 4).map((o) => ({ id: o.id, color: o.color }));
+  const lines = useMemo(
+    () => (binary
+      ? [{ id: lead.id, label: "Yes", color: "var(--pr)" }]
+      : [...outcomes].sort((a, b) => (b.p ?? 0) - (a.p ?? 0)).slice(0, 4).map((o) => ({ id: o.id, label: o.label, color: o.color }))),
+    [binary, lead, outcomes]
+  );
   const legend = [...outcomes].filter((o) => o.p !== null).sort((a, b) => b.p - a.p).slice(0, 4);
-  const traded = lines.some((ln) => history.series[ln.id]?.some((v) => v !== null));
-  if (!traded && (binary ? lead.p === null : !legend.length)) return null;
+  if (!data && (binary ? lead.p === null : !legend.length)) return null;
 
   return (
     <div className={`${card} px-[22px] py-5`}>
@@ -86,33 +89,10 @@ function PriceChart({ outcomes, history, range, setRange, binary, weekChange }) 
             ))}
           </div>
         )}
-        {traded && <Segmented options={RANGES} value={range} onChange={setRange} mono />}
+        {data && <Segmented options={RANGES} value={range} onChange={setRange} mono />}
       </div>
 
-      {traded && <>
-      <div className="relative mt-[18px] pr-10" style={{ height: CHART_H }}>
-        <div className="absolute inset-0 flex flex-col justify-between font-mono text-[11px] text-mu">
-          {["100%", "75%", "50%", "25%", "0%"].map((l) => (
-            <div key={l} className="flex items-center gap-2">
-              <div className="flex-1 border-t border-dashed border-bd" />
-              <span className="w-8">{l}</span>
-            </div>
-          ))}
-        </div>
-        <svg viewBox={`0 0 600 ${CHART_H}`} preserveAspectRatio="none" className="absolute top-0 left-0 h-full overflow-visible" style={{ width: "calc(100% - 40px)" }}>
-          {lines.map((ln) => (
-            <path
-              key={ln.id}
-              d={toPath(history.series[ln.id] || [], CHART_H)}
-              style={{ fill: "none", stroke: ln.color, strokeWidth: 2.25, vectorEffect: "non-scaling-stroke", strokeLinejoin: "round" }}
-            />
-          ))}
-        </svg>
-      </div>
-      <div className="flex justify-between mt-2 pr-10 font-mono text-[11px] text-mu">
-        {xTicks(history.start, history.end, range).map((t, i) => <span key={i}>{t}</span>)}
-      </div>
-      </>}
+      {data && <div className="mt-[18px]"><PricePlot lines={lines} data={data} view={view} /></div>}
     </div>
   );
 }
@@ -297,6 +277,8 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
   const [market, setMarket] = useState(null);
   const [prices, setPrices] = useState({});
   const [trades, setTrades] = useState(null);
+  // The market as it was when the trades were loaded: the chart needs the two to match.
+  const [tradedMarket, setTradedMarket] = useState(null);
   const [positions, setPositions] = useState([]);
   const [allMarkets, setAllMarkets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -332,14 +314,15 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
     setLoading(true);
     setError("");
     if (!embedded) setSel(0);
-    getJSON(`/api/v1/markets/${marketId}`)
+    getJSON(`/api/v1/markets/${marketId}`, { cache: "no-store" })
       .then(async (m) => {
         // Trades and positions are only available when signed in.
-        const [p, t] = await Promise.all([loadPrices(m, { force: true }), user ? loadTrades(m.id, { force: true }) : null]);
+        const [p, t] = await Promise.all([loadPrices(m, { force: true }), user ? loadAllTrades(m.id) : null]);
         if (!alive) return;
         setMarket(m);
         setPrices(p);
         setTrades(t);
+        setTradedMarket(m);
         fetchMarkets().then((d) => alive && setAllMarkets(d)).catch(() => {});
         if (user) loadPositions();
       })
@@ -379,11 +362,12 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
     });
   }, [market, prices, trades, binary]);
 
-  const history = useMemo(() => (market ? buildHistory(market, trades, prices, range) : null), [market, trades, prices, range]);
+  const history = useMemo(() => (embedded && market ? buildHistory(market, trades, prices, range) : null), [embedded, market, trades, prices, range]);
+  const chart = useMemo(() => priceLines(tradedMarket, trades, range), [tradedMarket, trades, range]);
   const weekChange = useMemo(() => {
     const yes = binary ? outcomes.find((o) => o.isYes) : null;
-    return yes ? changeSince(trades, yes.id, yes.p, SPANS["1W"]) : null;
-  }, [binary, outcomes, trades]);
+    return yes ? priceChange(tradedMarket, trades, yes.id, SPANS["1W"]) : null;
+  }, [binary, outcomes, tradedMarket, trades]);
 
   const related = useMemo(
     () =>
@@ -473,12 +457,19 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
       setToast({ kind: "ok", text: `${isBuy ? "Bought" : "Sold"} ${fmtShares(res.quantity)} of ${o.label} at ${fmtPzc(res.pricePerShare)} PZC` });
       tradeIntentRef.current = null;
       setModal(null);
-      const [p, t] = await Promise.all([loadPrices(market, { force: true }), loadTrades(market.id, { force: true })]);
+      const [p, t, m] = await Promise.all([
+        loadPrices(market, { force: true }),
+        loadAllTrades(market.id),
+        getJSON(`/api/v1/markets/${market.id}`, { cache: "no-store" }).catch(() => null),
+      ]);
       setPrices(p);
-      setTrades(t);
+      if (m) {
+        setTrades(t);
+        setTradedMarket(m);
+        setMarket((shown) => (shown?.id === m.id ? m : shown));
+      }
       loadPositions();
       refreshWallet();
-      refreshMarket();
     } catch (e) {
       // Keep the modal and idempotency key so an exact retry cannot duplicate the trade.
       setTradeError(e.message || "Trade failed");
@@ -590,7 +581,7 @@ export default function MarketDetail({ embedded = false, basePath = "/markets", 
             <MarketChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange}
               drawKey={market.id} reduced={reduced} />
           ) : (
-            <PriceChart outcomes={outcomes} history={history} range={range} setRange={setRange} binary={binary} weekChange={weekChange} />
+            <PriceChart outcomes={outcomes} data={chart} view={`${market.id}-${range}`} range={range} setRange={setRange} binary={binary} weekChange={weekChange} />
           )}
           </Pop>
 
